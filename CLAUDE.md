@@ -51,8 +51,8 @@ can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admi
 done (finished daily checklists, handoff, rating stars, cleaning jobs, night waste photo) and the app
 multiplies by `app_settings.point_values` (Setup → Lead scores), so changing a value recounts history.
 Waste logged on the closing shift needs a photo (`waste_photo_at_close`, Setup → Waste Log).
-**Checklists** are the store's own lists (Opening Checklist, Pre-Peak Morning, Closing Lead, General Closing, Dishes
-Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
+**Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
+General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
 Pasting "7:00 PM Task" in the Setup builder sets the time.
 The **Leaderboard** (everyone can see it) shows only the top 5 by points for the week or month and **never
@@ -72,7 +72,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0018). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0019). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

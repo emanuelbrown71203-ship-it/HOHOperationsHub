@@ -119,6 +119,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0016_leaderboard.sql`: top-5 leaderboard (never last place) and your own points
 - `0017_checklist_times_and_store_lists.sql`: do-by times and how-to notes on checklist tasks, the store's own checklists (starter lists hidden)
 - `0018_checklist_order.sql`: the store's checklists listed first
+- `0019_general_closing_rest_and_pre_peak_night.sql`: the rest of General Closing and the Pre-Peak Night checklist
 
 Edge functions:
 
