@@ -18,7 +18,7 @@ function minutesOf(hhmm: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
-/** The shift that is running now, from the store's shift start times (set in Setup → Store). */
+/** The shift that is running now, from the store's shift start times (set in Setup → Store name & shift times). */
 export function shiftForTime(shifts: ShiftDef[], d: Date = new Date()): string {
   if (shifts.length === 0) return 'All day';
   const sorted = [...shifts].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));

@@ -94,7 +94,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <NavLink key={n.to} to={n.to} className={`navlink sec-${n.section}`}>
                 <Icon name={n.icon} />
                 <span>{n.label}</span>
-                {n.sectionKey && offForTeam(n.sectionKey) && <span className="off-tag" title="Turned off for the team in Setup → Sections">Off</span>}
+                {n.sectionKey && offForTeam(n.sectionKey) && <span className="off-tag" title="Turned off for the team in Setup → Sections on or off">Off</span>}
                 {!!badges[n.to] && <span className="count-badge">{badges[n.to]}</span>}
               </NavLink>
             ))}

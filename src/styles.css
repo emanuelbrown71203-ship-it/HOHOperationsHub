@@ -338,9 +338,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .range-custom label { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 .range-custom input { min-height: 40px; padding: 6px 10px; width: auto; }
 
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
-.tabs button { border: 0; background: none; padding: 10px 13px; border-radius: 12px; white-space: nowrap; min-height: 44px; font-weight: 750; color: var(--muted); }
-.tabs button.on { background: var(--sec); color: var(--on-color); }
 
 .form-error { background: var(--danger-soft); color: var(--danger); padding: 11px 14px; border-radius: 12px; font-weight: 600; }
 .form-notice { background: var(--ok-soft); color: var(--ok); padding: 11px 14px; border-radius: 12px; font-weight: 600; }
@@ -1106,12 +1103,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .schedule-cell.is-now select, .schedule-cell.is-now .schedule-name { outline: 2px solid color-mix(in srgb, var(--sec) 55%, transparent); outline-offset: 1px; border-radius: 12px; }
 .schedule-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; padding: 6px 8px; }
 .schedule-cell.is-mine .schedule-name { background: color-mix(in srgb, var(--sec) 12%, transparent); border-radius: 12px; }
-.sent-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--muted); background: var(--surface-2); flex: none; }
-.sent-mark.ok { color: var(--ok); background: var(--ok-soft); }
 .schedule-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.send-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.send-card p { margin: 2px 0 0; }
-.send-card .grow { min-width: 220px; }
 @media (max-width: 600px) {
   .schedule-head { display: none; }
   .schedule-row { grid-template-columns: 1fr; gap: 6px; padding: 12px 6px; }
@@ -1260,7 +1252,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 }
 .stack-sm { display: flex; flex-direction: column; gap: 8px; }
 .stack-sm .section-title { margin: 4px 0 0; }
-.tab-hint { margin: -8px 0 0 6px; }
 .dash-grid > :only-child { grid-column: 1 / -1; }
 
 /* Greeting + view switch (directors and admins) */
@@ -1599,14 +1590,22 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 /* ---- No sideways scrolling on phones ---- */
 /* Rows of buttons wrap onto a second line instead of sliding sideways. */
 @media (max-width: 600px) {
-  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow-x: visible; }
-  .tabs button { padding: 8px 6px; white-space: normal; line-height: 1.15; }
   .segmented-sm, .clean-scope { flex-wrap: wrap; overflow-x: visible; }
   .segmented-sm button, .clean-scope button { flex: 1 1 auto; }
   .tab > span:not(.tab-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
-/* ---- Sections turned off for the team (Setup → Sections) ---- */
+/* ---- Setup: a list of pages grouped by what they're for; each opens its own page ---- */
+.setup-index { display: flex; flex-direction: column; gap: 18px; }
+.setup-index .more-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; }
+.setup-tile small { line-height: 1.35; }
+.setup-tile .pill { white-space: nowrap; vertical-align: 2px; }
+.setup-single { max-width: 760px; }
+.test-data-list { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.test-data-list p { margin: 0; }
+.test-data-list ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 0.92rem; }
+
+/* ---- Sections turned off for the team (Setup → Sections on or off) ---- */
 .off-tag {
   display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;
   background: var(--warn-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);

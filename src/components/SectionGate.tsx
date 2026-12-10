@@ -5,7 +5,7 @@ import { sectionLabel, type SectionKey } from '../lib/sections';
 import Icon from './Icon';
 
 /**
- * Shows a screen only when its section is on for this person (Setup → Sections).
+ * Shows a screen only when its section is on for this person (Setup → Sections on or off).
  * The team gets a friendly "not turned on yet"; directors and admins see the screen with a reminder that it's off for the team.
  */
 export default function SectionGate({ section, children }: { section: SectionKey | SectionKey[]; children: ReactNode }) {
@@ -33,7 +33,7 @@ export default function SectionGate({ section, children }: { section: SectionKey
           <Icon name="alert" />
           <span>
             <strong>Off for the team.</strong> Only directors and admins see {label} right now.{' '}
-            {isAdmin ? <Link to="/setup?tab=sections">Turn it on in Setup → Sections</Link> : 'An admin can turn it on in Setup → Sections.'}
+            {isAdmin ? <Link to="/setup?tab=sections">Turn it on in Setup → Sections on or off</Link> : 'An admin can turn it on in Setup → Sections on or off.'}
           </span>
         </div>
       )}

@@ -1,12 +1,12 @@
 // Phone notifications.
-//   schedule-posted : tells each scheduled lead (and only them) which shifts they have
-//   reminders       : every 10 minutes (database job): reminds the lead an hour before their shift, and
-//                     reminds them if their handoff isn't submitted 30 minutes after the shift ends
+//   reminders       : every 10 minutes (database job): reminds a lead if their handoff isn't submitted
+//                     30 minutes after the shift ends
 //   request         : (database, on a new Equipment & Supplies post) tells directors and admins
 //   rated           : (database, when a shift is rated) tells the lead who ran it
 //   test            : sends a test notification to the caller's own devices
-// Each kind can be switched off in Setup → Store (app_settings.notify_kinds). Kinds about a section an admin
-// turned off for the team (Setup → Sections, app_settings.hidden_sections) aren't sent either.
+// Each kind can be switched off in Setup → Phone notifications (app_settings.notify_kinds). Kinds about a section an
+// admin turned off for the team (Setup → Sections on or off, app_settings.hidden_sections) aren't sent either.
+// There is no "schedule sent" or "shift reminder" notification any more (removed in 1.7.0 at the owner's request).
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import webpush from 'npm:web-push@3.6.7';
 
@@ -19,7 +19,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const APP_URL = 'https://hoh-operations-hub.vercel.app';
-const REMIND_MINUTES = 60;
 const HANDOFF_GRACE = 30;
 
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
@@ -39,10 +38,6 @@ function addDays(date: string, n: number) {
 }
 const dayLabel = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'numeric', day: 'numeric' });
-const clock = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-};
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -60,7 +55,7 @@ Deno.serve(async (req) => {
     const kinds = (settings?.notify_kinds ?? {}) as Record<string, boolean>;
     // A lead shouldn't be pinged about a part of the app they can't open yet.
     const hidden = new Set<string>((settings?.hidden_sections ?? []) as string[]);
-    const SECTION_OF: Record<string, string> = { schedule: 'schedule', reminder: 'schedule', handoff_missed: 'handoff', ratings: 'handoff' };
+    const SECTION_OF: Record<string, string> = { handoff_missed: 'handoff', ratings: 'handoff' };
     const sectionOff = (k: string) => !!SECTION_OF[k] && hidden.has(SECTION_OF[k]);
     const kindOn = (k: string) => enabled && kinds[k] !== false && !sectionOff(k);
     const fromDatabase = req.headers.get('x-cron-secret') === cfg.cron_secret;
@@ -129,32 +124,6 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (!kindOn('reminder')) return json({ ok: true, sent });
-      for (const s of shifts) {
-        const [h, m] = s.start.split(':').map(Number);
-        const start = h * 60 + (m || 0);
-        let date: string | null = null;
-        if (start - now.minutes >= 0 && start - now.minutes <= REMIND_MINUTES) date = now.date;
-        else if (start + 1440 - now.minutes <= REMIND_MINUTES) date = addDays(now.date, 1);
-        if (!date) continue;
-        const { data: rows } = await admin
-          .from('shift_schedule').select('id, hoh_leads(name, profile_id)')
-          .eq('shift_date', date).eq('shift', s.name).is('reminded_at', null);
-        for (const r of (rows ?? []) as { id: string; hoh_leads: { name: string; profile_id: string | null } | null }[]) {
-          const profile = r.hoh_leads?.profile_id;
-          if (profile) {
-            const reached = await sendTo([profile], {
-              title: `You're the ${s.name} Shift Lead`,
-              body: hidden.has('handoff')
-                ? `Your ${s.name} shift starts at ${clock(s.start)}.`
-                : `Your ${s.name} shift starts at ${clock(s.start)}. Open the app to see the last shift's handoff.`,
-              url: hidden.has('handoff') ? '/' : '/#/handoff', tag: `shift-${date}-${s.name}`,
-            });
-            sent += reached.size;
-          }
-          await admin.from('shift_schedule').update({ reminded_at: new Date().toISOString() }).eq('id', r.id);
-        }
-      }
       return json({ ok: true, sent });
     }
 
@@ -211,41 +180,6 @@ Deno.serve(async (req) => {
       const reached = await sendTo([auth.user.id], { title: 'HOH Operations Hub', body: 'Notifications are working on this device.', url: '/', tag: 'test' });
       if (reached.size === 0) return json({ error: 'No device is set up for notifications on your account yet.' }, 400);
       return json({ ok: true });
-    }
-
-    if (action === 'schedule-posted') {
-      if (!(me.is_admin || me.role === 'director')) return json({ error: 'Only directors and admins can send the schedule.' }, 403);
-      if (sectionOff('schedule')) return json({ error: 'The Lead Schedule is turned off for the team, so leads can’t open it. An admin can turn it on in Setup → Sections.' }, 400);
-      if (!kindOn('schedule')) return json({ error: 'Schedule notifications are switched off. An admin can turn them on in Setup → Store.' }, 400);
-      const from = String(body.from ?? ''), to = String(body.to ?? '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return json({ error: 'Missing dates' }, 400);
-      const today = localNow(settings!.timezone || 'America/New_York').date;
-      const { data: rows } = await admin
-        .from('shift_schedule').select('id, shift_date, shift, lead_id, hoh_leads(name, profile_id)')
-        .gte('shift_date', from > today ? from : today).lte('shift_date', to).is('notified_at', null)
-        .order('shift_date');
-      type Row = { id: string; shift_date: string; shift: string; lead_id: string; hoh_leads: { name: string; profile_id: string | null } | null };
-      const byLead = new Map<string, Row[]>();
-      for (const r of (rows ?? []) as Row[]) byLead.set(r.lead_id, [...(byLead.get(r.lead_id) ?? []), r]);
-      const notified: string[] = [], notReached: string[] = [];
-      for (const list of byLead.values()) {
-        const lead = list[0].hoh_leads;
-        const name = lead?.name ?? 'Unknown';
-        const shifts = list.map((r) => `${dayLabel(r.shift_date)} ${r.shift}`);
-        let ok = false;
-        if (lead?.profile_id) {
-          const reached = await sendTo([lead.profile_id], {
-            title: list.length === 1 ? "You're on the schedule" : `You're on the schedule for ${list.length} shifts`,
-            body: `Shift Lead: ${shifts.slice(0, 8).join(', ')}${shifts.length > 8 ? '…' : ''}`,
-            url: '/#/schedule', tag: 'schedule',
-          });
-          ok = reached.size > 0;
-        }
-        (ok ? notified : notReached).push(name);
-      }
-      const ids = ((rows ?? []) as Row[]).map((r) => r.id);
-      if (ids.length) await admin.from('shift_schedule').update({ notified_at: new Date().toISOString() }).in('id', ids);
-      return json({ ok: true, shifts: ids.length, notified, notReached });
     }
 
     return json({ error: 'Unknown action' }, 400);

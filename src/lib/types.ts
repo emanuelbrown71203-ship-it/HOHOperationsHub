@@ -184,8 +184,6 @@ export interface ScheduleEntry {
   lead_id: string;
   created_by_name: string;
   updated_at: string;
-  notified_at: string | null;
-  reminded_at: string | null;
 }
 
 export interface LeadOfMonth {
@@ -321,7 +319,7 @@ export interface AppSettings {
   fryer_oil_days: number;
   notifications_enabled: boolean;
   timezone: string;
-  /** Which notifications are on (each can be switched off in Setup → Store). */
+  /** Which notifications are on (each can be switched off in Setup → Phone notifications). */
   notify_kinds: Record<NotifyKind, boolean>;
   /** When close-out should be done (the last shift "ends" here, for handoff reminders). */
   close_time: string;
@@ -329,8 +327,10 @@ export interface AppSettings {
   waste_photo_at_close: boolean;
   /** Points a Shift Lead earns for each thing their shift gets done. */
   point_values: PointValues;
-  /** Sections turned off for the team (Setup → Sections); directors and admins still see them. */
+  /** Sections turned off for the team (Setup → Sections on or off); directors and admins still see them. */
   hidden_sections: SectionKey[];
+  /** Whether the made-up "(test)" entries are shown (Setup → Test data). Off hides them for everyone; nothing is deleted. */
+  show_test_data: boolean;
 }
 
 export interface PointValues {
@@ -341,7 +341,7 @@ export interface PointValues {
   waste_photo: number;
 }
 
-export type NotifyKind = 'schedule' | 'reminder' | 'handoff_missed' | 'requests' | 'ratings';
+export type NotifyKind = 'handoff_missed' | 'requests' | 'ratings';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   store_name: 'Our Store',
@@ -357,11 +357,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fryer_oil_days: 7,
   notifications_enabled: false,
   timezone: 'America/New_York',
-  notify_kinds: { schedule: true, reminder: true, handoff_missed: true, requests: true, ratings: true },
+  notify_kinds: { handoff_missed: true, requests: true, ratings: true },
   close_time: '23:00',
   waste_photo_at_close: true,
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],
+  show_test_data: true,
 };
 
 const LEGACY_LOG_LABELS: Record<string, string> = {

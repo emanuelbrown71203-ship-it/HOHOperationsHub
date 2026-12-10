@@ -46,20 +46,35 @@ admins can switch to the **Overview** (scores, needs attention); the choice is r
 The owner does **not** want to track equipment: no equipment list, no fryer logs. "Equipment & Supplies" is
 only a message board (something broken / something needed, like oven mitts). The **Cleaning Hub** is
 cleaning jobs for the whole HOH: each repeats every N days, belongs to an area and a shift (or any shift),
-can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admins edit jobs in Setup → Cleaning.
+can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admins edit jobs in Setup → Cleaning jobs.
 **Lead points** add up per Shift Lead: the database function `lead_points_by_shift` says what each shift got
 done (finished daily checklists, handoff, rating stars, cleaning jobs, night waste photo) and the app
-multiplies by `app_settings.point_values` (Setup → Lead scores), so changing a value recounts history.
+multiplies by `app_settings.point_values` (Setup → Points), so changing a value recounts history.
 Waste logged on the closing shift needs a photo (`waste_photo_at_close`, Setup → Waste Log).
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
 General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
 Pasting "7:00 PM Task" in the Setup builder sets the time.
-**Sections can be turned off for the team** (Setup → Sections, `app_settings.hidden_sections`, list in
+**Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
 `src/lib/sections.ts`): `sectionOn(key)` / `offForTeam(key)` in `app.tsx`. Off means hidden from leads, team members
 and the tablet (menu, tabs, Home rows, routes via `SectionGate`, notifications in `notify`); directors and admins
 still see it with an "Off" tag. It's a declutter switch, not a permission: RLS is unchanged. A new team-facing screen
 or Home card should check its section.
+**Test data can be hidden** (Setup → Test data, `app_settings.show_test_data`, migration 0021): the made-up "(test)"
+entries are marked `is_test` on `checklist_checks`, `cleaning_logs`, `coaching_notes`, `kitchen_requests`,
+`shift_handoffs`, `shift_ratings` and `waste_entries`. A restrictive read policy on each ("…: hide sample data") hides
+marked rows from everyone, admins included, while the switch is off; nothing is deleted. The `keep_test_flag` trigger
+stops the app from marking or unmarking rows (new entries are always real). `app.tsx` fires `REFRESH_EVENT` when the
+switch changes so every screen reloads. Database functions that run as the owner (points, leaderboard) skip those
+policies; they are fine today because test handoffs have no lead, but a new one that reads these tables should filter
+`is_test` itself when `show_test_data()` is false. A new table of logged entries should get the same column, policy
+and trigger. Test sign-in accounts are not hidden by the switch.
+**Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
+times, Phone notifications), What the team sees (Sections on or off, Test data), People (Team accounts, HOH Leads),
+Daily work (Checklists, Position checklists, Cleaning jobs, Waste Log), Scores & points (Shift ratings, Points). Each
+tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
+point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
+where the owner would look for it, not on a catch-all page.
 The **Leaderboard** (everyone can see it) shows only the top 5 by points for the week or month and **never
 last place or anyone's breakdown**: the owner doesn't want it to be a humiliation ritual. `leaderboard()` and
 `my_points()` (private "N more puts you on the board", personal accounts only, never on the store tablet). Menu, phone tabs and More page all come
@@ -77,7 +92,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0020). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0021). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -89,16 +104,19 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   the caller itself):
   - `account`: passkey sign-up, sign-in codes, team view, remove passkeys, delete account (admins).
   - `set-password`: admins set a temporary password for email accounts.
-  - `notify`: phone notifications: schedule sent, reminder an hour before a shift, handoff not submitted
-    30 minutes after a shift ends, new broken/needed post (to directors and admins), shift rated (to its
-    lead). Each kind has a switch in Setup → Store (`app_settings.notify_kinds`). A database cron job calls it
-    every 10 minutes; database triggers call it for new posts and ratings (`private.call_notify`). Signing keys live in `private.push_config` (never in the repo); the public
+  - `notify`: phone notifications: handoff not submitted 30 minutes after a shift ends, new broken/needed post
+    (to directors and admins), shift rated (to its lead). Each kind has a switch in Setup → Phone notifications
+    (`app_settings.notify_kinds`). The owner had "schedule sent" and "shift reminder" removed in 1.7.0: don't
+    bring them back (the `notified_at` / `reminded_at` columns on `shift_schedule` are unused but kept). A
+    database cron job calls it every 10 minutes; database triggers call it for new posts and ratings
+    (`private.call_notify`). Signing keys live in `private.push_config` (never in the repo); the public
     key is in `src/lib/push.ts`.
 
 ## Checking your work
 
 1. `npm run build` (type-checks too). `npm run build:demo` if you touched `demo.ts`. Bump the version in
-   `package.json` (shown in Account).
+   `package.json` (shown in Account). The demo build is the quickest way to try admin screens (its Director is an
+   admin): serve `dist-demo/` and click through it, because it uses MemoryRouter and ignores the address.
 2. Talk to the real database from Node with `NODE_USE_ENV_PROXY=1` (the sandbox needs its proxy).
 3. Screens on real data, phone and tablet, no deploy needed:
    `HOH_EMAIL=… HOH_PASSWORD=… [HOH_THEME=dark] node scripts/check-screens.cjs <out-folder> [/route …]`
@@ -125,8 +143,12 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Open items
 
-- Sample data labeled "(test)" and five test accounts are in the live database. Remove them only when the
-  owner says so (they were offered a one-step cleanup).
+- Sample data labeled "(test)" is in the live database (hidden or shown with Setup → Test data), and three test
+  accounts (Test Director, Test Member, Store Kitchen). Delete them only when the owner says so. The store's 12
+  real HOH Leads are on the list; the "(test)" leads are gone.
+- The test-data switch was checked in the demo and read-only on the live database (marked counts, the mark can't
+  be removed from the app). Turning it off on the live store hasn't been tried by Claude: the self-undoing SQL
+  check asked the owner for a confirmation that went unanswered.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).
 - No HOH Lead test account exists, so "You lead next", "Your lead score" and "Notes for you" on Home haven't
   been seen on screen.

@@ -18,7 +18,7 @@ import {
   type Role,
   type WasteItem,
 } from '../lib/types';
-import Icon from '../components/Icon';
+import Icon, { type IconName } from '../components/Icon';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
@@ -29,58 +29,157 @@ import { everyLabel } from '../lib/useCleaning';
 import { POINT_LABELS, withDefaults } from '../lib/usePoints';
 import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
+import { usePendingCount } from '../lib/usePendingCount';
 
-type Tab = 'store' | 'sections' | 'scores' | 'leads' | 'checklists' | 'cleaning' | 'positions' | 'equipment' | 'team';
+type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'team' | 'leads' | 'checklists' | 'positions' | 'cleaning' | 'waste' | 'scores' | 'points';
 
+/** Older links and bookmarks still open the right page. */
+const OLD_TABS: Record<string, Tab> = { equipment: 'waste', alerts: 'notifications', people: 'team', sample: 'testdata' };
+
+interface SetupPage {
+  key: Tab;
+  /** Says what the page is, in the owner's words. Other screens point here as "Setup → {label}". */
+  label: string;
+  /** One line: what you can change on it. */
+  hint: string;
+  icon: IconName;
+  /** A short "how it's set right now" tag on the tile. */
+  status?: { text: string; tone: 'ok' | 'warn' | 'plain' };
+}
+
+/**
+ * Setup opens on a list of pages grouped by what an admin is trying to do; each page has one job and a Back link.
+ * The page is kept in the address (?tab=…) so other screens can link straight to it.
+ */
 export default function Setup() {
-  const { isAdmin } = useApp();
-  const [params, setParams] = useSearchParams();
-  const raw = params.get('tab');
-  const tab = (raw === 'waste' ? 'equipment' : (raw as Tab)) || 'store';
-  // Grouped by what an admin is trying to do; each tab says what's in it.
-  const tabs: [Tab, string, string][] = [
-    ['store', 'Store', 'Name, shift times, phone notifications'],
-    ['sections', 'Sections', 'Turn parts of the app off for the team while they learn it'],
-    ['team', 'People', 'Team accounts, roles and sign-in'],
-    ['leads', 'HOH Leads', 'Names on the schedule and linked accounts'],
-    ['scores', 'Lead scores', 'Points, who sees scores, and what gets rated'],
-    ['checklists', 'Checklists', 'HOH Lead checklists and photo tasks'],
-    ['cleaning', 'Cleaning', 'Cleaning jobs for the Cleaning Hub: area, how often, which shift'],
-    ['positions', 'Positions', 'Printed checklist for each position'],
-    ['equipment', 'Waste Log', 'Night waste photos, and items, reasons and units for the Waste Log'],
+  const { settings, leads } = useApp();
+  const [params] = useSearchParams();
+  const raw = params.get('tab') ?? '';
+  const pending = usePendingCount(true);
+  const off = SECTIONS.filter((x) => (settings.hidden_sections ?? []).includes(x.key)).length;
+  const testShown = settings.show_test_data !== false;
+
+  const groups: { title: string; pages: SetupPage[] }[] = [
+    {
+      title: 'Your store',
+      pages: [
+        { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, close-out time and time zone', icon: 'clock' },
+        {
+          key: 'notifications', label: 'Phone notifications', hint: 'Which alerts go to phones: handoff reminder, broken or needed, shift rated', icon: 'bell',
+          status: settings.notifications_enabled ? { text: 'On', tone: 'ok' } : { text: 'Off', tone: 'plain' },
+        },
+      ],
+    },
+    {
+      title: 'What the team sees',
+      pages: [
+        {
+          key: 'sections', label: 'Sections on or off', hint: 'Hide parts of the app from the team while they learn it', icon: 'grid',
+          status: off ? { text: `${off} off`, tone: 'warn' } : { text: 'All on', tone: 'ok' },
+        },
+        {
+          key: 'testdata', label: 'Test data', hint: 'Show or hide the made-up “(test)” entries the app came with', icon: 'sparkle',
+          status: testShown ? { text: 'Showing', tone: 'warn' } : { text: 'Hidden', tone: 'plain' },
+        },
+      ],
+    },
+    {
+      title: 'People',
+      pages: [
+        {
+          key: 'team', label: 'Team accounts', hint: 'Approve sign-ups, set roles and admins, sign-in codes and passwords', icon: 'users',
+          status: pending ? { text: `${pending} waiting`, tone: 'warn' } : undefined,
+        },
+        {
+          key: 'leads', label: 'HOH Leads', hint: 'The names on the schedule and the tablet, and which account belongs to each', icon: 'award',
+          status: { text: `${leads.length} ${leads.length === 1 ? 'name' : 'names'}`, tone: 'plain' },
+        },
+      ],
+    },
+    {
+      title: 'Daily work',
+      pages: [
+        { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, do-by times, how-to notes, photo tasks', icon: 'check' },
+        { key: 'positions', label: 'Position checklists', hint: 'The printed checklist for each position', icon: 'file' },
+        { key: 'cleaning', label: 'Cleaning jobs', hint: 'Jobs for the Cleaning Hub: area, how often, which shift, photo or not', icon: 'broom' },
+        { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
+      ],
+    },
+    {
+      title: 'Scores & points',
+      pages: [
+        { key: 'scores', label: 'Shift ratings', hint: 'What the incoming shift rates with stars, and who can see lead scores', icon: 'star' },
+        { key: 'points', label: 'Points', hint: 'How many points a Shift Lead earns for each thing their shift gets done', icon: 'trophy' },
+      ],
+    },
   ];
-  const current = tabs.find((t) => t[0] === tab) ?? tabs[0];
+  const pages = groups.flatMap((g) => g.pages);
+  const page = pages.find((x) => x.key === (OLD_TABS[raw] ?? raw)) ?? null;
+
+  // Each page starts at its top, like a separate screen.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page?.key]);
+
+  if (!page) {
+    return (
+      <div className="page sec-setup">
+        <div className="page-title">
+          <span className="page-icon"><Icon name="gear" size={22} /></span>
+          <h1>Setup</h1>
+        </div>
+        <p className="muted lede">Only admins see Setup. Everything here changes the app for the whole store right away. No code needed.</p>
+        <div className="setup-index">
+          {groups.map((g) => (
+            <section key={g.title} className="stack-sm">
+              <h2 className="section-title">{g.title}</h2>
+              <div className="more-list">
+                {g.pages.map((x) => (
+                  <Link key={x.key} to={`/setup?tab=${x.key}`} className="more-item setup-tile">
+                    <span className="kpi-icon"><Icon name={x.icon} size={20} /></span>
+                    <span className="grow">
+                      <strong>
+                        {x.label}
+                        {x.status && <span className={`pill ${x.status.tone === 'ok' ? 'pill-ok' : x.status.tone === 'warn' ? 'pill-warn' : ''}`}>{x.status.text}</span>}
+                      </strong>
+                      <small className="muted">{x.hint}</small>
+                    </span>
+                    <Icon name="chevron" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page sec-setup">
+      <Link to="/setup" className="back-link"><Icon name="back" /> Setup</Link>
       <div className="page-title">
-        <span className="page-icon"><Icon name="gear" size={22} /></span>
-        <h1>Setup</h1>
+        <span className="page-icon"><Icon name={page.icon} size={22} /></span>
+        <h1>{page.label}</h1>
       </div>
-      <p className="muted lede">Only admins see Setup. Everything here changes the app for the whole store right away. No code needed.</p>
-      <div className="tabs" role="tablist">
-        {tabs.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setParams({ tab: k }, { replace: true })}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="muted small tab-hint">{current[2]}</p>
-      {tab === 'store' && <StoreEditor />}
-      {tab === 'sections' && <SectionsEditor />}
-      {tab === 'scores' && <ScoresSettings />}
-      {tab === 'leads' && <LeadsEditor />}
-      {tab === 'checklists' && <ChecklistsEditor />}
-      {tab === 'cleaning' && <CleaningEditor />}
-      {tab === 'positions' && <PositionsEditor />}
-      {tab === 'equipment' && (
+      {page.key === 'store' && <StoreEditor />}
+      {page.key === 'notifications' && <NotificationsEditor />}
+      {page.key === 'sections' && <SectionsEditor />}
+      {page.key === 'testdata' && <TestDataEditor />}
+      {page.key === 'team' && <TeamEditor />}
+      {page.key === 'leads' && <LeadsEditor />}
+      {page.key === 'checklists' && <ChecklistsEditor />}
+      {page.key === 'positions' && <PositionsEditor />}
+      {page.key === 'cleaning' && <CleaningEditor />}
+      {page.key === 'waste' && (
         <div className="stack">
           <WastePhotoSetting />
           <WasteItemsEditor />
           <WasteOptions />
         </div>
       )}
-      {tab === 'team' && isAdmin && <TeamEditor />}
+      {page.key === 'scores' && <RatingsSettings />}
+      {page.key === 'points' && <PointsEditor />}
     </div>
   );
 }
@@ -229,8 +328,30 @@ function StoreEditor() {
 
       <ShiftsEditor />
 
-      <NotificationsEditor />
+      <TimeZoneEditor />
     </div>
+  );
+}
+
+const TIMEZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
+
+function TimeZoneEditor() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zones = [...new Set([...TIMEZONES, device, settings.timezone])].filter(Boolean);
+  return (
+    <section className="card">
+      <SectionIntro title="Store time zone">
+        The clock the store runs on. Phone notifications use it to know when a shift has ended, so the handoff reminder goes out at the right time.
+      </SectionIntro>
+      <label className="field">
+        <span>Time zone</span>
+        <select value={settings.timezone} onChange={(e) => save({ timezone: e.target.value }, 'Time zone saved')}>
+          {zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}{z === device ? ' (this device)' : ''}</option>)}
+        </select>
+      </label>
+    </section>
   );
 }
 
@@ -261,7 +382,7 @@ function SectionsEditor() {
 
   return (
     <section className="card">
-      <SectionIntro title="What the team sees">
+      <SectionIntro title="Turn a section on or off">
         Turn a part of the app off to keep things simple while the team learns it. It disappears for HOH Leads, team members and the store
         tablet: from the menu, the phone tabs and Home. Directors and admins still see it, marked “Off”, so you can set it up first. Nothing is
         deleted, and you can turn it back on any time.
@@ -286,6 +407,78 @@ function SectionsEditor() {
       <p className="muted small">
         {offCount ? `${offCount} of ${SECTIONS.length} sections are off for the team.` : 'Everything is on for everyone.'} To see the app
         exactly as the team will, use <Link to="/account">Account → View the app as…</Link>
+      </p>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Test data: show or hide the made-up "(test)" entries                */
+/* ------------------------------------------------------------------ */
+const TEST_DATA_KINDS: [string, string, string][] = [
+  ['checklist_checks', 'checklist task checked off', 'checklist tasks checked off'],
+  ['cleaning_logs', 'cleaning job marked done', 'cleaning jobs marked done'],
+  ['shift_handoffs', 'shift handoff', 'shift handoffs'],
+  ['shift_ratings', 'shift rating', 'shift ratings'],
+  ['waste_entries', 'waste entry', 'waste entries'],
+  ['kitchen_requests', 'broken or needed post', 'broken or needed posts'],
+  ['coaching_notes', 'coaching note', 'coaching notes'],
+];
+
+function TestDataEditor() {
+  const { settings, toast } = useApp();
+  const on = settings.show_test_data !== false;
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    supabase.rpc('sample_data_counts').then(({ data }) => setCounts((data as Record<string, number> | null) ?? null));
+  }, []);
+  const kinds = TEST_DATA_KINDS.map(([k, one, many]) => ({ k, n: counts?.[k] ?? 0, one, many })).filter((x) => x.n > 0);
+  const total = kinds.reduce((sum, x) => sum + x.n, 0);
+
+  async function write(show: boolean) {
+    const { error } = await supabase.from('app_settings').update({ show_test_data: show, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) toast(errorMessage(error), 'error');
+    return !error;
+  }
+  async function turn(show: boolean) {
+    if (!(await write(show))) return;
+    toast(show ? 'Test data is showing again' : 'Test data is hidden for everyone', 'ok', {
+      undo: async () => {
+        if (await write(!show)) toast('Changed back');
+      },
+    });
+  }
+
+  return (
+    <section className="card setup-single">
+      <SectionIntro title="Show the test data">
+        The app came with made-up entries so you could see how it looks in a busy kitchen. They carry names ending in “(test)”. Turn this
+        off to hide them from everyone, on every screen and in every count, so only real work shows. Nothing is deleted: turn it back on
+        and they all come back.
+      </SectionIntro>
+      <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+        <input type="checkbox" checked={on} onChange={(e) => turn(e.target.checked)} />
+        <span className="toggle-track" aria-hidden="true"><span /></span>
+        <span>{on ? 'Showing the test data' : 'Test data is hidden'}</span>
+      </label>
+      {counts && (
+        <div className="test-data-list">
+          {total === 0 ? (
+            <p className="muted small">There is no test data in the app, so this switch changes nothing.</p>
+          ) : (
+            <>
+              <p className="small"><strong>{on ? 'Turning it off hides' : 'Hidden right now'}:</strong></p>
+              <ul>
+                {kinds.map((x) => <li key={x.k}><strong>{x.n.toLocaleString()}</strong> {x.n === 1 ? x.one : x.many}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      <p className="muted small">
+        Anything logged from now on is real and always shows. Practice sign-ins (accounts with “Test” in the name) are accounts, not entries,
+        so they stay listed in <Link to="/setup?tab=team">Setup → Team accounts</Link> until you delete them there.
+        {!on && ' With the test data hidden, cleaning jobs that only test people had done go back to “due”.'}
       </p>
     </section>
   );
@@ -322,8 +515,8 @@ function PointsEditor() {
   const v = withDefaults(settings.point_values);
   const keys = Object.keys(POINT_LABELS) as (keyof typeof POINT_LABELS)[];
   return (
-    <section className="card">
-      <SectionIntro title="Points">
+    <section className="card setup-single">
+      <SectionIntro title="What each thing is worth">
         Every shift earns points for its Shift Lead, and they add up on Lead Scores. Set what each thing is worth (0 turns it off). Changing a number recounts every shift.
       </SectionIntro>
       <ul className="points-edit">
@@ -357,19 +550,18 @@ function WastePhotoSetting() {
   );
 }
 
-function ScoresSettings() {
+function RatingsSettings() {
   const { settings } = useApp();
   const save = useSaveSettings();
   return (
     <div className="setup-grid">
-      <PointsEditor />
-      <ScoresVisibilityEditor />
       <section className="card">
         <SectionIntro title="What the incoming shift rates">
           Each of these gets its own 1 to 5 stars when a shift rates the setup it walked into. The lead's score is the average. Remove them all to go back to one overall rating.
         </SectionIntro>
         <ListEditor items={settings.rating_categories} noun="category" onChange={(rating_categories) => save({ rating_categories })} />
       </section>
+      <ScoresVisibilityEditor />
     </div>
   );
 }
@@ -424,26 +616,21 @@ function ScoresVisibilityEditor() {
   );
 }
 
-const TIMEZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu'];
-
 const NOTIFY_KINDS: [NotifyKind, string, string][] = [
-  ['schedule', 'Schedule sent', 'When you send the Lead Schedule, each lead hears about their own shifts.'],
-  ['reminder', 'Shift reminder', 'The scheduled lead gets a reminder an hour before their shift starts.'],
   ['handoff_missed', 'Handoff reminder', 'If a shift’s handoff isn’t submitted 30 minutes after the shift ends, its lead gets a reminder.'],
   ['requests', 'Broken or needed', 'Directors and admins hear when someone posts something broken or something the kitchen needs.'],
-  ['ratings', 'Shift rated', 'A lead hears when their shift is rated. The stars are included only if leads can see scores (Setup → Lead scores).'],
+  ['ratings', 'Shift rated', 'A lead hears when their shift is rated. The stars are included only if leads can see scores (Setup → Shift ratings).'],
 ];
 
 function NotificationsEditor() {
   const { settings } = useApp();
   const save = useSaveSettings();
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const zones = [...new Set([...TIMEZONES, device, settings.timezone])];
   return (
-    <section className="card">
-      <SectionIntro title="Phone notifications">
-        Each notification only goes to the people it's about. A lead who is off gets nothing.
-        To get them, a lead needs their own account linked to their name (Setup → HOH Leads), and everyone turns notifications on in Account on their own phone.
+    <section className="card setup-single">
+      <SectionIntro title="Notifications for the whole store">
+        Each notification only goes to the people it's about. To get them, a lead needs their own account linked to their name
+        (<Link to="/setup?tab=leads">Setup → HOH Leads</Link>), and everyone turns notifications on in Account on their own phone.
       </SectionIntro>
       <label className={`toggle ${settings.notifications_enabled ? 'toggle-on' : ''}`}>
         <input
@@ -452,7 +639,7 @@ function NotificationsEditor() {
           onChange={(e) => save(e.target.checked ? { notifications_enabled: true, timezone: device || settings.timezone } : { notifications_enabled: false }, e.target.checked ? 'Notifications are on' : 'Notifications are off')}
         />
         <span className="toggle-track" aria-hidden="true"><span /></span>
-        <span>{settings.notifications_enabled ? 'On' : 'Off'}</span>
+        <span>{settings.notifications_enabled ? 'On' : 'Off: no phone gets anything'}</span>
       </label>
       {settings.notifications_enabled && (
         <ul className="notify-kinds">
@@ -470,14 +657,10 @@ function NotificationsEditor() {
           })}
         </ul>
       )}
-      {settings.notifications_enabled && (
-        <label className="field">
-          <span>Store time zone (for the reminder an hour before each shift)</span>
-          <select value={settings.timezone} onChange={(e) => save({ timezone: e.target.value }, 'Time zone saved')}>
-            {zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
-          </select>
-        </label>
-      )}
+      <p className="muted small">
+        These are the only phone notifications the app sends. The handoff reminder follows the store’s clock
+        ({(settings.timezone || '').replace(/_/g, ' ')}); change shift times or the time zone in <Link to="/setup?tab=store">Setup → Store name &amp; shift times</Link>.
+      </p>
     </section>
   );
 }
@@ -593,7 +776,7 @@ function LeadsEditor() {
   }, [isAdmin]);
   return (
     <section className="card">
-      <SectionIntro title="HOH Leads">
+      <SectionIntro title="Names on the HOH Leads list">
         The names the shared kitchen device can pick as Shift Lead. Ratings of each shift are credited to its Shift Lead. Hide a lead who has left to keep their score history.
         {isAdmin && ' If a lead has their own account, link it so handoffs they submit from their phone count for them.'}
       </SectionIntro>
@@ -1295,7 +1478,7 @@ function TeamEditor() {
     if (on) {
       const ok = await confirm({
         title: `Make ${name} an admin?`,
-        body: 'Admins can open Setup and change the app for everyone: HOH Leads, checklists, positions, equipment, store settings, team accounts and roles, and who sees lead scores.',
+        body: 'Admins can open Setup and change the app for everyone: store settings, what the team sees, team accounts and roles, HOH Leads, checklists, cleaning jobs, points, and who sees lead scores.',
         confirmLabel: 'Make admin',
       });
       if (ok) update(p, { is_admin: true }, `${name} is now an admin`);
@@ -1346,7 +1529,7 @@ function TeamEditor() {
 
   return (
     <section className="card">
-      <SectionIntro title="Team accounts">
+      <SectionIntro title="Everyone with a sign-in">
         New sign-ups wait here until you give them a role. Use "Shared Kitchen Device" for the store tablet's login. Set someone to "No access" to remove their access.
         Switch on <strong>Admin</strong> for the people who should configure the app; a role alone (even Director) doesn't open Setup.
         Everyone signs in with a passkey. For a new or replaced phone or tablet, give the person a one-time sign-in code.

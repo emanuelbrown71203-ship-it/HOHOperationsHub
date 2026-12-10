@@ -12,7 +12,7 @@ export default function LeadPicker({ onClose }: { onClose: () => void }) {
         <div className="empty">
           No HOH Leads have been added yet.
           {isAdmin ? (
-            <> <Link to="/setup" onClick={onClose}>Add them in Setup.</Link></>
+            <> <Link to="/setup?tab=leads" onClick={onClose}>Add them in Setup → HOH Leads.</Link></>
           ) : (
             ' Ask an admin to add them in Setup.'
           )}

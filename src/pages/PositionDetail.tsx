@@ -32,7 +32,7 @@ export default function PositionDetail() {
           {files.length === 0 ? (
             <div className="empty">
               No checklist attached yet.
-              {isAdmin ? <> <Link to="/setup?tab=positions">Attach one in Setup → Positions.</Link></> : ' Ask an admin to attach it.'}
+              {isAdmin ? <> <Link to="/setup?tab=positions">Attach one in Setup → Position checklists.</Link></> : ' Ask an admin to attach it.'}
             </div>
           ) : (
             <div className="doc-list">{files.map((f) => <DocView key={f.id} file={f} />)}</div>

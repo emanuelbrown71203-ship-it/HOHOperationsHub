@@ -11,7 +11,7 @@ export interface NavCtx {
   isAdmin: boolean;
   canSchedule: boolean;
   canViewScores: boolean;
-  /** Whether this person sees a section that can be turned off for the team (Setup → Sections). */
+  /** Whether this person sees a section that can be turned off for the team (Setup → Sections on or off). */
   sectionOn?: (key: SectionKey) => boolean;
 }
 
@@ -25,7 +25,7 @@ export interface NavItem {
   icon: IconName;
   section: string;
   show?: (c: NavCtx) => boolean;
-  /** The Setup → Sections switch that hides it from the team. */
+  /** The Setup → Sections on or off switch that hides it from the team. */
   sectionKey?: SectionKey;
 }
 
@@ -50,7 +50,7 @@ export const NAV_ITEMS = {
   scores: { to: '/scores', label: 'Lead Scores', short: 'Scores', hint: 'Star ratings and performance for each HOH Lead', icon: 'trophy', section: 'scores', show: (c) => c.canViewScores },
   coaching: { to: '/coaching', label: 'Coaching Notes', short: 'Coaching', hint: 'What you talked about with each lead, praise, and follow-ups', icon: 'edit', section: 'scores', show: (c) => c.canSchedule },
   report: { to: '/report', label: 'Monthly Report', hint: 'One printable page: scores, coaching, handoffs, waste, equipment and supplies', icon: 'file', section: 'scores', show: (c) => c.canSchedule },
-  setup: { to: '/setup', label: 'Setup', hint: 'Team accounts, leads, checklists, positions, notifications, store settings', icon: 'gear', section: 'setup', show: (c) => c.isAdmin },
+  setup: { to: '/setup', label: 'Setup', hint: 'Store and shift times, what the team sees, team accounts, checklists, cleaning jobs, points', icon: 'gear', section: 'setup', show: (c) => c.isAdmin },
 } satisfies Record<string, NavItem>;
 
 const N = NAV_ITEMS;

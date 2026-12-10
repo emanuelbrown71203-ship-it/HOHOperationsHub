@@ -13,7 +13,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_1EA
    While an admin previews another role, every request that would save or change data is refused here
    (reads still work), so no screen can log anything under the wrong name. Database functions that only
    read must be listed in READ_ONLY_FUNCTIONS, or they will be refused during a preview. */
-const READ_ONLY_FUNCTIONS = new Set(['leaderboard', 'my_points', 'lead_points_by_shift', 'lead_of_month']);
+const READ_ONLY_FUNCTIONS = new Set(['leaderboard', 'my_points', 'lead_points_by_shift', 'lead_of_month', 'sample_data_counts']);
 let previewLabel: string | null = null;
 export function setPreviewGuard(label: string | null) {
   previewLabel = label;

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
+import { usePendingCount } from '../lib/usePendingCount';
 import { useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
 import { shiftTone } from '../lib/tone';
@@ -110,7 +111,7 @@ function ShiftView() {
   const { items: cleaning, loading: loadingCleaning } = useCleaning(today);
   const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
   const pv = withDefaults(settings.point_values);
-  // Sections turned off for the team (Setup → Sections) drop out of the shift cards.
+  // Sections turned off for the team (Setup → Sections on or off) drop out of the shift cards.
   const on = { checklists: sectionOn('checklists'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), points: sectionOn('leaderboard') };
   const pts = (n: number, each = false) => (on.points && n > 0 ? `+${n}${each ? ' each' : ''}` : undefined);
   const closingShift = shiftNames[shiftNames.length - 1];
@@ -383,20 +384,6 @@ function MyScoreCard({ leadId, showPoints }: { leadId: string; showPoints: boole
 /* ================================================================== */
 /* Managing: directors and admins                                      */
 /* ================================================================== */
-function usePendingCount(enabled: boolean) {
-  const [n, setN] = useState(0);
-  const load = useCallback(async () => {
-    if (!enabled) return;
-    const { data } = await supabase.from('profiles').select('id').eq('role', 'pending');
-    setN((data ?? []).length);
-  }, [enabled]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  useRealtime(enabled ? ['profiles'] : [], load);
-  return n;
-}
-
 interface Attention {
   key: string;
   level: 'danger' | 'warn';
@@ -409,7 +396,7 @@ interface Attention {
 function Overview({ onShiftView }: { onShiftView: () => void }) {
   const { today, shift, shiftNames, settings, leads, isAdmin, offForTeam } = useApp();
   const scores = useScores();
-  const { entries, entryFor } = useSchedule(addDays(today, -7), addDays(today, 6));
+  const { entryFor } = useSchedule(addDays(today, -7), addDays(today, 6));
   const { open: requests } = useKitchenRequests();
   const { notes: coaching } = useCoachingNotes();
   const { items: cleaning } = useCleaning(today);
@@ -423,7 +410,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   /* ---- what needs attention ---- */
   const items: Attention[] = [];
   if (pending > 0) {
-    items.push({ key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for approval`, sub: 'Give them a role in Setup → People', to: '/setup?tab=team' });
+    items.push({ key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for approval`, sub: 'Give them a role in Setup → Team accounts', to: '/setup?tab=team' });
   }
   const missing: string[] = [];
   for (let i = 0; i < 7; i++) {
@@ -435,10 +422,6 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   }
   if (missing.length && !offForTeam('schedule')) {
     items.push({ key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no Shift Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
-  }
-  const unsent = entries.filter((e) => e.shift_date >= today && !e.notified_at).length;
-  if (settings.notifications_enabled && unsent > 0 && !offForTeam('schedule')) {
-    items.push({ key: 'unsent', level: 'warn', icon: 'bell', title: `Schedule not sent for ${unsent} shift${unsent === 1 ? '' : 's'}`, sub: 'Send it so each lead hears about their shifts', to: '/schedule' });
   }
   const broken = requests.filter((r) => r.kind === 'broken');
   const needed = requests.filter((r) => r.kind === 'need');

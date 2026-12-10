@@ -5,6 +5,7 @@ import { localDate, shiftForTime } from './dates';
 import { DEFAULT_SETTINGS, type AppSettings, type HohLead, type Profile, type Role } from './types';
 import type { SectionKey } from './sections';
 import { useRealtime } from './useRealtime';
+import { REFRESH_EVENT } from './refresh';
 
 /* ------------------------------------------------------------------ */
 /* Toasts                                                              */
@@ -110,11 +111,11 @@ interface AppState {
   theme: ThemeChoice;
   setTheme: (t: ThemeChoice) => void;
 
-  /** Whether this person may see lead scores (admins and directors always; admins can widen it in Setup → Lead scores). */
+  /** Whether this person may see lead scores (admins and directors always; admins can widen it in Setup → Shift ratings). */
   canViewScores: boolean;
   /** The HOH Lead this device or account acts as: the chosen Shift Lead, or the lead linked to this account. */
   myLeadId: string | null;
-  /** An admin turned this section off for the team (Setup → Sections). */
+  /** An admin turned this section off for the team (Setup → Sections on or off). */
   offForTeam: (key: SectionKey) => boolean;
   /** This person sees the section: it's on, or it's off for the team but they're a director or admin. */
   sectionOn: (key: SectionKey) => boolean;
@@ -222,10 +223,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLeads((data as HohLead[]) ?? []);
   }, [active]);
 
+  const testDataShown = useRef<boolean | null>(null);
   const loadSettings = useCallback(async () => {
     if (!active) return;
     const { data } = await supabase.from('app_settings').select('*').eq('id', 1).maybeSingle();
-    if (data) setSettings({ ...DEFAULT_SETTINGS, ...(data as Partial<AppSettings>) });
+    if (!data) return;
+    const next = { ...DEFAULT_SETTINGS, ...(data as Partial<AppSettings>) };
+    setSettings(next);
+    // Showing or hiding the test data changes what every screen is allowed to read, so they all reload.
+    const shown = next.show_test_data !== false;
+    if (testDataShown.current !== null && testDataShown.current !== shown) window.dispatchEvent(new Event(REFRESH_EVENT));
+    testDataShown.current = shown;
   }, [active]);
 
   useEffect(() => {

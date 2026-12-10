@@ -8,25 +8,25 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 
 - **Home**: for anyone allowed to see lead scores, the **lead score record comes first** (store average, each HOH Lead's last-30-day score, the latest rating). Then the current shift (AM or PM) with today's day-dot color, the **focus of the week**, **shoutouts** for HOH Leads, the shift handoff status, and pinned kitchen notes.
 - **Shift handoff**: the leaving shift uploads photos (required) and optional notes at the shift swap and at close. The incoming shift **rates the previous shift's setup from 1 to 5 stars**, credited to the HOH Lead who ran that shift.
-- **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Store.
+- **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
 - **Kitchen notes**: notes on any equipment (or the kitchen in general), with an optional photo, pinned on Home until someone marks them fixed.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
 - **Waste log**: quick-pick items, reasons and units, with summaries and CSV export.
 - **Setup** (admins only): store name, shift start times, waste reasons and units, HOH Leads, checklists, positions, equipment, team accounts and who sees lead scores. No code changes needed.
 - **Passkey sign-in**: people create an account with just their name and sign in with Face ID, a fingerprint or the device passcode. No email address needed.
 - **Shift Lead Schedule**: directors and admins pick who leads each shift (type a new name if they aren't on the list; no account needed). The store tablet selects the scheduled lead by itself and ratings are credited to them.
-- **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Store). The lead's score is the average.
+- **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Shift ratings). The lead's score is the average.
 - **Lead of the Month and streaks**: last month's top-rated lead (3 rated shifts minimum) shows on Home for everyone; streaks count shifts in a row at 4 stars or better.
 - **Monthly Report** (directors and admins): one printable page with scores, handoffs, checklists, waste, equipment and training.
-- **Lead points**: every shift earns points for its Shift Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Lead scores.
+- **Lead points**: every shift earns points for its Shift Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Points.
 - **Leaderboard**: everyone sees the top 5 HOH Leads by points this week or this month, on Home and on its own page. It never shows who's last or anyone's breakdown, and a lead who isn't on it sees only their own points (on their own phone, never the store tablet) and how many more would get them on the board.
 - **Night waste photos**: waste logged on the closing shift needs a photo (switch in Setup → Waste Log), and the PM card on Home asks for a photo of tonight's waste.
-- **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning.
+- **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning jobs.
 - **Coaching Notes** (directors and admins): notes on each HOH Lead (coaching or praise), follow-up dates that show up under Needs attention, and an option to share a note with that lead. Shown on the lead's score page and in the Monthly Report.
 - **Photo tasks**: any checklist task can require a photo to check it off.
 - **Do-by times and how-to notes**: a checklist task can have a time it must be done by and a short note. Tasks with the same time are grouped under it, and the heading turns red when the time passes with tasks left. In Setup, tap **Time & note** on a task, or paste lines that start with a time ("7:00 PM Clean 1st Grill").
 - **Equipment & Supplies**: a message board, not an equipment tracker. Post "something's broken" or "we need something" (oven mitts, a scraper); it stays up until someone marks it fixed or got it.
-- **Phone notifications**: when an admin turns them on (Setup → Store), each kind has its own switch: schedule sent (each lead hears about their own shifts only), a reminder an hour before a shift, a reminder if a handoff isn't submitted 30 minutes after the shift ends, broken/needed posts (to directors and admins), and a lead's shift being rated. A lead needs their own account linked to their name (Setup → HOH Leads) and to turn notifications on in Account; on an iPhone the app must first be added to the Home Screen.
+- **Phone notifications**: when an admin turns them on (Setup → Phone notifications), each kind has its own switch: a reminder if a handoff isn't submitted 30 minutes after the shift ends, broken/needed posts (to directors and admins), and a lead's shift being rated. (There is no "schedule sent" or "shift reminder" notification; the owner had them removed.) A lead needs their own account linked to their name (Setup → HOH Leads) and to turn notifications on in Account; on an iPhone the app must first be added to the Home Screen.
 - **Live updates** across devices, **phone and tablet layouts**, and a light or dark theme per device.
 
 ## How the app is organized
@@ -65,22 +65,26 @@ The database fills in the name itself, so it can't be faked or edited afterward.
 | Director | All of the above, plus the **lead score record** (always visible) and moving or deleting ratings |
 | Shared Kitchen Device | Same as Team Member, but credits the selected Shift Lead |
 
-**Admin** is a switch on top of any role (Setup → People). Admins configure the app: everything in **Setup**, team accounts (approve, change roles, sign-in codes, delete accounts) and who can see lead scores. A Director without the Admin switch can't change the setup. There is always at least one admin, and the very first account becomes Director + Admin automatically.
+**Admin** is a switch on top of any role (Setup → Team accounts). Admins configure the app: everything in **Setup**, team accounts (approve, change roles, sign-in codes, delete accounts) and who can see lead scores. A Director without the Admin switch can't change the setup. There is always at least one admin, and the very first account becomes Director + Admin automatically.
 
 **View the app as another role** (admins, Account → View the app as…): see exactly what the store tablet, a particular HOH Lead, a team member, a director without Setup, or a new sign-up sees. A purple banner stays on top with Switch and Exit. Logging is switched off during the preview, so nothing is saved under the wrong name, and the store tablet's Shift Lead isn't changed.
 
-**Turn sections off for the team** (admins, Setup → Sections): while the team is learning the app, switch off any of Checklists, Cleaning Hub, Shift Handoff, Equipment & Supplies, Waste Log, Lead Schedule, Leaderboard & points, or Focus & shoutouts. A switched-off section disappears for HOH Leads, team members and the store tablet: from the menu, the phone tabs, Home and phone notifications. Directors and admins still see it, marked "Off", so they can set it up first. Nothing is deleted; switch it back on any time.
+**Turn sections off for the team** (admins, Setup → Sections on or off): while the team is learning the app, switch off any of Checklists, Cleaning Hub, Shift Handoff, Equipment & Supplies, Waste Log, Lead Schedule, Leaderboard & points, or Focus & shoutouts. A switched-off section disappears for HOH Leads, team members and the store tablet: from the menu, the phone tabs, Home and phone notifications. Directors and admins still see it, marked "Off", so they can set it up first. Nothing is deleted; switch it back on any time.
+
+**Show or hide the test data** (admins, Setup → Test data): the app came with made-up entries under names ending in "(test)" (checked-off checklists, cleaning, handoffs, ratings, waste, broken/needed posts, coaching notes). One switch hides them from everyone, on every screen and in every count, so only real work shows; switch it back on and they return. Nothing is deleted, and everything logged from now on is real and always shows. Practice sign-in accounts are not affected.
+
+**Setup is a list of pages**, grouped by what you're doing, each with a line saying what it changes: *Your store* (Store name & shift times, Phone notifications), *What the team sees* (Sections on or off, Test data), *People* (Team accounts, HOH Leads), *Daily work* (Checklists, Position checklists, Cleaning jobs, Waste Log) and *Scores & points* (Shift ratings, Points).
 
 ## First-time setup (do this once)
 
 1. **Passkeys are switched on** in Supabase (Authentication → Passkeys), with `hoh-operations-hub.vercel.app` as the passkey address.
 2. **Create your account first** (just your name, then save a passkey). The very first account becomes **Director + Admin** automatically.
 3. **Add your HOH Leads** in **Setup → HOH Leads**.
-4. **Create the store tablet's login.** On the tablet, create an account named something like "Store Kitchen" and save a passkey, then set its role to **Shared Kitchen Device** in **Setup → People**.
-5. **Approve everyone else** in **Setup → People** as they sign up, and switch on **Admin** for anyone else who should configure the app.
+4. **Create the store tablet's login.** On the tablet, create an account named something like "Store Kitchen" and save a passkey, then set its role to **Shared Kitchen Device** in **Setup → Team accounts**.
+5. **Approve everyone else** in **Setup → Team accounts** as they sign up, and switch on **Admin** for anyone else who should configure the app.
 6. Edit the starter checklists, equipment and waste items in **Setup** to match your kitchen.
 
-For a lost or new phone, an admin makes a one-time **sign-in code** in Setup → People; the person enters it on the new device and saves a new passkey there. Signing in with an email and password still works for accounts that have one.
+For a lost or new phone, an admin makes a one-time **sign-in code** in Setup → Team accounts; the person enters it on the new device and saves a new passkey there. Signing in with an email and password still works for accounts that have one.
 
 ## Running locally
 
@@ -114,7 +118,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0009_signin_codes.sql`: one-time sign-in codes for setting up a passkey on a new device
 - `0010_admins.sql`: the Admin switch; only admins change Setup, team accounts and who sees lead scores
 - `0011_schedule_categories_fryers_training_push.sql`: Shift Lead schedule, ratings by category, Lead of the Month, photo tasks, Who's Trained, notification subscriptions
-- `0012_shift_reminder_job.sql`: the every-10-minutes job that sends shift reminders (notification keys live in `private.push_config`, never in this repository)
+- `0012_shift_reminder_job.sql`: the every-10-minutes job that calls `notify` (today only for the handoff reminder; notification keys live in `private.push_config`, never in this repository)
 - `0013_supplies_coaching_more_notifications.sql`: Equipment & Supplies board, Coaching Notes, more notification types and their switches
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
 - `0015_points_and_waste_photos.sql`: lead points per shift, point values, and photos on waste entries (required at close)
@@ -122,10 +126,11 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0017_checklist_times_and_store_lists.sql`: do-by times and how-to notes on checklist tasks, the store's own checklists (starter lists hidden)
 - `0018_checklist_order.sql`: the store's checklists listed first
 - `0019_general_closing_rest_and_pre_peak_night.sql`: the rest of General Closing and the Pre-Peak Night checklist
-- `0020_hidden_sections.sql`: sections an admin turned off for the team (Setup → Sections)
+- `0020_hidden_sections.sql`: sections an admin turned off for the team (Setup → Sections on or off)
+- `0021_sample_data_switch.sql`: marks the made-up "(test)" entries and lets an admin hide them from everyone (Setup → Test data); nothing is deleted
 
 Edge functions:
 
-- `supabase/functions/account`: creates passkey accounts, redeems and makes sign-in codes, and lets admins see how people sign in, remove lost passkeys and delete accounts (Setup → People)
-- `supabase/functions/notify`: sends phone notifications (schedule posted, shift reminders, test)
-- `supabase/functions/set-password`: lets admins set a temporary password for someone who signs in with email (Setup → People)
+- `supabase/functions/account`: creates passkey accounts, redeems and makes sign-in codes, and lets admins see how people sign in, remove lost passkeys and delete accounts (Setup → Team accounts)
+- `supabase/functions/notify`: sends phone notifications (handoff reminder, broken/needed posts, shift rated, test)
+- `supabase/functions/set-password`: lets admins set a temporary password for someone who signs in with email (Setup → Team accounts)

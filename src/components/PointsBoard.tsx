@@ -14,7 +14,7 @@ export function PointRules() {
   return (
     <p className="muted small point-rules">
       Every shift earns points for its Shift Lead, and they add up: {KEYS.filter((k) => v[k] > 0).map((k) => `${v[k]} for ${POINT_LABELS[k].each}`).join(' · ')}.
-      {isAdmin && <> <Link to="/setup?tab=scores">Change the points</Link></>}
+      {isAdmin && <> <Link to="/setup?tab=points">Change the points</Link></>}
     </p>
   );
 }

@@ -68,7 +68,7 @@ export default function Checklists() {
         {loadingPositions ? (
           <div className="spinner" />
         ) : positions.length === 0 ? (
-          <div className="empty">No positions yet. An admin can add them in Setup → Positions.</div>
+          <div className="empty">No positions yet. An admin can add them in Setup → Position checklists.</div>
         ) : (
           <div className="position-grid">
             {positions.map((p) => {

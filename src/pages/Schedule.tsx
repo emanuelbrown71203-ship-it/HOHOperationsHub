@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { addDays, formatDay, weekStart } from '../lib/dates';
 import { useSchedule } from '../lib/useSchedule';
-import { notifyAction } from '../lib/push';
 import { shiftTone } from '../lib/tone';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
@@ -12,21 +10,17 @@ import Modal from '../components/Modal';
 const ADD = '__add__';
 
 export default function Schedule() {
-  const { today, shift, shiftNames, leads, canSchedule, isAdmin, myLeadId, settings, toast } = useApp();
+  const { today, shift, shiftNames, leads, canSchedule, myLeadId, toast } = useApp();
   const [week, setWeek] = useState(() => weekStart(today));
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const end = days[6];
   const { entries, entryFor, loading, reload } = useSchedule(addDays(week, -7), end);
   const [adding, setAdding] = useState<{ date: string; shift: string } | null>(null);
-  const [sending, setSending] = useState(false);
 
   const nameOf = (id: string) => leads.find((l) => l.id === id)?.name ?? 'Removed lead';
   const thisWeek = entries.filter((e) => e.shift_date >= week);
-  const upcoming = thisWeek.filter((e) => e.shift_date >= today);
-  const unsent = upcoming.filter((e) => !e.notified_at);
   const counts = new Map<string, number>();
   for (const e of thisWeek) counts.set(e.lead_id, (counts.get(e.lead_id) ?? 0) + 1);
-  const noAccount = [...counts.keys()].filter((id) => !leads.find((l) => l.id === id)?.profile_id);
 
   async function setLead(date: string, s: string, leadId: string) {
     const { error } = leadId
@@ -48,19 +42,6 @@ export default function Schedule() {
     if (error) toast(errorMessage(error), 'error');
     else toast(`Copied ${rows.length} shift${rows.length === 1 ? '' : 's'} from last week`);
     reload();
-  }
-
-  async function send() {
-    setSending(true);
-    const { data, error } = await notifyAction<{ shifts: number; notified: string[]; notReached: string[] }>({ action: 'schedule-posted', from: week, to: end });
-    setSending(false);
-    if (error || !data) return toast(error ?? 'Could not send the schedule', 'error');
-    reload();
-    if (data.shifts === 0) return toast('Everyone on this week has already been told');
-    const parts = [];
-    if (data.notified.length) parts.push(`Notified ${data.notified.join(', ')}`);
-    if (data.notReached.length) parts.push(`${data.notReached.join(', ')} ${data.notReached.length === 1 ? 'has' : 'have'} no phone set up, so tell them in person`);
-    toast(parts.join('. ') + '.', data.notified.length ? 'ok' : 'error');
   }
 
   return (
@@ -126,11 +107,6 @@ export default function Schedule() {
                         ) : (
                           <span className="muted">Not set</span>
                         )}
-                        {canSchedule && e && d >= today && (
-                          <span className={`sent-mark ${e.notified_at ? 'ok' : ''}`} title={e.notified_at ? 'Schedule sent to this lead' : 'Not sent yet'}>
-                            <Icon name={e.notified_at ? 'done' : 'bell'} size={14} />
-                          </span>
-                        )}
                       </span>
                     );
                   })}
@@ -148,34 +124,6 @@ export default function Schedule() {
               </div>
             )}
           </section>
-
-          {canSchedule && (
-            <section className="card send-card">
-              <span className="kpi-icon"><Icon name="bell" size={20} /></span>
-              <div className="grow">
-                <strong>
-                  {!settings.notifications_enabled
-                    ? 'Phone notifications are off'
-                    : upcoming.length === 0
-                      ? 'No upcoming shifts on this week yet'
-                      : unsent.length === 0
-                        ? 'Everyone on this week has been told'
-                        : `${unsent.length} shift${unsent.length === 1 ? '' : 's'} not sent yet`}
-                </strong>
-                <p className="muted small">
-                  {settings.notifications_enabled
-                    ? 'Sending notifies each lead about their own shifts only. Leads who are off get nothing. Each lead also gets a reminder an hour before their shift.'
-                    : <>Turn them on to tell each lead about their shifts. {isAdmin ? <Link to="/setup?tab=store">Setup → Store</Link> : 'An admin can do this in Setup → Store.'}</>}
-                  {settings.notifications_enabled && noAccount.length > 0 && ` No linked account, so tell them in person: ${noAccount.map(nameOf).join(', ')}.`}
-                </p>
-              </div>
-              {settings.notifications_enabled && (
-                <button className="btn btn-primary" onClick={send} disabled={sending || unsent.length === 0}>
-                  <Icon name="bell" size={18} /> {sending ? 'Sending…' : 'Send schedule to leads'}
-                </button>
-              )}
-            </section>
-          )}
         </>
       )}
 

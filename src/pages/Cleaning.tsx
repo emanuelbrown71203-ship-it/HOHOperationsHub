@@ -136,7 +136,7 @@ export default function Cleaning() {
         <div className="spinner" />
       ) : items.length === 0 ? (
         <div className="empty">
-          No cleaning jobs yet. {isAdmin ? <Link to="/setup?tab=cleaning">Add them in Setup → Cleaning.</Link> : 'An admin adds them in Setup → Cleaning.'}
+          No cleaning jobs yet. {isAdmin ? <Link to="/setup?tab=cleaning">Add them in Setup → Cleaning jobs.</Link> : 'An admin adds them in Setup → Cleaning jobs.'}
         </div>
       ) : (
         <>

@@ -11,7 +11,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v5';
+const DB_KEY = 'hoh.demo.db.v6';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -244,6 +244,9 @@ function seed(): Db {
   attach(1, 'Breading', ['Sanitize table and bins', 'Sift breading every 30 min', 'Check filet temps', 'Rotate product FIFO', 'Change gloves between tasks', 'Wipe down at swap']);
   attach(2, 'Fries', ['Check oil level and color', 'Salt station stocked', 'Hold time timers on', 'Restock boxes and bags', 'Wipe the fry dump', 'Filter at swap']);
 
+  // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
+  for (const list of [checks, waste, handoffs, ratings]) for (const r of list) r.is_test = true;
+
   return {
     profiles, hoh_leads: leads, checklist_templates: templates, checklist_items: items, checklist_checks: checks,
     waste_items: wasteItems, waste_entries: waste, equipment, equipment_logs: logs,
@@ -342,11 +345,19 @@ const actorLeadId = (leadId: string | null): string | null => {
   return db.hoh_leads.find((l) => l.profile_id && l.profile_id === session?.user.id && l.active)?.id ?? null;
 };
 
+/** Tables whose made-up rows (is_test) are hidden from everyone while Setup → Test data is off. */
+const TEST_TABLES = ['checklist_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries'];
+const testDataShown = () => db.app_settings?.[0]?.show_test_data !== false;
+const shown = (table: string): Row[] => {
+  const rows = db[table] ?? [];
+  return TEST_TABLES.includes(table) && !testDataShown() ? rows.filter((r) => !r.is_test) : rows;
+};
+
 /** Read-only views, computed like the real database views. */
 const VIEWS: Record<string, () => Row[]> = {
   lead_rating_history: () =>
-    db.shift_ratings.flatMap((r) => {
-      const h = db.shift_handoffs.find((x) => x.id === r.handoff_id);
+    shown('shift_ratings').flatMap((r) => {
+      const h = shown('shift_handoffs').find((x) => x.id === r.handoff_id);
       if (!h) return [];
       return [{
         handoff_id: h.id, shift_date: h.shift_date, shift: h.shift, lead_id: h.lead_id, lead_name: h.lead_name,
@@ -432,7 +443,7 @@ class Query implements PromiseLike<Result> {
 
   private visible(): Row[] {
     if (!session) return [];
-    let rows = VIEWS[this.table] ? VIEWS[this.table]() : db[this.table] ?? [];
+    let rows = VIEWS[this.table] ? VIEWS[this.table]() : shown(this.table);
     if (!isActive()) rows = this.table === 'profiles' ? rows.filter((r) => r.id === session!.user.id) : [];
     if (SCORE_TABLES.includes(this.table) && !canViewScores()) rows = [];
     return rows.filter((r) => this.filters.every((f) => f(r)));
@@ -458,6 +469,7 @@ class Query implements PromiseLike<Result> {
         const created: Row[] = [];
         for (const raw of input) {
           const row: Row = { ...(DEFAULTS[t] ?? {}), ...raw, id: uid(), created_at: new Date().toISOString() };
+          if (TEST_TABLES.includes(t)) row.is_test = false; // only the seed is test data, like the database trigger
           if (LOG_TABLES.includes(t)) {
             const name = actorName(row.lead_id ?? null);
             if (typeof name !== 'string') return name;
@@ -511,6 +523,7 @@ class Query implements PromiseLike<Result> {
           }
         }
         const patch = { ...this.payload };
+        delete patch.is_test; // nobody can mark or unmark test data from the app
         if (LOG_TABLES.includes(t)) { delete patch.user_id; delete patch.lead_id; delete patch.performed_by_name; }
         if (CREATED_BY_TABLES.includes(t)) patch.created_by_name = me()?.full_name || 'Unknown';
         const changed = targets.filter((r) => (t !== 'profiles' || r.id === session!.user.id || isAdmin()) && (!LOG_TABLES.includes(t) || r.user_id === session!.user.id || isManager()));
@@ -587,6 +600,11 @@ export function createDemoClient() {
         if (role !== 'director' && !isAdmin() && isRated(h)) return fail('That shift has already been rated. Ask a director or admin to change its Shift Lead.');
         Object.assign(h, { lead_id: lead.id, lead_name: lead.name });
         return done();
+      }
+
+      if (fn === 'sample_data_counts') {
+        if (!isAdmin()) return { data: null, error: null };
+        return { data: Object.fromEntries(TEST_TABLES.map((t) => [t, (db[t] ?? []).filter((r) => r.is_test).length])), error: null };
       }
 
       const name = actorName(args.p_lead_id ?? null);
