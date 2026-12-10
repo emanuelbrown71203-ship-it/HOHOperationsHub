@@ -58,7 +58,8 @@ fs.mkdirSync(OUT, { recursive: true });
     for (const r of ROUTES) {
       await page.goto(`${ORIGIN}/#${r}`);
       await page.waitForTimeout(Number(process.env.HOH_WAIT ?? 1500));
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      // Measure against the device width: when a page is too wide, a phone zooms out and innerWidth grows with it.
+      const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize().width;
       if (overflow > 0) problems.push(`${label} ${r}: scrolls sideways by ${overflow}px`);
       const name = `${HOH_THEME ? HOH_THEME + '-' : ''}${label}${r.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '') || '-home'}.png`;
       await page.screenshot({ path: path.join(OUT, name), fullPage: true });

@@ -43,6 +43,10 @@ export interface ChecklistItem {
   active: boolean;
   /** The task can only be checked off with a photo. */
   requires_photo: boolean;
+  /** Optional "do by" time, HH:MM(:SS) in the store's time. */
+  due_time?: string | null;
+  /** Optional short how-to note shown under the task. */
+  details?: string | null;
 }
 
 export interface ChecklistCheck {

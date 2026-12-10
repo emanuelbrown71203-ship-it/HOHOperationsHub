@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useChecklists } from '../lib/useChecklists';
 import { supabase, errorMessage } from '../lib/supabase';
-import { formatDay, formatTime } from '../lib/dates';
+import { formatClock, formatDay, formatTime } from '../lib/dates';
 import type { ChecklistCheck, ChecklistItem } from '../lib/types';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
@@ -91,6 +91,26 @@ export default function ChecklistDetail() {
 
   const complete = p.total > 0 && p.done === p.total;
 
+  // "Do by" headings: consecutive tasks with the same time share one heading (like the store's old app).
+  const now = new Date();
+  const nowMin = date < today ? Infinity : date > today ? -1 : now.getHours() * 60 + now.getMinutes();
+  const timeOf = (it: ChecklistItem) => it.due_time?.slice(0, 5) ?? null;
+  const headingAt = new Map<number, { time: string | null; count: number; left: number }>();
+  p.items.forEach((it, i) => {
+    const t = timeOf(it);
+    const prev = i > 0 ? timeOf(p.items[i - 1]) : null;
+    if (t === prev) return;
+    if (!t && i === 0) return; // untimed tasks at the very top need no heading
+    let count = 0;
+    let left = 0;
+    for (let j = i; j < p.items.length && timeOf(p.items[j]) === t; j++) {
+      count++;
+      if (!p.checks.get(p.items[j].id)) left++;
+    }
+    headingAt.set(i, { time: t, count, left });
+  });
+  const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
   return (
     <div className="page narrow sec-checklists">
       <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
@@ -115,15 +135,25 @@ export default function ChecklistDetail() {
         <div className="empty">This checklist has no items yet.</div>
       ) : (
         <ul className="checklist">
-          {p.items.map((item) => {
+          {p.items.flatMap((item, i) => {
             const check = p.checks.get(item.id);
-            return (
+            const h = headingAt.get(i);
+            const late = !!h?.time && h.left > 0 && nowMin >= minutes(h.time);
+            const heading = h && (
+              <li key={`h-${item.id}`} className={`check-group ${late ? 'late' : ''} ${h.time ? '' : 'anytime'}`}>
+                <Icon name="clock" size={15} />
+                <span>{h.time ? `By ${formatClock(h.time)}` : 'Any time this shift'}</span>
+                <small>{h.left === 0 ? 'Done' : late ? `Late · ${h.left} left` : `${h.count} task${h.count === 1 ? '' : 's'}`}</small>
+              </li>
+            );
+            return [heading, (
               <li key={item.id} className={item.requires_photo ? 'photo-task' : ''}>
                 {item.requires_photo && !check ? (
                   <div className="check-row needs-photo">
                     <span className="checkbox"><Icon name="camera" size={16} /></span>
                     <span className="check-text">
                       <span className="check-label">{item.label}</span>
+                      {item.details && <span className="check-details">{item.details}</span>}
                       <span className="check-meta photo-note">Photo required</span>
                     </span>
                     <PhotoPicker multiple={false} busy={busyItem === item.id} onFiles={(f) => checkWithPhoto(item, f[0])} className="btn btn-primary btn-sm">Take photo</PhotoPicker>
@@ -138,6 +168,7 @@ export default function ChecklistDetail() {
                   <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
                   <span className="check-text">
                     <span className="check-label">{item.label}</span>
+                    {item.details && <span className="check-details">{item.details}</span>}
                     {check && (
                       <span className="check-meta">
                         {check.performed_by_name} · {formatTime(check.checked_at)}
@@ -148,7 +179,7 @@ export default function ChecklistDetail() {
                 )}
                 {check?.photo_path && <div className="check-photo"><PhotoThumb path={check.photo_path} label={item.label} /></div>}
               </li>
-            );
+            )];
           })}
         </ul>
       )}

@@ -587,7 +587,7 @@ function LeadsEditor() {
 function ChecklistsEditor() {
   const { rows: templates, run, move } = useTable<ChecklistTemplate>('checklist_templates');
   const [selected, setSelected] = useState<string | null>(null);
-  const current = templates.find((t) => t.id === selected) ?? templates[0] ?? null;
+  const current = templates.find((t) => t.id === selected) ?? templates.find((t) => t.active) ?? templates[0] ?? null;
 
   return (
     <div className="two-col setup-cols">
@@ -647,6 +647,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
   const items = rows.filter((i) => i.active);
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState(false);
+  const [editing, setEditing] = useState<ChecklistItem | null>(null);
 
   async function updateTemplate(patch: Partial<ChecklistTemplate>) {
     const { error } = await supabase.from('checklist_templates').update(patch).eq('id', template.id);
@@ -657,12 +658,12 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
   /** One task per line, so a whole list can be typed or pasted in one go. */
   async function addTasks(e: FormEvent) {
     e.preventDefault();
-    const labels = text.split('\n').map((l) => l.replace(/^[\s\-•*\d.)\]\[]+/, '').trim()).filter(Boolean);
-    if (labels.length === 0) return;
+    const tasks = text.split('\n').map(parseTaskLine).filter((t) => t.label);
+    if (tasks.length === 0) return;
     const start = nextOrder(rows);
     const ok = await run(
-      supabase.from('checklist_items').insert(labels.map((label, i) => ({ template_id: template.id, label, requires_photo: photo, sort_order: start + i }))),
-      labels.length > 1 ? `Added ${labels.length} tasks` : undefined,
+      supabase.from('checklist_items').insert(tasks.map((t, i) => ({ template_id: template.id, label: t.label, due_time: t.due_time, requires_photo: photo, sort_order: start + i }))),
+      tasks.length > 1 ? `Added ${tasks.length} tasks` : undefined,
     );
     if (ok) setText('');
   }
@@ -696,7 +697,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
       .single();
     if (error || !data) return toast(errorMessage(error), 'error');
     const id = (data as ChecklistTemplate).id;
-    if (items.length) await supabase.from('checklist_items').insert(items.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, sort_order: i.sort_order })));
+    if (items.length) await supabase.from('checklist_items').insert(items.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, sort_order: i.sort_order })));
     toast('Copied. Rename it and change the shift.');
     onChanged();
     onCreated(id);
@@ -724,15 +725,26 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
             <li key={it.id}>
               <Reorder index={i} count={items.length} onMove={moveTask} />
               <InlineText label="Task" value={it.label} onSave={(label) => run(supabase.from('checklist_items').update({ label }).eq('id', it.id))} />
-              <button
-                type="button"
-                className={`photo-chip ${it.requires_photo ? 'on' : ''}`}
-                aria-pressed={it.requires_photo}
-                title={it.requires_photo ? 'A photo is required to check this off. Tap to turn off.' : 'Tap to require a photo for this task'}
-                onClick={() => run(supabase.from('checklist_items').update({ requires_photo: !it.requires_photo }).eq('id', it.id))}
-              >
-                <Icon name="camera" size={16} /> {it.requires_photo ? 'Photo required' : 'Ask for a photo'}
-              </button>
+              <span className="task-chips">
+                <button
+                  type="button"
+                  className={`photo-chip ${it.due_time || it.details ? 'on' : ''}`}
+                  title="Set a do-by time or a how-to note"
+                  onClick={() => setEditing(it)}
+                >
+                  <Icon name="clock" size={16} />
+                  {it.due_time ? `By ${formatClock(it.due_time)}${it.details ? ' · note' : ''}` : it.details ? 'Has a note' : 'Time & note'}
+                </button>
+                <button
+                  type="button"
+                  className={`photo-chip ${it.requires_photo ? 'on' : ''}`}
+                  aria-pressed={it.requires_photo}
+                  title={it.requires_photo ? 'A photo is required to check this off. Tap to turn off.' : 'Tap to require a photo for this task'}
+                  onClick={() => run(supabase.from('checklist_items').update({ requires_photo: !it.requires_photo }).eq('id', it.id))}
+                >
+                  <Icon name="camera" size={16} /> {it.requires_photo ? 'Photo required' : 'Ask for a photo'}
+                </button>
+              </span>
               <button className="icon-btn" aria-label={`Remove ${it.label}`} onClick={() => removeTask(it)}><Icon name="x" size={18} /></button>
             </li>
           ))}
@@ -750,7 +762,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
               e.currentTarget.form?.requestSubmit();
             }
           }}
-          placeholder={'Type a task and press Enter.\nOr paste a whole list, one task per line.'}
+          placeholder={'Type a task and press Enter.\nOr paste a whole list, one task per line.\nStart a line with a time (7:00 PM …) to set when it’s due.'}
           aria-label="New tasks, one per line"
         />
         <div className="row-between wrap">
@@ -779,7 +791,60 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
           <Icon name="trash" size={16} /> Delete
         </button>
       </div>
+      {editing && <TaskSheet item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </section>
+  );
+}
+
+/** "7:00 PM Clean grill" -> time 19:00 + "Clean grill". List bullets and "1." numbering are dropped; "4 Pans of Mac" keeps its 4. */
+function parseTaskLine(line: string): { label: string; due_time: string | null } {
+  let label = line.replace(/^[\s\-–•*]+/, '').replace(/^\d{1,3}[.)]\s+/, '').trim();
+  let due_time: string | null = null;
+  const m = label.match(/^(?:by\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?=[\s\-–—:,]|$)[\s\-–—:,]*/i);
+  if (m) {
+    let h = Number(m[1]) % 12;
+    if (m[3].toLowerCase() === 'p') h += 12;
+    const min = Number(m[2] ?? 0);
+    if (h < 24 && min < 60) {
+      due_time = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      label = label.slice(m[0].length).trim();
+    }
+  }
+  return { label, due_time };
+}
+
+/** Do-by time and how-to note for one checklist task. */
+function TaskSheet({ item, onClose, onSaved }: { item: ChecklistItem; onClose: () => void; onSaved: () => void }) {
+  const { toast } = useApp();
+  const [time, setTime] = useState(item.due_time?.slice(0, 5) ?? '');
+  const [note, setNote] = useState(item.details ?? '');
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null }).eq('id', item.id);
+    setSaving(false);
+    if (error) return toast(errorMessage(error), 'error');
+    toast('Saved');
+    onSaved();
+  }
+  return (
+    <Modal title={item.label} onClose={onClose}>
+      <div className="stack">
+        <div className="field">
+          <span>Do by (optional)</span>
+          <div className="time-row">
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Do by time" />
+            {time && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTime('')}>No set time</button>}
+          </div>
+          <small className="muted">Tasks with the same time are grouped under it, and turn red when the time passes and they aren’t done.</small>
+        </div>
+        <label className="field">
+          <span>How-to note (optional)</span>
+          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Pick up all the trash in the vicinity." />
+        </label>
+        <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+      </div>
+    </Modal>
   );
 }
 

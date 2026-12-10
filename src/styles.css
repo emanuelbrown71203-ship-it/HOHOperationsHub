@@ -529,6 +529,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .check-label { font-weight: 650; font-size: 1.05rem; }
 .check-row.checked .check-label { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-check) 60%, transparent); }
 .check-meta { font-family: var(--font-mono); font-size: 0.76rem; color: var(--c-check); font-weight: 500; }
+.check-details { color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+.check-row.checked .check-details { display: none; }
+.check-group { display: flex; align-items: center; gap: 8px; margin: 10px 4px -2px; font-size: 0.82rem; font-weight: 850; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-check); }
+.check-group:first-child { margin-top: 0; }
+.check-group small { margin-left: auto; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.check-group.late { color: var(--danger); }
+.check-group.late small { color: var(--danger); font-weight: 800; }
+.check-group.anytime { color: var(--muted); }
 
 /* ================= Entries / tables ================= */
 .entries { list-style: none; margin: 0; padding: 0; }
@@ -1198,10 +1206,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .task-list .inline-input { flex: 1; min-width: 0; }
 .photo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 0.8rem; font-weight: 750; white-space: nowrap; }
 .photo-chip.on { border: 1px solid transparent; background: color-mix(in srgb, var(--c-check) 15%, transparent); color: var(--c-check); }
+.task-chips { display: inline-flex; gap: 6px; flex: none; }
+.builder .segmented { max-width: 100%; overflow-x: auto; }
+.time-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.time-row input { flex: 1; min-width: 0; width: auto; }
+.time-row .btn { flex: none; white-space: nowrap; }
 @media (max-width: 600px) {
   .task-list li { flex-wrap: wrap; }
-  .task-list .inline-input { flex-basis: calc(100% - 90px); }
+  .task-list .inline-input { flex: 1 1 0; min-width: 0; }
   .photo-chip { margin-left: 40px; }
+  .task-chips { order: 5; flex: 1 0 calc(100% - 40px); flex-wrap: wrap; margin-left: 40px; }
+  .task-chips .photo-chip { margin-left: 0; }
+  .builder .field-row .field { flex-basis: 100%; }
 }
 .task-add { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface-2); border: 1px dashed var(--line-strong); }
 .task-add textarea { resize: vertical; }
