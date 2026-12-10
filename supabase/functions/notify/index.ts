@@ -5,7 +5,8 @@
 //   request         : (database, on a new Equipment & Supplies post) tells directors and admins
 //   rated           : (database, when a shift is rated) tells the lead who ran it
 //   test            : sends a test notification to the caller's own devices
-// Each kind can be switched off in Setup → Store (app_settings.notify_kinds).
+// Each kind can be switched off in Setup → Store (app_settings.notify_kinds). Kinds about a section an admin
+// turned off for the team (Setup → Sections, app_settings.hidden_sections) aren't sent either.
 import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 import webpush from 'npm:web-push@3.6.7';
 
@@ -54,10 +55,14 @@ Deno.serve(async (req) => {
     if (!cfg?.vapid_private) return json({ error: 'Notifications are not set up for this store yet.' }, 500);
     webpush.setVapidDetails(APP_URL, cfg.vapid_public, cfg.vapid_private);
 
-    const { data: settings } = await admin.from('app_settings').select('notifications_enabled, timezone, shifts, notify_kinds, close_time, scores_visibility').eq('id', 1).single();
+    const { data: settings } = await admin.from('app_settings').select('notifications_enabled, timezone, shifts, notify_kinds, close_time, scores_visibility, hidden_sections').eq('id', 1).single();
     const enabled = !!settings?.notifications_enabled;
     const kinds = (settings?.notify_kinds ?? {}) as Record<string, boolean>;
-    const kindOn = (k: string) => enabled && kinds[k] !== false;
+    // A lead shouldn't be pinged about a part of the app they can't open yet.
+    const hidden = new Set<string>((settings?.hidden_sections ?? []) as string[]);
+    const SECTION_OF: Record<string, string> = { schedule: 'schedule', reminder: 'schedule', handoff_missed: 'handoff', ratings: 'handoff' };
+    const sectionOff = (k: string) => !!SECTION_OF[k] && hidden.has(SECTION_OF[k]);
+    const kindOn = (k: string) => enabled && kinds[k] !== false && !sectionOff(k);
     const fromDatabase = req.headers.get('x-cron-secret') === cfg.cron_secret;
     const leadProfile = async (leadId: string | null | undefined) =>
       leadId ? ((await admin.from('hoh_leads').select('profile_id, name').eq('id', leadId).maybeSingle()).data as { profile_id: string | null; name: string } | null) : null;
@@ -140,8 +145,10 @@ Deno.serve(async (req) => {
           if (profile) {
             const reached = await sendTo([profile], {
               title: `You're the ${s.name} Shift Lead`,
-              body: `Your ${s.name} shift starts at ${clock(s.start)}. Open the app to see the last shift's handoff.`,
-              url: '/#/handoff', tag: `shift-${date}-${s.name}`,
+              body: hidden.has('handoff')
+                ? `Your ${s.name} shift starts at ${clock(s.start)}.`
+                : `Your ${s.name} shift starts at ${clock(s.start)}. Open the app to see the last shift's handoff.`,
+              url: hidden.has('handoff') ? '/' : '/#/handoff', tag: `shift-${date}-${s.name}`,
             });
             sent += reached.size;
           }
@@ -208,6 +215,7 @@ Deno.serve(async (req) => {
 
     if (action === 'schedule-posted') {
       if (!(me.is_admin || me.role === 'director')) return json({ error: 'Only directors and admins can send the schedule.' }, 403);
+      if (sectionOff('schedule')) return json({ error: 'The Lead Schedule is turned off for the team, so leads can’t open it. An admin can turn it on in Setup → Sections.' }, 400);
       if (!kindOn('schedule')) return json({ error: 'Schedule notifications are switched off. An admin can turn them on in Setup → Store.' }, 400);
       const from = String(body.from ?? ''), to = String(body.to ?? '');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return json({ error: 'Missing dates' }, 400);

@@ -41,6 +41,12 @@ fs.mkdirSync(OUT, { recursive: true });
       route.fulfill({ status: 200, body: fs.readFileSync(file), headers: { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' } });
     });
     if (HOH_THEME) await ctx.addInitScript((t) => localStorage.setItem('hoh.theme', JSON.stringify(t)), HOH_THEME);
+    // The app clips anything wider than the screen as a safety net; switch that off here so real overflow still shows up.
+    await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+      const st = document.createElement('style');
+      st.textContent = '.shell { overflow-x: visible !important; }';
+      document.head.appendChild(st);
+    }));
     const page = await ctx.newPage();
     page.on('pageerror', (e) => problems.push(`${label}: ${e.message}`));
 

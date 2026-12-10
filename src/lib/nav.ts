@@ -1,4 +1,5 @@
 import type { IconName } from '../components/Icon';
+import type { SectionKey } from './sections';
 
 /**
  * One place that decides what's in the menu, the phone tab bar and the More page.
@@ -10,6 +11,8 @@ export interface NavCtx {
   isAdmin: boolean;
   canSchedule: boolean;
   canViewScores: boolean;
+  /** Whether this person sees a section that can be turned off for the team (Setup → Sections). */
+  sectionOn?: (key: SectionKey) => boolean;
 }
 
 export interface NavItem {
@@ -22,6 +25,8 @@ export interface NavItem {
   icon: IconName;
   section: string;
   show?: (c: NavCtx) => boolean;
+  /** The Setup → Sections switch that hides it from the team. */
+  sectionKey?: SectionKey;
 }
 
 export interface NavGroup {
@@ -30,16 +35,18 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+const on = (c: NavCtx, key: SectionKey) => c.sectionOn?.(key) ?? true;
+
 export const NAV_ITEMS = {
   home: { to: '/', label: 'Home', hint: 'Today at a glance', icon: 'home', section: 'home' },
-  checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists' },
-  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Rate the last shift’s setup, then leave photos and notes for the next one', icon: 'swap', section: 'handoff' },
-  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning jobs for the whole HOH: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning' },
-  kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes' },
-  issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes' },
-  waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste' },
-  schedule: { to: '/schedule', label: 'Lead Schedule', short: 'Schedule', hint: 'Who leads each AM and PM shift', icon: 'calendar', section: 'schedule' },
-  leaderboard: { to: '/leaderboard', label: 'Leaderboard', short: 'Leaders', hint: 'The top 5 HOH Leads by points, this week and this month', icon: 'trophy', section: 'scores' },
+  checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists', sectionKey: 'checklists' },
+  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Rate the last shift’s setup, then leave photos and notes for the next one', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
+  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning jobs for the whole HOH: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
+  kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
+  issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
+  waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
+  schedule: { to: '/schedule', label: 'Lead Schedule', short: 'Schedule', hint: 'Who leads each AM and PM shift', icon: 'calendar', section: 'schedule', sectionKey: 'schedule' },
+  leaderboard: { to: '/leaderboard', label: 'Leaderboard', short: 'Leaders', hint: 'The top 5 HOH Leads by points, this week and this month', icon: 'trophy', section: 'scores', sectionKey: 'leaderboard' },
   scores: { to: '/scores', label: 'Lead Scores', short: 'Scores', hint: 'Star ratings and performance for each HOH Lead', icon: 'trophy', section: 'scores', show: (c) => c.canViewScores },
   coaching: { to: '/coaching', label: 'Coaching Notes', short: 'Coaching', hint: 'What you talked about with each lead, praise, and follow-ups', icon: 'edit', section: 'scores', show: (c) => c.canSchedule },
   report: { to: '/report', label: 'Monthly Report', hint: 'One printable page: scores, coaching, handoffs, waste, equipment and supplies', icon: 'file', section: 'scores', show: (c) => c.canSchedule },
@@ -47,7 +54,7 @@ export const NAV_ITEMS = {
 } satisfies Record<string, NavItem>;
 
 const N = NAV_ITEMS;
-const visible = (c: NavCtx) => (i: NavItem) => !i.show || i.show(c);
+const visible = (c: NavCtx) => (i: NavItem) => (!i.show || i.show(c)) && (!i.sectionKey || on(c, i.sectionKey));
 
 /** Menu groups, ordered for how this person uses the app. Home sits above them. */
 export function navGroups(c: NavCtx): NavGroup[] {
@@ -62,5 +69,8 @@ export function navGroups(c: NavCtx): NavGroup[] {
 
 /** The phone tab bar (More is added after these). */
 export function tabItems(c: NavCtx): NavItem[] {
-  return c.canSchedule ? [N.home, N.scores, N.schedule, N.kitchen] : [N.home, N.checklists, N.cleaning, N.handoff];
+  if (c.canSchedule) return [N.home, N.scores, N.schedule, N.kitchen].filter(visible(c));
+  // The shift tools; when one is turned off for the team, the next section takes its place.
+  const picks = [N.checklists, N.cleaning, N.handoff, N.issues, N.waste, N.schedule, N.leaderboard].filter(visible(c)).slice(0, 3);
+  return [N.home, ...picks];
 }

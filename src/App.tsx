@@ -22,6 +22,7 @@ import Cleaning from './pages/Cleaning';
 import Leaderboard from './pages/Leaderboard';
 import Account from './pages/Account';
 import ResetPassword from './pages/ResetPassword';
+import SectionGate from './components/SectionGate';
 
 export default function App() {
   const { session, profile, loading, isAdmin, canSchedule, recovering, canViewScores } = useApp();
@@ -37,18 +38,18 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/checklists" element={<Checklists />} />
-        <Route path="/checklists/:id" element={<ChecklistDetail />} />
-        <Route path="/waste" element={<Waste />} />
-        <Route path="/handoff" element={<Handoff />} />
-        <Route path="/notes" element={<Notes />} />
+        <Route path="/checklists" element={<SectionGate section="checklists"><Checklists /></SectionGate>} />
+        <Route path="/checklists/:id" element={<SectionGate section="checklists"><ChecklistDetail /></SectionGate>} />
+        <Route path="/waste" element={<SectionGate section="waste"><Waste /></SectionGate>} />
+        <Route path="/handoff" element={<SectionGate section="handoff"><Handoff /></SectionGate>} />
+        <Route path="/notes" element={<SectionGate section="issues"><Notes /></SectionGate>} />
         <Route path="/equipment" element={<Navigate to="/notes" replace />} />
-        <Route path="/positions/:id" element={<PositionDetail />} />
+        <Route path="/positions/:id" element={<SectionGate section="checklists"><PositionDetail /></SectionGate>} />
         <Route path="/more" element={<More />} />
-        <Route path="/schedule" element={<Schedule />} />
-        <Route path="/kitchen" element={<Kitchen />} />
-        <Route path="/cleaning" element={<Cleaning />} />
-        <Route path="/leaderboard" element={<Leaderboard />} />
+        <Route path="/schedule" element={<SectionGate section="schedule"><Schedule /></SectionGate>} />
+        <Route path="/kitchen" element={<SectionGate section={['issues', 'waste']}><Kitchen /></SectionGate>} />
+        <Route path="/cleaning" element={<SectionGate section="cleaning"><Cleaning /></SectionGate>} />
+        <Route path="/leaderboard" element={<SectionGate section="leaderboard"><Leaderboard /></SectionGate>} />
         <Route path="/coaching" element={canSchedule ? <Coaching /> : <Navigate to="/" replace />} />
         <Route path="/fryers" element={<Navigate to="/kitchen" replace />} />
         <Route path="/training" element={<Navigate to="/" replace />} />

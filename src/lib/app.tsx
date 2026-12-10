@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { setPreviewGuard, supabase } from './supabase';
 import { localDate, shiftForTime } from './dates';
 import { DEFAULT_SETTINGS, type AppSettings, type HohLead, type Profile, type Role } from './types';
+import type { SectionKey } from './sections';
 import { useRealtime } from './useRealtime';
 
 /* ------------------------------------------------------------------ */
@@ -113,6 +114,10 @@ interface AppState {
   canViewScores: boolean;
   /** The HOH Lead this device or account acts as: the chosen Shift Lead, or the lead linked to this account. */
   myLeadId: string | null;
+  /** An admin turned this section off for the team (Setup → Sections). */
+  offForTeam: (key: SectionKey) => boolean;
+  /** This person sees the section: it's on, or it's off for the team but they're a director or admin. */
+  sectionOn: (key: SectionKey) => boolean;
 
   toast: (text: string, kind?: ToastKind, options?: ToastOptions) => void;
   /** Returns false (and shows a message) if nobody can be credited for a new entry yet. */
@@ -314,6 +319,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const isManagerRole = view?.role === 'lead' || isDirectorRole || isAdmin;
   const canViewScores =
     isDirectorRole || isAdmin || (settings.scores_visibility === 'managers' && isManagerRole) || (settings.scores_visibility === 'everyone' && active);
+  // Sections turned off for the team stay visible to directors and admins (a preview shows the previewed role's view).
+  const hiddenSections = new Set(settings.hidden_sections ?? []);
+  const offForTeam = (key: SectionKey) => hiddenSections.has(key);
+  const sectionOn = (key: SectionKey) => isDirectorRole || isAdmin || !hiddenSections.has(key);
 
   /* ---- record the Shift Lead for this shift (shared device) ---- */
   // Ratings of this shift are credited to the lead recorded here.
@@ -383,6 +392,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTheme,
     canViewScores,
     myLeadId,
+    offForTeam,
+    sectionOn,
     toast,
     ensureActor,
   };

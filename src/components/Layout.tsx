@@ -18,17 +18,18 @@ import { useKitchenRequests } from '../pages/Notes';
 import { leftToday, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isKitchen, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today } = useApp();
+  const { isKitchen, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
   const { items: cleaning } = useCleaning(today);
   const cleaningLeft = leftToday(cleaning, shift).length;
-  const badges: Record<string, number> = { '/cleaning': cleaningLeft, '/notes': requests.length, '/kitchen': requests.length };
+  const openRequests = sectionOn('issues') ? requests.length : 0;
+  const badges: Record<string, number> = { '/cleaning': sectionOn('cleaning') ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests };
   const [pickerOpen, setPickerOpen] = useState(false);
   const needsLead = isKitchen && !actorName;
 
-  const ctx = { isAdmin, canSchedule, canViewScores };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
   const { pathname } = useLocation();
@@ -93,6 +94,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <NavLink key={n.to} to={n.to} className={`navlink sec-${n.section}`}>
                 <Icon name={n.icon} />
                 <span>{n.label}</span>
+                {n.sectionKey && offForTeam(n.sectionKey) && <span className="off-tag" title="Turned off for the team in Setup → Sections">Off</span>}
                 {!!badges[n.to] && <span className="count-badge">{badges[n.to]}</span>}
               </NavLink>
             ))}

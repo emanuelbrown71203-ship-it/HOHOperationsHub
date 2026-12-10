@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock } from '../lib/dates';
@@ -27,9 +27,10 @@ import { accountAction } from '../lib/passkeys';
 import { removeFiles, uploadFile } from '../lib/files';
 import { everyLabel } from '../lib/useCleaning';
 import { POINT_LABELS, withDefaults } from '../lib/usePoints';
+import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
 
-type Tab = 'store' | 'scores' | 'leads' | 'checklists' | 'cleaning' | 'positions' | 'equipment' | 'team';
+type Tab = 'store' | 'sections' | 'scores' | 'leads' | 'checklists' | 'cleaning' | 'positions' | 'equipment' | 'team';
 
 export default function Setup() {
   const { isAdmin } = useApp();
@@ -39,6 +40,7 @@ export default function Setup() {
   // Grouped by what an admin is trying to do; each tab says what's in it.
   const tabs: [Tab, string, string][] = [
     ['store', 'Store', 'Name, shift times, phone notifications'],
+    ['sections', 'Sections', 'Turn parts of the app off for the team while they learn it'],
     ['team', 'People', 'Team accounts, roles and sign-in'],
     ['leads', 'HOH Leads', 'Names on the schedule and linked accounts'],
     ['scores', 'Lead scores', 'Points, who sees scores, and what gets rated'],
@@ -65,6 +67,7 @@ export default function Setup() {
       </div>
       <p className="muted small tab-hint">{current[2]}</p>
       {tab === 'store' && <StoreEditor />}
+      {tab === 'sections' && <SectionsEditor />}
       {tab === 'scores' && <ScoresSettings />}
       {tab === 'leads' && <LeadsEditor />}
       {tab === 'checklists' && <ChecklistsEditor />}
@@ -228,6 +231,63 @@ function StoreEditor() {
 
       <NotificationsEditor />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sections: turn parts of the app off for the team                    */
+/* ------------------------------------------------------------------ */
+function SectionsEditor() {
+  const { settings, toast } = useApp();
+  const hidden = new Set(settings.hidden_sections ?? []);
+  const offCount = SECTIONS.filter((s) => hidden.has(s.key)).length;
+
+  async function write(next: SectionKey[]) {
+    const { error } = await supabase.from('app_settings').update({ hidden_sections: next, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) toast(errorMessage(error), 'error');
+    return !error;
+  }
+  async function turn(key: SectionKey, on: boolean) {
+    const before = settings.hidden_sections ?? [];
+    const next = on ? before.filter((k) => k !== key) : [...before.filter((k) => k !== key), key];
+    if (await write(next)) {
+      toast(`${sectionLabel(key)} is ${on ? 'on for everyone' : 'off for the team'}`, 'ok', {
+        undo: async () => {
+          if (await write(before)) toast('Changed back');
+        },
+      });
+    }
+  }
+
+  return (
+    <section className="card">
+      <SectionIntro title="What the team sees">
+        Turn a part of the app off to keep things simple while the team learns it. It disappears for HOH Leads, team members and the store
+        tablet: from the menu, the phone tabs and Home. Directors and admins still see it, marked “Off”, so you can set it up first. Nothing is
+        deleted, and you can turn it back on any time.
+      </SectionIntro>
+      <ul className="notify-kinds section-switches">
+        {SECTIONS.map((sec) => {
+          const on = !hidden.has(sec.key);
+          return (
+            <li key={sec.key}>
+              <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+                <input type="checkbox" checked={on} onChange={(e) => turn(sec.key, e.target.checked)} />
+                <span className="toggle-track" aria-hidden="true"><span /></span>
+                <span>
+                  <strong>{sec.label}{!on && <span className="off-tag">Off for the team</span>}</strong>
+                  <small>{sec.hint}</small>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">
+        {offCount ? `${offCount} of ${SECTIONS.length} sections are off for the team.` : 'Everything is on for everyone.'} To see the app
+        exactly as the team will, use <Link to="/account">Account → View the app as…</Link>
+      </p>
+    </section>
   );
 }
 

@@ -55,6 +55,11 @@ Waste logged on the closing shift needs a photo (`waste_photo_at_close`, Setup â
 General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
 Pasting "7:00 PM Task" in the Setup builder sets the time.
+**Sections can be turned off for the team** (Setup â†’ Sections, `app_settings.hidden_sections`, list in
+`src/lib/sections.ts`): `sectionOn(key)` / `offForTeam(key)` in `app.tsx`. Off means hidden from leads, team members
+and the tablet (menu, tabs, Home rows, routes via `SectionGate`, notifications in `notify`); directors and admins
+still see it with an "Off" tag. It's a declutter switch, not a permission: RLS is unchanged. A new team-facing screen
+or Home card should check its section.
 The **Leaderboard** (everyone can see it) shows only the top 5 by points for the week or month and **never
 last place or anyone's breakdown**: the owner doesn't want it to be a humiliation ritual. `leaderboard()` and
 `my_points()` (private "N more puts you on the board", personal accounts only, never on the store tablet). Menu, phone tabs and More page all come
@@ -72,7 +77,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0019). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0020). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -105,6 +110,9 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
    screens, temporarily set `is_admin = true` on Test Director **and set it back afterwards**.
 5. Look at the screenshots yourself, and check for sideways scrolling at phone width (the script measures
    against the device width, because a too-wide page makes the phone zoom out and `innerWidth` grows with it).
+   `.shell` clips sideways overflow as a safety net; the script switches that off while measuring so real
+   overflow still shows up. Rows of buttons wrap on phones instead of scrolling sideways, and every input,
+   select and textarea stays at 16px or larger (smaller text makes iPhones zoom in on tap and stay zoomed).
 
 ## Publishing
 

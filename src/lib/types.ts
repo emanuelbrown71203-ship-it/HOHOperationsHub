@@ -1,3 +1,4 @@
+import type { SectionKey } from './sections';
 export type Role = 'pending' | 'team_member' | 'lead' | 'director' | 'kitchen';
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -328,6 +329,8 @@ export interface AppSettings {
   waste_photo_at_close: boolean;
   /** Points a Shift Lead earns for each thing their shift gets done. */
   point_values: PointValues;
+  /** Sections turned off for the team (Setup → Sections); directors and admins still see them. */
+  hidden_sections: SectionKey[];
 }
 
 export interface PointValues {
@@ -358,6 +361,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   close_time: '23:00',
   waste_photo_at_close: true,
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
+  hidden_sections: [],
 };
 
 const LEGACY_LOG_LABELS: Record<string, string> = {

@@ -69,6 +69,8 @@ The database fills in the name itself, so it can't be faked or edited afterward.
 
 **View the app as another role** (admins, Account → View the app as…): see exactly what the store tablet, a particular HOH Lead, a team member, a director without Setup, or a new sign-up sees. A purple banner stays on top with Switch and Exit. Logging is switched off during the preview, so nothing is saved under the wrong name, and the store tablet's Shift Lead isn't changed.
 
+**Turn sections off for the team** (admins, Setup → Sections): while the team is learning the app, switch off any of Checklists, Cleaning Hub, Shift Handoff, Equipment & Supplies, Waste Log, Lead Schedule, Leaderboard & points, or Focus & shoutouts. A switched-off section disappears for HOH Leads, team members and the store tablet: from the menu, the phone tabs, Home and phone notifications. Directors and admins still see it, marked "Off", so they can set it up first. Nothing is deleted; switch it back on any time.
+
 ## First-time setup (do this once)
 
 1. **Passkeys are switched on** in Supabase (Authentication → Passkeys), with `hoh-operations-hub.vercel.app` as the passkey address.
@@ -120,6 +122,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0017_checklist_times_and_store_lists.sql`: do-by times and how-to notes on checklist tasks, the store's own checklists (starter lists hidden)
 - `0018_checklist_order.sql`: the store's checklists listed first
 - `0019_general_closing_rest_and_pre_peak_night.sql`: the rest of General Closing and the Pre-Peak Night checklist
+- `0020_hidden_sections.sql`: sections an admin turned off for the team (Setup → Sections)
 
 Edge functions:
 

@@ -102,7 +102,7 @@ function useNightWastePhotos(today: string, shift: string | undefined) {
 }
 
 function ShiftView() {
-  const { today, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores } = useApp();
+  const { today, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
   const { progress, loading: loadingLists } = useChecklists(today);
   const { open: requests } = useKitchenRequests();
   const { byKey, photosFor, loading: loadingHandoffs } = useHandoffs(today);
@@ -110,9 +110,12 @@ function ShiftView() {
   const { items: cleaning, loading: loadingCleaning } = useCleaning(today);
   const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
   const pv = withDefaults(settings.point_values);
-  const pts = (n: number, each = false) => (n > 0 ? `+${n}${each ? ' each' : ''}` : undefined);
+  // Sections turned off for the team (Setup → Sections) drop out of the shift cards.
+  const on = { checklists: sectionOn('checklists'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), points: sectionOn('leaderboard') };
+  const pts = (n: number, each = false) => (on.points && n > 0 ? `+${n}${each ? ' each' : ''}` : undefined);
   const closingShift = shiftNames[shiftNames.length - 1];
-  const nightPhotos = useNightWastePhotos(today, settings.waste_photo_at_close ? closingShift : undefined);
+  const wastePhotoRow = settings.waste_photo_at_close && on.waste;
+  const nightPhotos = useNightWastePhotos(today, wastePhotoRow ? closingShift : undefined);
 
   const tone = shiftTone(shiftNames, shift);
   const current = shiftNames.indexOf(shift);
@@ -131,7 +134,7 @@ function ShiftView() {
     const photos = photosFor(h).length;
 
     const reqs: Req[] = [];
-    reqs.push({
+    if (on.handoff) reqs.push({
       key: 'rate',
       done: !!prevH?.rated_at,
       icon: 'star',
@@ -139,7 +142,7 @@ function ShiftView() {
       sub: prevH?.rated_at ? `Rated by ${prevH.rated_by_name}` : `${prev.date === today ? 'This morning' : 'Last night'}${prevH?.lead_name ? ` · led by ${prevH.lead_name}` : ''}`,
       to: '/handoff',
     });
-    for (const p of progress.filter((x) => x.template.shift === s && x.total > 0)) {
+    for (const p of on.checklists ? progress.filter((x) => x.template.shift === s && x.total > 0) : []) {
       reqs.push({
         key: p.template.id,
         done: p.done === p.total,
@@ -150,7 +153,7 @@ function ShiftView() {
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
-    const jobs = cleaning.filter((i) => i.task.shift === s && i.status !== 'later');
+    const jobs = on.cleaning ? cleaning.filter((i) => i.task.shift === s && i.status !== 'later') : [];
     if (jobs.length) {
       const jobsDone = jobs.filter((i) => i.status === 'done').length;
       const late = jobs.filter((i) => i.status === 'overdue').length;
@@ -164,7 +167,7 @@ function ShiftView() {
         pts: pts(pv.cleaning, true),
       });
     }
-    if (isClose && settings.waste_photo_at_close) {
+    if (isClose && wastePhotoRow) {
       reqs.push({
         key: 'waste-photo',
         done: nightPhotos > 0,
@@ -175,7 +178,7 @@ function ShiftView() {
         pts: pts(pv.waste_photo),
       });
     }
-    reqs.push({
+    if (on.handoff) reqs.push({
       key: 'handoff',
       done: !!h?.submitted_at,
       icon: 'camera',
@@ -189,8 +192,8 @@ function ShiftView() {
     return { s, def, endsAt, lead, reqs, left, status, tone: shiftTone(shiftNames, s) };
   });
 
-  const anyShift = progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0);
-  const anyJobs = cleaning.filter((i) => !shiftNames.includes(i.task.shift) && i.status !== 'later');
+  const anyShift = on.checklists ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
+  const anyJobs = on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift) && i.status !== 'later') : [];
   const anyJobsDone = anyJobs.filter((i) => i.status === 'done').length;
 
   // Celebrate when the current shift's whole list gets cleared while the app is open.
@@ -203,7 +206,7 @@ function ShiftView() {
     }
     prevLeft.current = now.left;
   }, [ready, now?.left, now?.s]);
-  const myNext = !isKitchen && myLeadId
+  const myNext = !isKitchen && myLeadId && sectionOn('schedule')
     ? entries.filter((e) => e.lead_id === myLeadId && (e.shift_date > today || (e.shift_date === today && shiftNames.indexOf(e.shift) >= current)))[0]
     : undefined;
 
@@ -231,14 +234,20 @@ function ShiftView() {
             <header className="req-head">
               <span className="req-shift"><i className="req-dot" aria-hidden="true" />{c.s} shift</span>
               <span className={`req-status ${c.status}`}>
-                {c.status === 'now' ? 'Now' : c.status === 'later' ? 'Later today' : c.status === 'done' ? 'All done' : 'Not finished'}
+                {c.status === 'now' ? 'Now' : c.status === 'later' ? 'Later today' : c.reqs.length === 0 ? 'Ended' : c.status === 'done' ? 'All done' : 'Not finished'}
               </span>
             </header>
             <p className="req-meta">
               {c.def ? `${formatClock(c.def.start)} – ${formatClock(c.endsAt)}` : ''} · Lead <strong>{c.lead ?? 'not set'}</strong>
             </p>
-            <div className="todo-bar" aria-hidden="true"><span style={{ width: `${((c.reqs.length - c.left) / Math.max(1, c.reqs.length)) * 100}%` }} /></div>
-            <span className="req-count">{c.left === 0 ? 'Everything done' : `${c.reqs.length - c.left} of ${c.reqs.length} done`}</span>
+            {c.reqs.length === 0 ? (
+              <p className="muted small">Nothing to check off in the app for this shift.</p>
+            ) : (
+              <>
+                <div className="todo-bar" aria-hidden="true"><span style={{ width: `${((c.reqs.length - c.left) / Math.max(1, c.reqs.length)) * 100}%` }} /></div>
+                <span className="req-count">{c.left === 0 ? 'Everything done' : `${c.reqs.length - c.left} of ${c.reqs.length} done`}</span>
+              </>
+            )}
             <ul className="todo-list">
               {c.reqs.map((r) => (
                 <li key={r.key}>
@@ -275,19 +284,26 @@ function ShiftView() {
         </div>
       )}
 
-      <div className="dash-grid">
-        <RequestsCard open={requests} />
-        <div className="stack">
+      {sectionOn('issues') ? (
+        <div className="dash-grid">
+          <RequestsCard open={requests} />
+          <div className="stack">
+            {sectionOn('focus') && <FocusCard />}
+            {sectionOn('focus') && <ShoutoutCard />}
+          </div>
+        </div>
+      ) : sectionOn('focus') ? (
+        <div className="home-top">
           <FocusCard />
           <ShoutoutCard />
         </div>
-      </div>
+      ) : null}
 
-      <LeaderboardCard compact />
+      {on.points && <LeaderboardCard compact />}
 
       {!isKitchen && myLeadId && (
         <div className="dash-grid">
-          {canViewScores && <MyScoreCard leadId={myLeadId} />}
+          {canViewScores && <MyScoreCard leadId={myLeadId} showPoints={on.points} />}
           <NotesForYou leadId={myLeadId} />
         </div>
       )}
@@ -337,7 +353,7 @@ function NotesForYou({ leadId }: { leadId: string }) {
 }
 
 /** A lead's own score, for HOH Leads allowed to see scores. */
-function MyScoreCard({ leadId }: { leadId: string }) {
+function MyScoreCard({ leadId, showPoints }: { leadId: string; showPoints: boolean }) {
   const { today, shift, settings } = useApp();
   const { records, shifts, loading } = useScores();
   const { byLead } = useLeadPoints(addDays(today, -29), today);
@@ -352,7 +368,7 @@ function MyScoreCard({ leadId }: { leadId: string }) {
       <span className="my-score-row">
         <span className="stat-value">{fmtAvg(s.avg)}<small>/ 5</small></span>
         <span className="muted small">{s.count} rating{s.count === 1 ? '' : 's'}</span>
-        <span className="points-total">{myPoints.total.toLocaleString()} <small>pts</small></span>
+        {showPoints && <span className="points-total">{myPoints.total.toLocaleString()} <small>pts</small></span>}
         {streak >= 3 && <span className="streak"><Icon name="flame" size={12} /> {streak} in a row at 4+</span>}
       </span>
       {latest && (
@@ -391,7 +407,7 @@ interface Attention {
 }
 
 function Overview({ onShiftView }: { onShiftView: () => void }) {
-  const { today, shift, shiftNames, settings, leads, isAdmin } = useApp();
+  const { today, shift, shiftNames, settings, leads, isAdmin, offForTeam } = useApp();
   const scores = useScores();
   const { entries, entryFor } = useSchedule(addDays(today, -7), addDays(today, 6));
   const { open: requests } = useKitchenRequests();
@@ -417,11 +433,11 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
       if (!entryFor(d, s)) missing.push(`${d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : formatDay(d).split(',')[0]} ${s}`);
     });
   }
-  if (missing.length) {
+  if (missing.length && !offForTeam('schedule')) {
     items.push({ key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no Shift Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
   }
   const unsent = entries.filter((e) => e.shift_date >= today && !e.notified_at).length;
-  if (settings.notifications_enabled && unsent > 0) {
+  if (settings.notifications_enabled && unsent > 0 && !offForTeam('schedule')) {
     items.push({ key: 'unsent', level: 'warn', icon: 'bell', title: `Schedule not sent for ${unsent} shift${unsent === 1 ? '' : 's'}`, sub: 'Send it so each lead hears about their shifts', to: '/schedule' });
   }
   const broken = requests.filter((r) => r.kind === 'broken');
@@ -434,7 +450,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
     items.push({ key: 'needed', level: 'warn', icon: 'box', title: `${needed.length} supply request${needed.length === 1 ? '' : 's'}`, sub: needed.slice(0, 3).map((r) => r.title).join(' · '), to: '/notes' });
   }
   const overdueJobs = cleaning.filter((i) => i.status === 'overdue');
-  if (overdueJobs.length) {
+  if (overdueJobs.length && !offForTeam('cleaning')) {
     items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning job${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: '/cleaning?shift=all' });
   }
   const followUps = coaching.filter((n) => followUpDue(n, today));
@@ -453,8 +469,9 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
       if (!h?.rated_at && !(d === prev.date && s === prev.shift)) notRated++;
     });
   }
-  if (notSubmitted) items.push({ key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No photos or notes were left for the next shift', to: '/handoff' });
-  if (notRated) items.push({ key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The incoming shift didn’t rate the setup', to: '/handoff' });
+  // Only count handoffs once the team is using them (not while Shift Handoff is off for the team).
+  if (notSubmitted && !offForTeam('handoff')) items.push({ key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No photos or notes were left for the next shift', to: '/handoff' });
+  if (notRated && !offForTeam('handoff')) items.push({ key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The incoming shift didn’t rate the setup', to: '/handoff' });
   for (const l of scores.leads) {
     const s = statsFor(l.id, scores.records, scores.shifts, '30d', today, { date: today, shift });
     if (s.avg !== null && s.avg < 3 && s.count >= 3) {
