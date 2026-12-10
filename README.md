@@ -117,6 +117,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
 - `0015_points_and_waste_photos.sql`: lead points per shift, point values, and photos on waste entries (required at close)
 - `0016_leaderboard.sql`: top-5 leaderboard (never last place) and your own points
+- `0017_checklist_times_and_store_lists.sql`: do-by times and how-to notes on checklist tasks, the store's own checklists (starter lists hidden)
+- `0018_checklist_order.sql`: the store's checklists listed first
 
 Edge functions:
 
