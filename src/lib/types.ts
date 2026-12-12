@@ -15,6 +15,8 @@ export interface Profile {
   role: Role;
   /** Admins configure the app (Setup, team accounts, who sees lead scores). */
   is_admin: boolean;
+  /** The one built-in account shared by everyone who opens the app without signing in (Setup → Open without signing in). */
+  is_guest?: boolean;
   created_at: string;
 }
 
@@ -331,7 +333,17 @@ export interface AppSettings {
   hidden_sections: SectionKey[];
   /** Whether the made-up "(test)" entries are shown (Setup → Test data). Off hides them for everyone; nothing is deleted. */
   show_test_data: boolean;
+  /** Who can open the app without signing in (Setup → Open without signing in). */
+  guest_access: GuestAccess;
 }
+
+/** off: everyone signs in. link: people who use the store's team link come straight in. anyone: the plain address opens for anybody. */
+export type GuestAccess = 'off' | 'link' | 'anyone';
+export const GUEST_ACCESS_LABELS: Record<GuestAccess, string> = {
+  off: 'Nobody',
+  link: 'People who use the team link',
+  anyone: 'Anyone who opens the app',
+};
 
 export interface PointValues {
   checklist: number;
@@ -363,6 +375,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],
   show_test_data: true,
+  guest_access: 'link',
 };
 
 const LEGACY_LOG_LABELS: Record<string, string> = {

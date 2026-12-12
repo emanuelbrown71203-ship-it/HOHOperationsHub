@@ -14,7 +14,7 @@ interface Option {
 }
 
 const OPTIONS: Option[] = [
-  { key: 'kitchen', role: 'kitchen', isAdmin: false, label: 'Store tablet', hint: 'The shared kitchen device: picks a Shift Lead, sees the shift view.' },
+  { key: 'kitchen', role: 'kitchen', isAdmin: false, label: 'Store tablet', hint: 'The shared kitchen device, and what people see when they open the app without signing in: picks a Shift Lead, sees the shift view.' },
   { key: 'lead', role: 'lead', isAdmin: false, label: 'HOH Lead', hint: 'A lead on their own phone: their shifts, their score if leads can see scores.', needsLead: true },
   { key: 'team', role: 'team_member', isAdmin: false, label: 'Team member', hint: 'Someone on the team with their own account.' },
   { key: 'director', role: 'director', isAdmin: false, label: 'Director (not an admin)', hint: 'Lead scores, schedule and coaching, but no Setup.' },

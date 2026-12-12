@@ -13,6 +13,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
 - **Waste log**: quick-pick items, reasons and units, with summaries and CSV export.
 - **Setup** (admins only): store name, shift start times, waste reasons and units, HOH Leads, checklists, positions, equipment, team accounts and who sees lead scores. No code changes needed.
+- **Open without signing in**: the team can open the app straight from a button in another app, with no sign-in screen. An admin copies the store's private **team link** in Setup → Open without signing in and uses it as that button's address. People who come in this way see what the store tablet sees and pick the Shift Lead at the top; leaders tap **More → Sign in** to get to their own scores and points. The admin can also open the app to anyone, or switch it off so everyone signs in.
 - **Passkey sign-in**: people create an account with just their name and sign in with Face ID, a fingerprint or the device passcode. No email address needed.
 - **Shift Lead Schedule**: directors and admins pick who leads each shift (type a new name if they aren't on the list; no account needed). The store tablet selects the scheduled lead by itself and ratings are credited to them.
 - **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Shift ratings). The lead's score is the average.
@@ -51,6 +52,7 @@ The record lives in the `shift_ratings` table, with two read-only views for brow
 | Signed in as | Entries are credited to |
 | --- | --- |
 | **Shared Kitchen Device** account (the store tablet) | The **Shift Lead** picked from the HOH Leads list at the top of the screen. The device asks again whenever the shift changes or a new day starts. |
+| Nobody (opened from the team link, no sign-in) | The **Shift Lead** picked at the top of the screen, exactly like the store tablet |
 | A personal account (Team Member, HOH Lead, Director) | That person's own name |
 
 The database fills in the name itself, so it can't be faked or edited afterward.
@@ -73,7 +75,9 @@ The database fills in the name itself, so it can't be faked or edited afterward.
 
 **Show or hide the test data** (admins, Setup → Test data): the app came with made-up entries under names ending in "(test)" (checked-off checklists, cleaning, handoffs, ratings, waste, broken/needed posts, coaching notes). One switch hides them from everyone, on every screen and in every count, so only real work shows; switch it back on and they return. Nothing is deleted, and everything logged from now on is real and always shows. Practice sign-in accounts are not affected.
 
-**Setup is a list of pages**, grouped by what you're doing, each with a line saying what it changes: *Your store* (Store name & shift times, Phone notifications), *What the team sees* (Sections on or off, Test data), *People* (Team accounts, HOH Leads), *Daily work* (Checklists, Position checklists, Cleaning jobs, Waste Log) and *Scores & points* (Shift ratings, Points).
+**Open the app without signing in** (admins, Setup → Open without signing in): three choices. *People who use the team link* (the default): the link opens the app with no sign-in and the phone remembers it, while the app's plain address still asks for a sign-in so strangers can't wander in. *Anyone who opens the app*: no link needed. *Nobody*: everyone signs in, as before. "Make a new link" replaces the link, and every phone that used the old one goes back to the sign-in screen at once. Without signing in, people get the store tablet's view and nothing more: no Setup, no Coaching Notes, no Monthly Report, and lead scores only if scores are open to everyone. Signing in is still there for leaders (More → Sign in), and it works the way it always did.
+
+**Setup is a list of pages**, grouped by what you're doing, each with a line saying what it changes: *Your store* (Store name & shift times, Phone notifications), *What the team sees* (Sections on or off, Test data), *People* (Open without signing in, Team accounts, HOH Leads), *Daily work* (Checklists, Position checklists, Cleaning jobs, Waste Log) and *Scores & points* (Shift ratings, Points).
 
 ## First-time setup (do this once)
 
@@ -128,9 +132,10 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0019_general_closing_rest_and_pre_peak_night.sql`: the rest of General Closing and the Pre-Peak Night checklist
 - `0020_hidden_sections.sql`: sections an admin turned off for the team (Setup → Sections on or off)
 - `0021_sample_data_switch.sql`: marks the made-up "(test)" entries and lets an admin hide them from everyone (Setup → Test data); nothing is deleted
+- `0022_open_without_signing_in.sql`: the built-in no-sign-in account, the team link (kept in the `private` schema, never in this repository) and the rule that only sessions let in through it count (Setup → Open without signing in)
 
 Edge functions:
 
-- `supabase/functions/account`: creates passkey accounts, redeems and makes sign-in codes, and lets admins see how people sign in, remove lost passkeys and delete accounts (Setup → Team accounts)
+- `supabase/functions/account`: creates passkey accounts, redeems and makes sign-in codes, lets admins see how people sign in, remove lost passkeys and delete accounts (Setup → Team accounts), and lets people in without signing in when the team link or the store's setting allows it (Setup → Open without signing in)
 - `supabase/functions/notify`: sends phone notifications (handoff reminder, broken/needed posts, shift rated, test)
 - `supabase/functions/set-password`: lets admins set a temporary password for someone who signs in with email (Setup → Team accounts)

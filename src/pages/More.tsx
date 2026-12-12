@@ -5,7 +5,7 @@ import Icon from '../components/Icon';
 
 /** Everything that isn't in the phone tab bar, grouped like the menu, each with a line saying what it's for. */
 export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, number>; onNavigate?: () => void }) {
-  const { isAdmin, canSchedule, canViewScores, profile, sectionOn, offForTeam } = useApp();
+  const { isAdmin, canSchedule, canViewScores, profile, sectionOn, offForTeam, isGuest } = useApp();
   const ctx = { isAdmin, canSchedule, canViewScores, sectionOn };
   const inTabs = new Set(tabItems(ctx).map((t) => t.to));
   const groups = navGroups(ctx)
@@ -32,13 +32,28 @@ export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, 
         </section>
       ))}
       <section className="stack-sm">
-        <h2 className="section-title">You</h2>
+        <h2 className="section-title">{isGuest ? 'This device' : 'You'}</h2>
         <div className="more-list">
-          <Link to="/account" className="more-item sec-home" onClick={onNavigate}>
-            <span className="kpi-icon"><Icon name="user" size={20} /></span>
-            <span className="grow"><strong>Account</strong><small className="muted">{profile?.full_name ?? ''} · notifications, theme, celebrations, sign out</small></span>
-            <Icon name="chevron" />
-          </Link>
+          {isGuest ? (
+            <>
+              <Link to="/sign-in" className="more-item sec-home" onClick={onNavigate}>
+                <span className="kpi-icon"><Icon name="key" size={20} /></span>
+                <span className="grow"><strong>Sign in</strong><small className="muted">Leaders: sign in to your own account to see your scores and points</small></span>
+                <Icon name="chevron" />
+              </Link>
+              <Link to="/account" className="more-item sec-home" onClick={onNavigate}>
+                <span className="kpi-icon"><Icon name="user" size={20} /></span>
+                <span className="grow"><strong>This device</strong><small className="muted">Theme and celebrations</small></span>
+                <Icon name="chevron" />
+              </Link>
+            </>
+          ) : (
+            <Link to="/account" className="more-item sec-home" onClick={onNavigate}>
+              <span className="kpi-icon"><Icon name="user" size={20} /></span>
+              <span className="grow"><strong>Account</strong><small className="muted">{profile?.full_name ?? ''} · notifications, theme, celebrations, sign out</small></span>
+              <Icon name="chevron" />
+            </Link>
+          )}
         </div>
       </section>
     </div>

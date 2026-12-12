@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from './lib/app';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -25,7 +25,9 @@ import ResetPassword from './pages/ResetPassword';
 import SectionGate from './components/SectionGate';
 
 export default function App() {
-  const { session, profile, loading, isAdmin, canSchedule, recovering, canViewScores } = useApp();
+  const { session, profile, loading, isAdmin, canSchedule, recovering, canViewScores, isGuest } = useApp();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
   if (loading) {
     return <div className="center-screen"><div className="spinner" aria-label="Loading" /></div>;
@@ -33,6 +35,8 @@ export default function App() {
   if (!session) return <Login />;
   if (recovering) return <ResetPassword />;
   if (!profile || profile.role === 'pending') return <Pending />;
+  // People who came in without signing in reach the sign-in screen from More → Sign in (leaders, to see their own scores).
+  if (isGuest && pathname === '/sign-in') return <Login onBack={() => navigate('/')} />;
 
   return (
     <Layout>

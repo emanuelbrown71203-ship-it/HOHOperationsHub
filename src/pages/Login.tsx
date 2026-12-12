@@ -7,7 +7,8 @@ import Icon from '../components/Icon';
 
 type Mode = 'start' | 'create' | 'code' | 'email' | 'forgot';
 
-export default function Login() {
+/** `onBack` is set when someone who is already in without signing in opens this screen from More → Sign in. */
+export default function Login({ onBack }: { onBack?: () => void } = {}) {
   const supported = passkeysSupported();
   const [mode, setMode] = useState<Mode>(supported ? 'start' : 'email');
   const [name, setName] = useState('');
@@ -93,8 +94,17 @@ export default function Login() {
             <span className="auth-eyebrow">Heart of House</span>
             <h1>HOH Operations Hub</h1>
           </div>
-          <p>Shift checklists, handoffs and kitchen notes for the whole team.</p>
+          <p>
+            {onBack
+              ? 'Sign in to your own account to see your own scores, points and notes. You don’t need to sign in to run the shift.'
+              : 'Shift checklists, handoffs and kitchen notes for the whole team.'}
+          </p>
         </div>
+        {onBack && (
+          <button type="button" className="link-btn auth-back" onClick={onBack}>
+            <Icon name="back" size={18} /> Back to the app
+          </button>
+        )}
 
         {isDemo ? (
           <div className="demo-accounts">

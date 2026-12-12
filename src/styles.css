@@ -1032,6 +1032,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 /* ================= Passkey sign-in ================= */
 .btn-lg { min-height: 56px; font-size: 1.08rem; }
 .auth-actions { display: flex; flex-direction: column; gap: 12px; }
+.auth-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-left: 0; }
 .auth-step { font-size: 1.25rem; }
 .auth-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.85rem; font-weight: 700; margin: 4px 0; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -1620,3 +1621,14 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .section-off { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 48px 20px; }
 .section-off h1 { font-size: 1.5rem; }
 .section-off-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--surface-2); color: var(--sec); border: 1px solid var(--line); }
+
+/* Open without signing in (Setup page, and the "not signed in" card on the device page) */
+.guest-rules { list-style: none; margin: 0; padding: 0; }
+.guest-rules li { padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+.guest-rules li:first-child { border-top: 0; padding-top: 0; }
+.guest-rules li:last-child { padding-bottom: 0; }
+.guest-rules a { font-weight: 700; }
+.team-link-note { margin: 12px 0 0; }
+.team-link { font-family: var(--font-mono); font-size: 16px; text-overflow: ellipsis; }
+.signin-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.signin-card h2, .signin-card p { margin: 0; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp, type ThemeChoice } from '../lib/app';
 import { supabase, errorMessage, isDemo } from '../lib/supabase';
 import { isPlaceholderEmail, passkeyErrorMessage, passkeysSupported, thisDevice, wasCancelled } from '../lib/passkeys';
@@ -16,7 +17,7 @@ const THEMES: { key: ThemeChoice; label: string; hint: string }[] = [
 ];
 
 export default function Account() {
-  const { profile, session, refreshProfile, signOut, toast, isKitchen, theme, setTheme } = useApp();
+  const { profile, session, refreshProfile, signOut, toast, isKitchen, isGuest, theme, setTheme } = useApp();
   const confirm = useConfirm();
 
   // Someone with no email and no passkey would be locked out after signing out.
@@ -53,19 +54,32 @@ export default function Account() {
     <div className="page narrow">
       <div className="page-title">
         <span className="page-icon"><Icon name="user" size={22} /></span>
-        <h1>Account</h1>
+        <h1>{isGuest ? 'This device' : 'Account'}</h1>
       </div>
 
-      <section className="card profile-card">
-        <span className="avatar avatar-lg" aria-hidden="true">{(profile?.full_name || '?').slice(0, 1).toUpperCase()}</span>
-        <div>
-          <strong className="profile-name">{profile?.full_name}</strong>
-          <div className="muted small">{isPlaceholderEmail(session?.user.email) ? 'Signs in with a passkey' : session?.user.email}</div>
-          <span className="pill pill-accent profile-role">{profile ? ROLE_LABELS[profile.role] : ''}</span>
-          {profile?.is_admin && profile.role !== 'pending' && <span className="pill pill-admin profile-role">Admin</span>}
-        </div>
-      </section>
-      {isKitchen && (
+      {isGuest ? (
+        <section className="card signin-card">
+          <h2>You’re not signed in</h2>
+          <p className="muted small">
+            You don’t need to be. Everything you log is credited to the Shift Lead chosen at the top of the screen, the same as on the store tablet.
+          </p>
+          <p className="muted small">Leaders: sign in to your own account to see your own scores, points and notes.</p>
+          <Link to="/sign-in" className="btn btn-primary">
+            <Icon name="key" size={18} /> Sign in
+          </Link>
+        </section>
+      ) : (
+        <section className="card profile-card">
+          <span className="avatar avatar-lg" aria-hidden="true">{(profile?.full_name || '?').slice(0, 1).toUpperCase()}</span>
+          <div>
+            <strong className="profile-name">{profile?.full_name}</strong>
+            <div className="muted small">{isPlaceholderEmail(session?.user.email) ? 'Signs in with a passkey' : session?.user.email}</div>
+            <span className="pill pill-accent profile-role">{profile ? ROLE_LABELS[profile.role] : ''}</span>
+            {profile?.is_admin && profile.role !== 'pending' && <span className="pill pill-admin profile-role">Admin</span>}
+          </div>
+        </section>
+      )}
+      {isKitchen && !isGuest && (
         <p className="muted small">
           This is the shared kitchen device account. Entries are credited to the Shift Lead chosen at the top of the screen.
         </p>
@@ -103,13 +117,16 @@ export default function Account() {
 
       <CelebrationsCard />
 
-      <PasskeysCard />
+      {/* The shared no-sign-in account has no passkeys, password or sign-out of its own. */}
+      {!isGuest && <PasskeysCard />}
 
-      {!isPlaceholderEmail(session?.user.email) && <PasswordForm />}
+      {!isGuest && !isPlaceholderEmail(session?.user.email) && <PasswordForm />}
 
-      <button className="btn btn-ghost btn-block" onClick={safeSignOut}>
-        <Icon name="logout" size={18} /> Sign out
-      </button>
+      {!isGuest && (
+        <button className="btn btn-ghost btn-block" onClick={safeSignOut}>
+          <Icon name="logout" size={18} /> Sign out
+        </button>
+      )}
       <p className="muted small center app-version">HOH Operations Hub · version {__APP_VERSION__}</p>
     </div>
   );

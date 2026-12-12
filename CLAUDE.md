@@ -30,6 +30,7 @@ example the theme defaults to light because the owner prefers bright).
 | Who | Role / flag | What they get |
 | --- | --- | --- |
 | Store tablet | `kitchen` | Shift view; entries credited to the Shift Lead picked on the device |
+| Nobody signed in (team link) | `kitchen` + `is_guest` | The store tablet's view through one built-in shared account; a "Sign in" item in More |
 | HOH Lead | `lead` | Shift view; focus of the week, shoutouts, fixing others' entries (`is_manager()`) |
 | Team member | `team_member` | Shift view |
 | Director | `director` | Always sees lead scores, moves/deletes ratings, builds the schedule, writes Coaching Notes (`can_schedule()`) |
@@ -69,8 +70,25 @@ switch changes so every screen reloads. Database functions that run as the owner
 policies; they are fine today because test handoffs have no lead, but a new one that reads these tables should filter
 `is_test` itself when `show_test_data()` is false. A new table of logged entries should get the same column, policy
 and trigger. Test sign-in accounts are not hidden by the switch.
+**The app opens without signing in** (1.8.0, the owner links to it from another app's menu; migration 0022, Setup →
+Open without signing in, `app_settings.guest_access`: `link` (default) / `anyone` / `off`). One built-in account,
+"Team (no sign-in)" (`profiles.is_guest`, role `kitchen`, never an admin), is shared by everyone who comes in that way.
+The owner's **team link** is `https://hoh-operations-hub.vercel.app/?team=KEY`: `src/lib/guest.ts` takes the key out of
+the address, remembers it on the device (`hoh.teamKey`) and asks the `account` function (`guest-enter`) for a session.
+With no session, `app.tsx` tries that first and shows the sign-in screen only when it is refused. **A shared-account
+session only counts if the function let it in**: it writes the session id to `private.guest_sessions`, and
+`guest_session_ok()` (used by `is_active_user()`, `app_role()`, `actor_name()`) checks the mode and the link's
+generation, so "Nobody" or "Make a new link" cuts every device off at once without deleting anything. Devices re-check
+on focus, pull to refresh and every 3 minutes, and sign out locally on a clear "no". Rules to keep: sign the shared
+account out with `{ scope: 'local' }` only (a global sign-out would end everyone's session); never let it be renamed,
+promoted, given a password, a sign-in code, notifications or be deleted (database trigger + both functions refuse);
+keep it out of people lists (`is_guest` filter in Team accounts, HOH Leads, the `team` action). The key lives in
+`private.guest_link` and is shown only to admins on the Setup page: don't read it with SQL and never print or commit
+it. Leaders sign in from More → Sign in (`/sign-in`, the normal `Login` with a "Back to the app" button); `isGuest`
+in the app context hides account-only things (passkeys, password, sign out, notifications, the passkey nudge).
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
-times, Phone notifications), What the team sees (Sections on or off, Test data), People (Team accounts, HOH Leads),
+times, Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
+HOH Leads),
 Daily work (Checklists, Position checklists, Cleaning jobs, Waste Log), Scores & points (Shift ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
@@ -92,7 +110,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0021). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0022). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -102,7 +120,9 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   migrations; if something destructive is needed, ask the owner first or give them the SQL to paste.
 - Edge functions in `supabase/functions/` (deploy with the Supabase tool, `verify_jwt: false`; each checks
   the caller itself):
-  - `account`: passkey sign-up, sign-in codes, team view, remove passkeys, delete account (admins).
+  - `account`: passkey sign-up, sign-in codes, team view, remove passkeys, delete account (admins); `guest-enter`
+    (public: lets a device in without signing in when the mode and the team link allow it), `guest-link` and
+    `guest-new-link` (admins).
   - `set-password`: admins set a temporary password for email accounts.
   - `notify`: phone notifications: handoff not submitted 30 minutes after a shift ends, new broken/needed post
     (to directors and admins), shift rated (to its lead). Each kind has a switch in Setup → Phone notifications
@@ -126,10 +146,15 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 4. Test accounts (example.com emails, names start with "Test" / "Zz Test"): Test Director, Test Member,
    Store Kitchen. Passwords are not stored here; an admin can reset one with `set-password`. To test admin
    screens, temporarily set `is_admin = true` on Test Director **and set it back afterwards**.
+   To test the no-sign-in flow on real data, open `/?team=KEY` in the same served-build setup; get the key by reading
+   the link field on the admin's Setup page inside the test (don't print it). The demo has a "No sign-in (team link)"
+   account for the screens.
 5. Look at the screenshots yourself, and check for sideways scrolling at phone width (the script measures
    against the device width, because a too-wide page makes the phone zoom out and `innerWidth` grows with it).
    `.shell` clips sideways overflow as a safety net; the script switches that off while measuring so real
-   overflow still shows up. Rows of buttons wrap on phones instead of scrolling sideways, and every input,
+   overflow still shows up. Before adding a CSS class, search `src/styles.css` for the name: a second rule with an
+   existing name quietly restyles other screens (a new `.plain-list` once changed the Monthly Report lists).
+   Rows of buttons wrap on phones instead of scrolling sideways, and every input,
    select and textarea stays at 16px or larger (smaller text makes iPhones zoom in on tap and stay zoomed).
 
 ## Publishing
@@ -149,6 +174,13 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 - The test-data switch was checked in the demo and read-only on the live database (marked counts, the mark can't
   be removed from the app). Turning it off on the live store hasn't been tried by Claude: the self-undoing SQL
   check asked the owner for a confirmation that went unanswered.
+- Opening without signing in (1.8.0) was tested on the live database with the served build (team link, wrong link,
+  plain address, sign in and back out, new link, Nobody, Anyone) and in the demo, light and dark. Not tried: passkey
+  sign-in from the background screen (only email sign-in), saving entries as the shared account on live (same path as
+  the store tablet), and the other app showing this one inside its own screen (a frame) instead of opening it; it
+  isn't known which app that is. In the first admin run one check failed once (a phone on a replaced link wasn't sent
+  to the sign-in screen after a synthetic "page shown" event); it passed on every later run and in a separate idle
+  test, and the cause was never found. Claude doesn't know the current team link; the owner copies it from Setup.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).
 - No HOH Lead test account exists, so "You lead next", "Your lead score" and "Notes for you" on Home haven't
   been seen on screen.

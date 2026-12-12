@@ -18,7 +18,7 @@ import { useKitchenRequests } from '../pages/Notes';
 import { leftToday, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isKitchen, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
+  const { isKitchen, isGuest, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
@@ -102,8 +102,14 @@ export default function Layout({ children }: { children: ReactNode }) {
         ))}
         <NavLink to="/account" className="navlink navlink-account">
           <Icon name="user" />
-          <span>Account</span>
+          <span>{isGuest ? 'This device' : 'Account'}</span>
         </NavLink>
+        {isGuest && (
+          <NavLink to="/sign-in" className="navlink">
+            <Icon name="key" />
+            <span>Sign in</span>
+          </NavLink>
+        )}
       </nav>
 
       <main className="content">
@@ -114,7 +120,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         )}
         <PreviewBanner />
-        <PasskeyNudge />
+        {!isGuest && <PasskeyNudge />}
         {needsLead && (
           <button className="banner banner-warn" onClick={() => setPickerOpen(true)}>
             <Icon name="alert" />

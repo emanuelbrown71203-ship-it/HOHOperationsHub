@@ -11,10 +11,11 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v6';
+const DB_KEY = 'hoh.demo.db.v7';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
+  { email: 'guest@demo', label: 'No sign-in (team link)', hint: 'What someone sees when they open the app from the team link: like the store tablet, with a Sign in button in More' },
   { email: 'kitchen@demo', label: 'Store tablet', hint: 'Shared kitchen device: pick a Shift Lead, entries get their name' },
   { email: 'director@demo', label: 'Director + Admin', hint: 'Sees the lead score record and configures the app: Setup and team accounts' },
   { email: 'lead@demo', label: 'HOH Lead (Jordan)', hint: "Jordan's own account, linked to the Jordan lead. Can't see scores unless an admin allows it" },
@@ -71,6 +72,8 @@ function seed(): Db {
 
   const profiles: Row[] = [
     { id: 'u-kitchen', email: 'kitchen@demo', full_name: 'Store Kitchen', role: 'kitchen', is_admin: false, created_at: minutesAgo(60 * 24 * 30) },
+    // The built-in account shared by everyone who opens the app without signing in.
+    { id: 'u-guest', email: 'guest@demo', full_name: 'Team (no sign-in)', role: 'kitchen', is_admin: false, is_guest: true, created_at: minutesAgo(60 * 24 * 2) },
     { id: 'u-director', email: 'director@demo', full_name: 'Alex Rivera', role: 'director', is_admin: true, created_at: minutesAgo(60 * 24 * 40) },
     { id: 'u-member', email: 'member@demo', full_name: 'Sam Lee', role: 'team_member', is_admin: false, created_at: minutesAgo(60 * 24 * 10) },
     { id: 'u-lead', email: 'lead@demo', full_name: 'Jordan Ellis', role: 'lead', is_admin: false, created_at: minutesAgo(60 * 24 * 60) },
@@ -331,7 +334,10 @@ const me = () => db.profiles.find((p) => p.id === session?.user.id) ?? null;
 /** Mirrors public.is_admin(): admins configure the app. */
 const isAdmin = () => !!me()?.is_admin && me()?.role !== 'pending';
 const isManager = () => ['lead', 'director'].includes(me()?.role) || isAdmin();
-const isActive = () => !!me() && me()!.role !== 'pending';
+/** Mirrors public.guest_session_ok(): the shared no-sign-in account only counts while an admin allows it. */
+const guestAllowed = () => (db.app_settings?.[0]?.guest_access ?? 'link') !== 'off';
+/** Mirrors public.is_active_user(). */
+const isActive = () => !!me() && me()!.role !== 'pending' && (!me()!.is_guest || guestAllowed());
 
 /** Mirrors public.can_view_scores(): admins and directors always; HOH Leads or everyone if an admin allows it. */
 const canViewScores = () => {
@@ -511,6 +517,7 @@ class Query implements PromiseLike<Result> {
         if (t === 'profiles') {
           for (const r of targets) {
             if (r.id !== session.user.id && !isAdmin()) continue;
+            if (r.is_guest || this.payload.is_guest) return fail('The built-in account for opening the app without signing in can’t be changed');
             const role = this.payload.role ?? r.role;
             const admin = this.payload.is_admin ?? r.is_admin;
             if (role !== r.role || admin !== r.is_admin) {
@@ -602,6 +609,8 @@ export function createDemoClient() {
         return done();
       }
 
+      if (fn === 'guest_session_ok') return { data: !!me()?.is_guest && guestAllowed(), error: null };
+
       if (fn === 'sample_data_counts') {
         if (!isAdmin()) return { data: null, error: null };
         return { data: Object.fromEntries(TEST_TABLES.map((t) => [t, (db[t] ?? []).filter((r) => r.is_test).length])), error: null };
@@ -675,7 +684,7 @@ export function createDemoClient() {
         if (name === 'account') {
           if (body.action === 'team') {
             if (!admin) return { data: null, error: { message: 'Only admins can see this.' } };
-            return { data: { people: db.profiles.map((p) => ({ userId: p.id, email: null, passkeys: p.role === 'pending' ? 0 : p.role === 'director' ? 2 : 1 })) }, error: null };
+            return { data: { people: db.profiles.filter((p) => !p.is_guest).map((p) => ({ userId: p.id, email: null, passkeys: p.role === 'pending' ? 0 : p.role === 'director' ? 2 : 1 })) }, error: null };
           }
           if (body.action === 'code-create') {
             if (!admin) return { data: null, error: { message: 'Only admins can make sign-in codes.' } };
@@ -692,6 +701,7 @@ export function createDemoClient() {
             if (body.userId === session?.user.id) return { data: null, error: { message: 'You can’t delete your own account here.' } };
             const target = db.profiles.find((p) => p.id === body.userId);
             if (!target) return { data: null, error: { message: 'That account no longer exists.' } };
+            if (target.is_guest) return { data: null, error: { message: 'That is the built-in account for opening the app without signing in. To stop it, turn it off in Setup → Open without signing in.' } };
             if (target.is_admin && target.role !== 'pending' && db.profiles.filter((p) => p.is_admin && p.role !== 'pending').length <= 1) {
               return { data: null, error: { message: 'There must be at least one admin.' } };
             }
@@ -702,6 +712,16 @@ export function createDemoClient() {
             emit('profiles');
             emit('hoh_leads');
             return { data: { ok: true }, error: null };
+          }
+          // Opening without signing in: the demo has no real link, so nobody comes in by themselves.
+          if (body.action === 'guest-enter') return { data: { entered: false, reason: 'none' }, error: null };
+          if (body.action === 'guest-link' || body.action === 'guest-new-link') {
+            if (!admin) return { data: null, error: { message: 'Only admins can see the team link.' } };
+            if (body.action === 'guest-new-link' || !db.guest_link?.[0]) {
+              db.guest_link = [{ key: Array.from({ length: 32 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('') }];
+              persist();
+            }
+            return { data: { key: db.guest_link[0].key }, error: null };
           }
           return { data: null, error: { message: 'Passkeys can’t be used in this demo.' } };
         }

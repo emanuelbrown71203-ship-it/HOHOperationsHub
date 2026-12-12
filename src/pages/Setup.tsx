@@ -5,6 +5,8 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock } from '../lib/dates';
 import {
   ROLE_LABELS,
+  GUEST_ACCESS_LABELS,
+  type GuestAccess,
   SCORES_VISIBILITY_LABELS,
   type ScoresVisibility,
   type NotifyKind,
@@ -24,6 +26,7 @@ import { useConfirm } from '../components/Confirm';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
 import { usePositions } from '../lib/usePositions';
 import { accountAction } from '../lib/passkeys';
+import { teamLink } from '../lib/guest';
 import { removeFiles, uploadFile } from '../lib/files';
 import { everyLabel } from '../lib/useCleaning';
 import { POINT_LABELS, withDefaults } from '../lib/usePoints';
@@ -31,7 +34,7 @@ import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
 import { usePendingCount } from '../lib/usePendingCount';
 
-type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'team' | 'leads' | 'checklists' | 'positions' | 'cleaning' | 'waste' | 'scores' | 'points';
+type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'positions' | 'cleaning' | 'waste' | 'scores' | 'points';
 
 /** Older links and bookmarks still open the right page. */
 const OLD_TABS: Record<string, Tab> = { equipment: 'waste', alerts: 'notifications', people: 'team', sample: 'testdata' };
@@ -58,6 +61,7 @@ export default function Setup() {
   const pending = usePendingCount(true);
   const off = SECTIONS.filter((x) => (settings.hidden_sections ?? []).includes(x.key)).length;
   const testShown = settings.show_test_data !== false;
+  const guest = settings.guest_access ?? 'off';
 
   const groups: { title: string; pages: SetupPage[] }[] = [
     {
@@ -86,6 +90,10 @@ export default function Setup() {
     {
       title: 'People',
       pages: [
+        {
+          key: 'open', label: 'Open without signing in', hint: 'Let the team open the app from a link in another app, with no sign-in. Leaders can still sign in', icon: 'key',
+          status: guest === 'off' ? { text: 'Off', tone: 'plain' } : guest === 'link' ? { text: 'Team link', tone: 'ok' } : { text: 'Anyone', tone: 'warn' },
+        },
         {
           key: 'team', label: 'Team accounts', hint: 'Approve sign-ups, set roles and admins, sign-in codes and passwords', icon: 'users',
           status: pending ? { text: `${pending} waiting`, tone: 'warn' } : undefined,
@@ -166,6 +174,7 @@ export default function Setup() {
       {page.key === 'notifications' && <NotificationsEditor />}
       {page.key === 'sections' && <SectionsEditor />}
       {page.key === 'testdata' && <TestDataEditor />}
+      {page.key === 'open' && <OpenAccessEditor />}
       {page.key === 'team' && <TeamEditor />}
       {page.key === 'leads' && <LeadsEditor />}
       {page.key === 'checklists' && <ChecklistsEditor />}
@@ -772,7 +781,7 @@ function LeadsEditor() {
       .from('profiles')
       .select('*')
       .order('full_name')
-      .then(({ data }) => setPeople(((data as Profile[]) ?? []).filter((p) => p.role !== 'pending' && p.role !== 'kitchen')));
+      .then(({ data }) => setPeople(((data as Profile[]) ?? []).filter((p) => p.role !== 'pending' && p.role !== 'kitchen' && !p.is_guest)));
   }, [isAdmin]);
   return (
     <section className="card">
@@ -1433,6 +1442,140 @@ function PositionsEditor() {
 /* ------------------------------------------------------------------ */
 /* Team (admins only)                                                  */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Open without signing in                                             */
+/* ------------------------------------------------------------------ */
+function OpenAccessEditor() {
+  const { settings, toast } = useApp();
+  const confirm = useConfirm();
+  const mode: GuestAccess = settings.guest_access ?? 'off';
+  const [key, setKey] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    accountAction<{ key: string }>({ action: 'guest-link' }).then(({ data, error }) => {
+      if (data?.key) setKey(data.key);
+      else setLinkError(error ?? 'The team link could not be loaded.');
+    });
+  }, []);
+
+  async function write(next: GuestAccess) {
+    const { error } = await supabase.from('app_settings').update({ guest_access: next, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) toast(errorMessage(error), 'error');
+    return !error;
+  }
+  async function choose(next: GuestAccess) {
+    if (next === mode) return;
+    if (next === 'anyone') {
+      const ok = await confirm({
+        title: 'Open the app to anyone?',
+        body: 'The app’s plain address will open for anybody who finds it, including people outside the store. They would see the schedule, the leads’ names and what has been logged, and could add entries. The team link is safer: only people you give it to get in.',
+        confirmLabel: 'Open to anyone',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    const before = mode;
+    if (!(await write(next))) return;
+    toast(next === 'off' ? 'Everyone signs in now' : next === 'link' ? 'The team link opens the app without a sign-in' : 'The app opens for anyone without a sign-in', 'ok', {
+      undo: async () => {
+        if (await write(before)) toast('Changed back');
+      },
+    });
+  }
+
+  const link = key ? teamLink(key) : '';
+  async function copy() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Link copied');
+    } catch {
+      toast('Couldn’t copy by itself. Press and hold the link to copy it.', 'error');
+    }
+  }
+  async function newLink() {
+    const ok = await confirm({
+      title: 'Make a new link?',
+      body: 'The link you have now stops working right away, and everyone who came in through it sees the sign-in screen until they open the new one. Put the new link in your other app’s menu afterwards.',
+      confirmLabel: 'Make a new link',
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const { data, error } = await accountAction<{ key: string }>({ action: 'guest-new-link' });
+    setBusy(false);
+    if (error || !data?.key) return toast(error ?? 'Could not make a new link.', 'error');
+    setKey(data.key);
+    toast('New link made. The old one no longer works.');
+  }
+
+  const options: [GuestAccess, string][] = [
+    ['link', 'Best for a button in another app. Anyone who taps your team link comes straight in. The app’s plain address still asks for a sign-in, so strangers can’t wander in.'],
+    ['anyone', 'No link needed: the plain address opens for anybody who finds it, including people outside the store.'],
+    ['off', 'Like before: everyone signs in with their own account.'],
+  ];
+
+  return (
+    <div className="setup-grid">
+      <section className="card">
+        <SectionIntro title="Who can open the app without signing in">
+          People who come in without signing in see what the store tablet sees, and what they log is credited to the Shift Lead chosen at the
+          top of the screen. Leaders can still sign in to their own account from <strong>More → Sign in</strong> to see their own scores.
+        </SectionIntro>
+        <div className="radio-list" role="radiogroup" aria-label="Who can open the app without signing in">
+          {options.map(([value, hint]) => (
+            <button key={value} role="radio" aria-checked={mode === value} className={`radio-option ${mode === value ? 'on' : ''}`} onClick={() => choose(value)}>
+              <span className="radio-dot" aria-hidden="true" />
+              <span><strong>{GUEST_ACCESS_LABELS[value]}</strong><small>{hint}</small></span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
+        <SectionIntro title="Your team link">
+          {mode === 'off'
+            ? 'Not in use while everyone has to sign in. Choose “People who use the team link” to switch it on.'
+            : mode === 'anyone'
+              ? 'Not needed while the app is open to anyone, but it still works.'
+              : 'Copy this and use it as the address of the button in your other app’s menu. Tapping it opens this app with no sign-in, and the phone remembers it from then on.'}
+        </SectionIntro>
+        {linkError ? (
+          <p className="form-error">{linkError}</p>
+        ) : !key ? (
+          <div className="spinner" />
+        ) : (
+          <>
+            <label className="field">
+              <span>Team link</span>
+              <input className="team-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Team link" />
+            </label>
+            <div className="row-gap wrap">
+              <button className="btn btn-primary" onClick={copy}><Icon name="file" size={18} /> Copy link</button>
+              <button className="btn btn-ghost text-danger" onClick={newLink} disabled={busy}>{busy ? 'Making…' : 'Make a new link'}</button>
+            </div>
+            <p className="muted small team-link-note">
+              Treat the link like a key to the kitchen: share it only with your team. If it gets out, or someone leaves, make a new link and the old one stops working for everyone at once.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <SectionIntro title="What people can do without signing in">The same as the store tablet, no more.</SectionIntro>
+        <ul className="guest-rules small">
+          <li><strong>They can</strong> use the shift tools you have switched on: checklists, cleaning, handoff, the schedule, the leaderboard.</li>
+          <li><strong>They pick the Shift Lead</strong> at the top of the screen, and everything they log is credited to that lead.</li>
+          <li><strong>They can’t</strong> open Setup, coaching notes or the monthly report, or see lead scores (unless you opened scores to everyone in <Link to="/setup?tab=scores">Setup → Shift ratings</Link>).</li>
+          <li><strong>Leaders</strong> tap More → Sign in to see their own scores and points. Their sign-in works exactly as before.</li>
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 function TeamEditor() {
   const { toast, profile: me, refreshProfile } = useApp();
   const [people, setPeople] = useState<Profile[]>([]);
@@ -1440,7 +1583,8 @@ function TeamEditor() {
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at');
     if (error) toast(errorMessage(error), 'error');
-    const list = (data as Profile[]) ?? [];
+    // The built-in no-sign-in account isn't a person: it is managed on its own page (Setup → Open without signing in).
+    const list = ((data as Profile[]) ?? []).filter((p) => !p.is_guest);
     list.sort((a, b) => Number(b.role === 'pending') - Number(a.role === 'pending'));
     setPeople(list);
   }, [toast]);
@@ -1533,6 +1677,7 @@ function TeamEditor() {
         New sign-ups wait here until you give them a role. Use "Shared Kitchen Device" for the store tablet's login. Set someone to "No access" to remove their access.
         Switch on <strong>Admin</strong> for the people who should configure the app; a role alone (even Director) doesn't open Setup.
         Everyone signs in with a passkey. For a new or replaced phone or tablet, give the person a one-time sign-in code.
+        People who open the app without signing in don’t have an account here: see <Link to="/setup?tab=open">Setup → Open without signing in</Link>.
       </SectionIntro>
       {pending > 0 && <div className="banner banner-warn"><Icon name="alert" /> {pending} {pending === 1 ? 'person is' : 'people are'} waiting for approval.</div>}
       <ul className="edit-list">

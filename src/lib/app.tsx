@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, type AppSettings, type HohLead, type Profile, type Ro
 import type { SectionKey } from './sections';
 import { useRealtime } from './useRealtime';
 import { REFRESH_EVENT } from './refresh';
+import { enterAsGuest } from './guest';
 
 /* ------------------------------------------------------------------ */
 /* Toasts                                                              */
@@ -89,6 +90,8 @@ interface AppState {
   /** Directors and admins build the Shift Lead schedule. */
   canSchedule: boolean;
   isKitchen: boolean;
+  /** Using the app without signing in (Setup → Open without signing in): the shared account that works like the store tablet. */
+  isGuest: boolean;
   /** True after someone opens a password-reset link; the app asks for a new password. */
   recovering: boolean;
   finishRecovery: () => void;
@@ -153,31 +156,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
     writeJson(THEME_KEY, t);
   }, []);
 
+  /* ---- opening without signing in ---- */
+  // With nobody signed in, the app first asks to come in on the shared no-sign-in account (the store's team
+  // link, or open to anyone: Setup → Open without signing in). Only if that is refused does the sign-in screen show.
+  const entering = useRef(false);
+  const guestStops = useRef(0); // times a no-sign-in session was turned away; stops a retry loop
+  const tryGuest = useCallback(async () => {
+    if (entering.current) return;
+    if (guestStops.current >= 2) return setLoading(false);
+    entering.current = true;
+    setLoading(true);
+    const result = await enterAsGuest();
+    entering.current = false;
+    if (result !== 'in') setLoading(false); // 'in' continues through the sign-in event below
+  }, []);
+
+  /** False (after signing this device out) when its no-sign-in session isn't allowed anymore: switched off, or the link was replaced. */
+  const guestStillAllowed = useCallback(async () => {
+    let { data, error } = await supabase.rpc('guest_session_ok');
+    if (error) {
+      // One more try before giving the benefit of the doubt: only a clear "no" ends it, never a network hiccup.
+      await new Promise((r) => setTimeout(r, 1500));
+      ({ data, error } = await supabase.rpc('guest_session_ok'));
+    }
+    if (error || data !== false) return true;
+    guestStops.current += 1;
+    // This device only: the account is shared, and a full sign-out would end everyone else's session too.
+    await supabase.auth.signOut({ scope: 'local' });
+    return false;
+  }, []);
+
   /* ---- auth ---- */
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      if (!data.session) setLoading(false);
+      if (!data.session) tryGuest();
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true);
       setSession(s);
       if (!s) {
         setProfile(null);
-        setLoading(false);
+        setTimeout(tryGuest, 0); // after this event has finished, as the sign-in library asks
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [tryGuest]);
 
   const userId = session?.user.id ?? null;
 
   const refreshProfile = useCallback(async () => {
     if (!userId) return;
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-    setProfile((data as Profile) ?? null);
+    const next = (data as Profile) ?? null;
+    if (next?.is_guest && !(await guestStillAllowed())) return; // signed out here; the auth listener takes over
+    setProfile(next);
     setLoading(false);
-  }, [userId]);
+  }, [userId, guestStillAllowed]);
 
   useEffect(() => {
     if (userId) {
@@ -186,9 +221,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [userId, refreshProfile]);
 
+  const isGuest = !!profile?.is_guest;
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
-  }, []);
+    await supabase.auth.signOut(isGuest ? { scope: 'local' } : undefined);
+  }, [isGuest]);
+
+  // A device that is in without signing in keeps checking that it is still allowed (an admin can switch it
+  // off or replace the link at any time): when the app comes back to the front, on pull to refresh, every few minutes.
+  useEffect(() => {
+    if (!isGuest) return;
+    const check = () => {
+      if (document.visibilityState === 'visible') guestStillAllowed();
+    };
+    const timer = setInterval(check, 3 * 60_000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    window.addEventListener(REFRESH_EVENT, check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+      window.removeEventListener(REFRESH_EVENT, check);
+    };
+  }, [isGuest, guestStillAllowed]);
 
   const active = !!profile && profile.role !== 'pending';
 
@@ -384,6 +439,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isAdmin,
     canSchedule: isDirectorRole || isAdmin,
     isKitchen,
+    isGuest,
     recovering,
     finishRecovery: () => setRecovering(false),
     settings,

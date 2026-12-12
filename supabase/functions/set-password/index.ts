@@ -38,8 +38,9 @@ Deno.serve(async (req) => {
   if (!userId) return json({ error: 'Choose whose password to set.' }, 400);
   if (password.length < 6) return json({ error: 'Use at least 6 characters.' }, 400);
 
-  const { data: target } = await admin.from('profiles').select('id, full_name').eq('id', userId).maybeSingle();
+  const { data: target } = await admin.from('profiles').select('id, full_name, is_guest').eq('id', userId).maybeSingle();
   if (!target) return json({ error: 'That account was not found.' }, 404);
+  if (target.is_guest) return json({ error: 'That is the built-in account for opening the app without signing in. Nobody signs in to it.' }, 400);
 
   const { error } = await admin.auth.admin.updateUserById(userId, { password });
   if (error) return json({ error: error.message }, 400);
