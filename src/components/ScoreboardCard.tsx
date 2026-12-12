@@ -94,7 +94,7 @@ export function ScoreboardBody({ records, shifts, leads, loading }: ScoreData) {
               <span className="scoreboard-latest">
                 <Stars value={latest.rating} size="sm" />
                 <span>
-                  Latest: <strong>{latest.lead_name ?? 'No Shift Lead'}</strong> · {latest.shift} shift, {formatDay(latest.shift_date)} · rated by {latest.rated_by_name}
+                  Latest: <strong>{latest.lead_name ?? 'No HOH Lead'}</strong> · {latest.shift} shift, {formatDay(latest.shift_date)} · rated by {latest.rated_by_name}
                 </span>
               </span>
             )}

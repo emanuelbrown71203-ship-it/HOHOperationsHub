@@ -11,7 +11,7 @@ export const SCORE_RANGES: { key: ScoreRange; label: string; days: number | null
   { key: 'all', label: 'All time', days: null },
 ];
 
-/** A shift with a recorded Shift Lead (rated or not), for handoff completion. */
+/** A shift with a recorded HOH Lead (rated or not), for handoff completion. */
 export interface LedShift {
   id: string;
   shift_date: string;

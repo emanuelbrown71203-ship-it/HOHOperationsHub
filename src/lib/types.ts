@@ -327,7 +327,7 @@ export interface AppSettings {
   close_time: string;
   /** Waste logged on the closing shift needs a photo. */
   waste_photo_at_close: boolean;
-  /** Points a Shift Lead earns for each thing their shift gets done. */
+  /** Points a HOH Lead earns for each thing their shift gets done. */
   point_values: PointValues;
   /** Sections turned off for the team (Setup → Sections on or off); directors and admins still see them. */
   hidden_sections: SectionKey[];

@@ -14,7 +14,7 @@ export default function Leaderboard() {
         <span className="page-icon"><Icon name="trophy" size={22} /></span>
         <h1>Leaderboard</h1>
       </div>
-      <p className="muted lede">The HOH Leads with the most points. Every shift earns points for the Shift Lead who ran it, and the board starts fresh every week and every month.</p>
+      <p className="muted lede">The HOH Leads with the most points. Every shift earns points for the HOH Lead who ran it, and the board starts fresh every week and every month.</p>
       <LeaderboardCard />
       <section className="card">
         <h2>How to earn points</h2>
@@ -26,7 +26,7 @@ export default function Leaderboard() {
             </li>
           ))}
         </ul>
-        <p className="muted small">Points go to the Shift Lead on record for the shift. The store tablet records whoever is picked as Shift Lead.</p>
+        <p className="muted small">Points go to the HOH Lead on record for the shift. The store tablet records whoever is picked as HOH Lead.</p>
       </section>
       <LeadOfMonthBanner />
     </div>

@@ -66,7 +66,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <button className={`lead-chip ${needsLead ? 'lead-chip-warn' : ''}`} onClick={() => setPickerOpen(true)}>
               <Icon name="user" />
               <span>
-                <small>Shift Lead</small>
+                <small>HOH Lead</small>
                 {actorName ?? 'Tap to select'}
               </span>
             </button>
@@ -124,7 +124,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {needsLead && (
           <button className="banner banner-warn" onClick={() => setPickerOpen(true)}>
             <Icon name="alert" />
-            <span><strong>Who's the Shift Lead for the {shift} shift?</strong> Tap to choose. Entries will be logged under their name.</span>
+            <span><strong>Who's the HOH Lead for the {shift} shift?</strong> Tap to choose. Entries will be logged under their name.</span>
           </button>
         )}
         {children}

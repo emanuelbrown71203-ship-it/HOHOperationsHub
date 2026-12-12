@@ -162,7 +162,7 @@ export default function Waste() {
           <span>
             {tonightPhotos
               ? <><strong>Tonight’s waste: {tonightPhotos} photo{tonightPhotos === 1 ? '' : 's'} in.</strong> Keep adding one with each entry.</>
-              : <><strong>Take a photo of the waste with every entry tonight.</strong> It’s required on the {shift} shift and counts toward the Shift Lead’s points.</>}
+              : <><strong>Take a photo of the waste with every entry tonight.</strong> It’s required on the {shift} shift and counts toward the HOH Lead’s points.</>}
           </span>
         </div>
       )}
@@ -233,7 +233,7 @@ export default function Waste() {
             {saving ? 'Saving…' : 'Log waste'}
           </button>
           <p className="muted small center">
-            {shift} shift · {actorName ? `Logged as ${actorName}` : 'Choose the Shift Lead first'}
+            {shift} shift · {actorName ? `Logged as ${actorName}` : 'Choose the HOH Lead first'}
           </p>
         </form>
 

@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import type { ScheduleEntry } from './types';
 
-/** The Shift Lead schedule between two dates (inclusive), kept live. */
+/** The HOH Lead schedule between two dates (inclusive), kept live. */
 export function useSchedule(from: string, to: string) {
   const [entries, setEntries] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);

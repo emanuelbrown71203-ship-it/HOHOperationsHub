@@ -22,6 +22,8 @@ example the theme defaults to light because the owner prefers bright).
 - **Everything must be configurable in the app.** If a setting would need a code change, put it in Setup.
 - Labels must say what a thing does ("Equipment & Supplies", not "Notes"). The owner wants to understand what
   they are tapping before they tap it.
+- The person running a shift is the **"HOH Lead"** on every screen, never "Shift Lead" (the owner corrected this in
+  1.8.1). Notes below and code names still say Shift Lead / `shiftLead`; a few rarely seen database error messages do too.
 - They prefer a bright, colorful look (not dark). Phone and tablet both matter.
 - Keep personal details out of the repository, commits and outside services. No passwords in files.
 
@@ -154,6 +156,8 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
    `.shell` clips sideways overflow as a safety net; the script switches that off while measuring so real
    overflow still shows up. Before adding a CSS class, search `src/styles.css` for the name: a second rule with an
    existing name quietly restyles other screens (a new `.plain-list` once changed the Monthly Report lists).
+   Pop-ups are sized with `dvh`, not `vh`: on phones `vh` counts the space behind the browser's address bar, which hid
+   the X of tall sheets (the HOH Lead chooser).
    Rows of buttons wrap on phones instead of scrolling sideways, and every input,
    select and textarea stays at 16px or larger (smaller text makes iPhones zoom in on tap and stay zoomed).
 

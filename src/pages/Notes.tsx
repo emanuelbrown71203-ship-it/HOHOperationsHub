@@ -209,7 +209,7 @@ function NewRequestModal({ kind, onKind, onClose, onSaved }: { kind: RequestKind
         </div>
       </div>
       <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Posting…' : 'Post it'}</button>
-      <p className="muted small center">{shift} shift · {actorName ? `Posted as ${actorName}` : 'Choose the Shift Lead first'}</p>
+      <p className="muted small center">{shift} shift · {actorName ? `Posted as ${actorName}` : 'Choose the HOH Lead first'}</p>
     </Modal>
   );
 }
@@ -236,7 +236,7 @@ function ResolveModal({ request: r, onClose, onSaved }: { request: KitchenReques
         <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={r.kind === 'broken' ? 'e.g. Tech replaced the thermostat' : 'e.g. New mitts are on the shelf by the fryers'} />
       </label>
       <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Saving…' : KIND[r.kind].done}</button>
-      <p className="muted small center">{actorName ? `Marked by ${actorName}` : 'Choose the Shift Lead first'}</p>
+      <p className="muted small center">{actorName ? `Marked by ${actorName}` : 'Choose the HOH Lead first'}</p>
     </Modal>
   );
 }

@@ -6,7 +6,7 @@ export default function LeadPicker({ onClose }: { onClose: () => void }) {
   const { leads, leadId, setLeadId, shift, isAdmin } = useApp();
 
   return (
-    <Modal title={`Shift Lead: ${shift} shift`} onClose={onClose}>
+    <Modal title={`HOH Lead: ${shift} shift`} onClose={onClose}>
       <p className="muted">Everything logged on this device will show this lead's name until the shift changes.</p>
       {leads.length === 0 ? (
         <div className="empty">

@@ -19,7 +19,7 @@ interface Toast { id: number; text: string; kind: ToastKind; undo?: () => void |
 /* ------------------------------------------------------------------ */
 /* Per-device state (kept in localStorage)                             */
 /* ------------------------------------------------------------------ */
-// The Shift Lead choice is tied to a specific day + shift, so the shared
+// The HOH Lead choice is tied to a specific day + shift, so the shared
 // device asks again when the shift changes or the next day starts.
 interface StoredLead { date: string; shift: string; leadId: string }
 // A manual shift override lasts until the time-based shift changes.
@@ -87,7 +87,7 @@ interface AppState {
   isDirector: boolean;
   /** Can configure the app: Setup, team accounts, who sees lead scores. */
   isAdmin: boolean;
-  /** Directors and admins build the Shift Lead schedule. */
+  /** Directors and admins build the HOH Lead schedule. */
   canSchedule: boolean;
   isKitchen: boolean;
   /** Using the app without signing in (Setup → Open without signing in): the shared account that works like the store tablet. */
@@ -106,7 +106,7 @@ interface AppState {
   leads: HohLead[];
   leadId: string | null;
   setLeadId: (id: string | null) => void;
-  /** The name that new entries will be attributed to, or null if a Shift Lead must be chosen first. */
+  /** The name that new entries will be attributed to, or null if a HOH Lead must be chosen first. */
   actorName: string | null;
   /** lead_id to send with inserts (only meaningful on the shared kitchen device). */
   actorLeadId: string | null;
@@ -116,7 +116,7 @@ interface AppState {
 
   /** Whether this person may see lead scores (admins and directors always; admins can widen it in Setup → Shift ratings). */
   canViewScores: boolean;
-  /** The HOH Lead this device or account acts as: the chosen Shift Lead, or the lead linked to this account. */
+  /** The HOH Lead this device or account acts as: the chosen HOH Lead, or the lead linked to this account. */
   myLeadId: string | null;
   /** An admin turned this section off for the team (Setup → Sections on or off). */
   offForTeam: (key: SectionKey) => boolean;
@@ -325,7 +325,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const next: StoredShift = { date: localDate(now), autoShift: shiftForTime(settings.shifts, now), shift: s };
       setShiftOverride(next);
       writeJson(SHIFT_KEY, next);
-      // Keep the same Shift Lead when someone corrects the shift by hand.
+      // Keep the same HOH Lead when someone corrects the shift by hand.
       if (storedLead && storedLead.date === next.date) {
         const lead: StoredLead = { ...storedLead, shift: s };
         setStoredLead(lead);
@@ -356,8 +356,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const isKitchen = view?.role === 'kitchen';
 
-  /* ---- the shared device picks up the scheduled Shift Lead by itself ---- */
-  // Someone can still tap the Shift Lead chip to change it; that choice sticks for the shift.
+  /* ---- the shared device picks up the scheduled HOH Lead by itself ---- */
+  // Someone can still tap the HOH Lead chip to change it; that choice sticks for the shift.
   const [scheduledLead, setScheduledLead] = useState<{ key: string; leadId: string } | null>(null);
   const loadScheduled = useCallback(async () => {
     if (!active) return;
@@ -387,11 +387,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const offForTeam = (key: SectionKey) => hiddenSections.has(key);
   const sectionOn = (key: SectionKey) => isDirectorRole || isAdmin || !hiddenSections.has(key);
 
-  /* ---- record the Shift Lead for this shift (shared device) ---- */
+  /* ---- record the HOH Lead for this shift (shared device) ---- */
   // Ratings of this shift are credited to the lead recorded here.
   const recorded = useRef<string | null>(null);
   useEffect(() => {
-    if (!isKitchen || !leadId || preview) return; // never record a Shift Lead from a preview
+    if (!isKitchen || !leadId || preview) return; // never record a HOH Lead from a preview
     const key = `${today}|${shift}|${leadId}`;
     if (recorded.current === key) return;
     recorded.current = key;
@@ -419,7 +419,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return false;
     }
     if (actorName) return true;
-    toast(isKitchen ? 'Choose the Shift Lead first (top of the screen).' : 'Add your name in Account first.', 'error');
+    toast(isKitchen ? 'Choose the HOH Lead first (top of the screen).' : 'Add your name in Account first.', 'error');
     return false;
   }, [actorName, isKitchen, toast, preview]);
 

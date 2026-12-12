@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { DEFAULT_SETTINGS, type PointValues } from './types';
 
-/** What one shift got done, credited to its Shift Lead (from the database function lead_points_by_shift). */
+/** What one shift got done, credited to its HOH Lead (from the database function lead_points_by_shift). */
 export interface ShiftPoints {
   shift_date: string;
   shift: string;

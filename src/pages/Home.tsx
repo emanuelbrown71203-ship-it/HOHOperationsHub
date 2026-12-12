@@ -83,7 +83,7 @@ interface Req {
   title: string;
   sub: string;
   to: string;
-  /** Points the Shift Lead earns for it, e.g. "+10". */
+  /** Points the HOH Lead earns for it, e.g. "+10". */
   pts?: string;
 }
 
@@ -221,7 +221,7 @@ function ShiftView() {
         <div className="shift-banner-who">
           <Icon name="user" size={18} />
           <span>
-            {actorName ? <>{isKitchen ? 'Shift Lead' : 'Logging as'} <strong>{actorName}</strong></> : 'No Shift Lead selected'}
+            {actorName ? <>{isKitchen ? 'HOH Lead' : 'Logging as'} <strong>{actorName}</strong></> : 'No HOH Lead selected'}
             {myNext && (
               <small>You lead next: {myNext.shift_date === today ? 'today' : myNext.shift_date === addDays(today, 1) ? 'tomorrow' : formatDay(myNext.shift_date)} {myNext.shift}</small>
             )}
@@ -258,7 +258,7 @@ function ShiftView() {
                       <strong>{r.title}</strong>
                       <small>{r.sub}</small>
                     </span>
-                    {r.pts && <span className={`pts-pill ${r.done ? 'earned' : ''}`} title="Points for the Shift Lead">{r.pts}</span>}
+                    {r.pts && <span className={`pts-pill ${r.done ? 'earned' : ''}`} title="Points for the HOH Lead">{r.pts}</span>}
                     <span className="sr-only">{r.done ? 'Done' : 'To do'}</span>
                     <Icon name="chevron" size={18} />
                   </Link>
@@ -421,7 +421,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
     });
   }
   if (missing.length && !offForTeam('schedule')) {
-    items.push({ key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no Shift Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
+    items.push({ key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no HOH Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
   }
   const broken = requests.filter((r) => r.kind === 'broken');
   const needed = requests.filter((r) => r.kind === 'need');
@@ -519,7 +519,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
               <li key={r.s} className={`tone-${shiftTone(shiftNames, r.s)}`}>
                 <span className="today-shift-name"><i className="shift-dot" aria-hidden="true" />{r.s}</span>
                 <span className="today-shift-body">
-                  <strong>{r.lead ?? 'No Shift Lead'}</strong>
+                  <strong>{r.lead ?? 'No HOH Lead'}</strong>
                   <small>{r.state}</small>
                 </span>
               </li>

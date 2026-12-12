@@ -1,7 +1,7 @@
 /**
  * Demo mode: an in-browser stand-in for the Supabase client, with sample data.
  * Used for the shareable preview build (VITE_DEMO=1). It mirrors the database's
- * rules closely enough to show how the real app behaves: Shift Lead attribution,
+ * rules closely enough to show how the real app behaves: HOH Lead attribution,
  * role permissions, one check per item per day, open/resolved issues.
  */
 import { addDays, localDate, weekStart } from './dates';
@@ -16,7 +16,7 @@ const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
   { email: 'guest@demo', label: 'No sign-in (team link)', hint: 'What someone sees when they open the app from the team link: like the store tablet, with a Sign in button in More' },
-  { email: 'kitchen@demo', label: 'Store tablet', hint: 'Shared kitchen device: pick a Shift Lead, entries get their name' },
+  { email: 'kitchen@demo', label: 'Store tablet', hint: 'Shared kitchen device: pick a HOH Lead, entries get their name' },
   { email: 'director@demo', label: 'Director + Admin', hint: 'Sees the lead score record and configures the app: Setup and team accounts' },
   { email: 'lead@demo', label: 'HOH Lead (Jordan)', hint: "Jordan's own account, linked to the Jordan lead. Can't see scores unless an admin allows it" },
   { email: 'member@demo', label: 'Team member', hint: 'Personal account: entries get their own name' },
@@ -345,7 +345,7 @@ const canViewScores = () => {
   const vis = db.app_settings?.[0]?.scores_visibility ?? 'directors';
   return role === 'director' || isAdmin() || (vis === 'managers' && isManager()) || (vis === 'everyone' && isActive());
 };
-/** Mirrors public.actor_lead_id(): the chosen Shift Lead on the shared device, or the lead linked to this account. */
+/** Mirrors public.actor_lead_id(): the chosen HOH Lead on the shared device, or the lead linked to this account. */
 const actorLeadId = (leadId: string | null): string | null => {
   if (me()?.role === 'kitchen') return db.hoh_leads.find((l) => l.id === leadId && l.active)?.id ?? null;
   return db.hoh_leads.find((l) => l.profile_id && l.profile_id === session?.user.id && l.active)?.id ?? null;
@@ -382,9 +382,9 @@ function actorName(leadId: string | null): string | Result {
   const p = me();
   if (!p || p.role === 'pending') return fail('Your account is not approved yet');
   if (p.role === 'kitchen') {
-    if (!leadId) return fail('Select the Shift Lead before logging');
+    if (!leadId) return fail('Select the HOH Lead before logging');
     const lead = db.hoh_leads.find((l) => l.id === leadId && l.active);
-    if (!lead) return fail('That Shift Lead is not on the active HOH Leads list');
+    if (!lead) return fail('That HOH Lead is not on the active HOH Leads list');
     return lead.name;
   }
   return p.full_name || 'Unknown';
@@ -600,11 +600,11 @@ export function createDemoClient() {
       const isRated = (h: Row) => db.shift_ratings.some((r) => r.handoff_id === h.id);
 
       if (fn === 'set_shift_lead') {
-        if (!isAdmin() && (!role || !['kitchen', 'lead', 'director'].includes(role))) return fail('Only the shared kitchen device or a lead can set the Shift Lead');
+        if (!isAdmin() && (!role || !['kitchen', 'lead', 'director'].includes(role))) return fail('Only the shared kitchen device or a lead can set the HOH Lead');
         const lead = db.hoh_leads.find((l) => l.id === args.p_lead_id && l.active);
-        if (!lead) return fail('That Shift Lead is not on the active HOH Leads list');
+        if (!lead) return fail('That HOH Lead is not on the active HOH Leads list');
         const h = ensureHandoff(args.p_date, args.p_shift);
-        if (role !== 'director' && !isAdmin() && isRated(h)) return fail('That shift has already been rated. Ask a director or admin to change its Shift Lead.');
+        if (role !== 'director' && !isAdmin() && isRated(h)) return fail('That shift has already been rated. Ask a director or admin to change its HOH Lead.');
         Object.assign(h, { lead_id: lead.id, lead_name: lead.name });
         return done();
       }
@@ -644,9 +644,9 @@ export function createDemoClient() {
         const raterLead = actorLeadId(args.p_lead_id ?? null);
         const h = ensureHandoff(args.p_date, args.p_shift);
         if (!h.lead_id) {
-          if (!args.p_rated_lead_id) return fail(`Choose who was the Shift Lead for the ${args.p_shift} shift`);
+          if (!args.p_rated_lead_id) return fail(`Choose who was the HOH Lead for the ${args.p_shift} shift`);
           const lead = db.hoh_leads.find((l) => l.id === args.p_rated_lead_id && l.active);
-          if (!lead) return fail('That Shift Lead is not on the active HOH Leads list');
+          if (!lead) return fail('That HOH Lead is not on the active HOH Leads list');
           Object.assign(h, { lead_id: lead.id, lead_name: lead.name });
         }
         if (raterLead && raterLead === h.lead_id) return fail("You can't rate your own shift");

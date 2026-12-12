@@ -155,7 +155,7 @@ export function RateCard({
 
   async function save() {
     if (cats.length ? filled < cats.length : !rating) return toast(cats.length ? 'Give every category a star rating' : 'Tap the stars to rate the setup', 'error');
-    if (!shiftLeadId && !pickedLead) return toast(`Choose who was the ${shift} Shift Lead`, 'error');
+    if (!shiftLeadId && !pickedLead) return toast(`Choose who was the ${shift} HOH Lead`, 'error');
     if (!ensureActor()) return;
     setSaving(true);
     const { error } = await supabase.rpc('rate_setup', {
@@ -184,7 +184,7 @@ export function RateCard({
       {(handoff?.lead_name || scheduled) && (
         <div className="rated-lead">
           <span className="avatar sm" aria-hidden="true">{(handoff?.lead_name ?? scheduled!.name).slice(0, 1).toUpperCase()}</span>
-          <span>Shift Lead <strong>{handoff?.lead_name ?? scheduled!.name}</strong>{rated ? '' : ' · this rating counts toward their lead score'}</span>
+          <span>HOH Lead <strong>{handoff?.lead_name ?? scheduled!.name}</strong>{rated ? '' : ' · this rating counts toward their lead score'}</span>
         </div>
       )}
 
@@ -213,7 +213,7 @@ export function RateCard({
         <div className="rate-form">
           {!shiftLeadId && (
             <div className="field">
-              <span>Who was the {shift} Shift Lead?</span>
+              <span>Who was the {shift} HOH Lead?</span>
               <div className="chips">
                 {leads.filter((l) => l.id !== myLeadId).map((l) => (
                   <button key={l.id} type="button" className={`chip ${pickedLead === l.id ? 'on' : ''}`} onClick={() => setPickedLead(l.id)}>{l.name}</button>
@@ -343,7 +343,7 @@ function MyHandoffCard({ date, shift, handoff, photos, onSaved }: { date: string
       {(handoff?.lead_name || actorName) && (
         <div className="rated-lead">
           <span className="avatar sm" aria-hidden="true">{(handoff?.lead_name ?? actorName ?? '?').slice(0, 1).toUpperCase()}</span>
-          <span>Shift Lead on record: <strong>{handoff?.lead_name ?? actorName}</strong></span>
+          <span>HOH Lead on record: <strong>{handoff?.lead_name ?? actorName}</strong></span>
         </div>
       )}
       {submitted ? (

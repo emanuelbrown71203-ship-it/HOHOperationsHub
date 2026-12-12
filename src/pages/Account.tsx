@@ -61,7 +61,7 @@ export default function Account() {
         <section className="card signin-card">
           <h2>You’re not signed in</h2>
           <p className="muted small">
-            You don’t need to be. Everything you log is credited to the Shift Lead chosen at the top of the screen, the same as on the store tablet.
+            You don’t need to be. Everything you log is credited to the HOH Lead chosen at the top of the screen, the same as on the store tablet.
           </p>
           <p className="muted small">Leaders: sign in to your own account to see your own scores, points and notes.</p>
           <Link to="/sign-in" className="btn btn-primary">
@@ -81,7 +81,7 @@ export default function Account() {
       )}
       {isKitchen && !isGuest && (
         <p className="muted small">
-          This is the shared kitchen device account. Entries are credited to the Shift Lead chosen at the top of the screen.
+          This is the shared kitchen device account. Entries are credited to the HOH Lead chosen at the top of the screen.
         </p>
       )}
 

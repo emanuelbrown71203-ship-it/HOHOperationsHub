@@ -185,7 +185,7 @@ function ReassignModal({ record, onClose, onSaved }: { record: RatingRecord; onC
   const [leadId, setLeadId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function save() {
-    if (!leadId) return toast('Choose the correct Shift Lead', 'error');
+    if (!leadId) return toast('Choose the correct HOH Lead', 'error');
     setSaving(true);
     const { error } = await supabase.rpc('set_shift_lead', { p_date: record.shift_date, p_shift: record.shift, p_lead_id: leadId });
     setSaving(false);

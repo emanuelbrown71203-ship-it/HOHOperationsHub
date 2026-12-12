@@ -117,7 +117,7 @@ export default function Setup() {
       title: 'Scores & points',
       pages: [
         { key: 'scores', label: 'Shift ratings', hint: 'What the incoming shift rates with stars, and who can see lead scores', icon: 'star' },
-        { key: 'points', label: 'Points', hint: 'How many points a Shift Lead earns for each thing their shift gets done', icon: 'trophy' },
+        { key: 'points', label: 'Points', hint: 'How many points a HOH Lead earns for each thing their shift gets done', icon: 'trophy' },
       ],
     },
   ];
@@ -526,7 +526,7 @@ function PointsEditor() {
   return (
     <section className="card setup-single">
       <SectionIntro title="What each thing is worth">
-        Every shift earns points for its Shift Lead, and they add up on Lead Scores. Set what each thing is worth (0 turns it off). Changing a number recounts every shift.
+        Every shift earns points for its HOH Lead, and they add up on Lead Scores. Set what each thing is worth (0 turns it off). Changing a number recounts every shift.
       </SectionIntro>
       <ul className="points-edit">
         {keys.map((k) => (
@@ -786,7 +786,7 @@ function LeadsEditor() {
   return (
     <section className="card">
       <SectionIntro title="Names on the HOH Leads list">
-        The names the shared kitchen device can pick as Shift Lead. Ratings of each shift are credited to its Shift Lead. Hide a lead who has left to keep their score history.
+        The names the shared kitchen device can pick as HOH Lead. Ratings of each shift are credited to its HOH Lead. Hide a lead who has left to keep their score history.
         {isAdmin && ' If a lead has their own account, link it so handoffs they submit from their phone count for them.'}
       </SectionIntro>
       <AddRow placeholder="Lead's name" onAdd={(name) => run(supabase.from('hoh_leads').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}`)} />
@@ -1521,7 +1521,7 @@ function OpenAccessEditor() {
     <div className="setup-grid">
       <section className="card">
         <SectionIntro title="Who can open the app without signing in">
-          People who come in without signing in see what the store tablet sees, and what they log is credited to the Shift Lead chosen at the
+          People who come in without signing in see what the store tablet sees, and what they log is credited to the HOH Lead chosen at the
           top of the screen. Leaders can still sign in to their own account from <strong>More → Sign in</strong> to see their own scores.
         </SectionIntro>
         <div className="radio-list" role="radiogroup" aria-label="Who can open the app without signing in">
@@ -1567,7 +1567,7 @@ function OpenAccessEditor() {
         <SectionIntro title="What people can do without signing in">The same as the store tablet, no more.</SectionIntro>
         <ul className="guest-rules small">
           <li><strong>They can</strong> use the shift tools you have switched on: checklists, cleaning, handoff, the schedule, the leaderboard.</li>
-          <li><strong>They pick the Shift Lead</strong> at the top of the screen, and everything they log is credited to that lead.</li>
+          <li><strong>They pick the HOH Lead</strong> at the top of the screen, and everything they log is credited to that lead.</li>
           <li><strong>They can’t</strong> open Setup, coaching notes or the monthly report, or see lead scores (unless you opened scores to everyone in <Link to="/setup?tab=scores">Setup → Shift ratings</Link>).</li>
           <li><strong>Leaders</strong> tap More → Sign in to see their own scores and points. Their sign-in works exactly as before.</li>
         </ul>

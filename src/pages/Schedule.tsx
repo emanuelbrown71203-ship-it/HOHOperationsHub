@@ -49,7 +49,7 @@ export default function Schedule() {
       <div className="page-head">
         <div className="page-title">
           <span className="page-icon"><Icon name="calendar" size={22} /></span>
-          <h1>Shift Lead Schedule</h1>
+          <h1>HOH Lead Schedule</h1>
         </div>
         <div className="week-nav">
           <button className="icon-btn" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week"><Icon name="back" /></button>
@@ -71,7 +71,7 @@ export default function Schedule() {
       ) : (
         <>
           <section className="card schedule-card">
-            <div className="schedule-grid" role="table" aria-label="Shift Lead schedule" style={{ ['--shifts' as string]: shiftNames.length }}>
+            <div className="schedule-grid" role="table" aria-label="HOH Lead schedule" style={{ ['--shifts' as string]: shiftNames.length }}>
               <div className="schedule-row schedule-head" role="row">
                 <span role="columnheader">Day</span>
                 {shiftNames.map((s) => (
@@ -93,7 +93,7 @@ export default function Schedule() {
                         {canSchedule ? (
                           <select
                             className={e ? 'filled' : ''}
-                            aria-label={`${s} Shift Lead on ${formatDay(d)}`}
+                            aria-label={`${s} HOH Lead on ${formatDay(d)}`}
                             value={e?.lead_id ?? ''}
                             onChange={(ev) => (ev.target.value === ADD ? setAdding({ date: d, shift: s }) : setLead(d, s, ev.target.value))}
                           >

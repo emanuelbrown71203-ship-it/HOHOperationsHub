@@ -13,13 +13,13 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
 - **Waste log**: quick-pick items, reasons and units, with summaries and CSV export.
 - **Setup** (admins only): store name, shift start times, waste reasons and units, HOH Leads, checklists, positions, equipment, team accounts and who sees lead scores. No code changes needed.
-- **Open without signing in**: the team can open the app straight from a button in another app, with no sign-in screen. An admin copies the store's private **team link** in Setup → Open without signing in and uses it as that button's address. People who come in this way see what the store tablet sees and pick the Shift Lead at the top; leaders tap **More → Sign in** to get to their own scores and points. The admin can also open the app to anyone, or switch it off so everyone signs in.
+- **Open without signing in**: the team can open the app straight from a button in another app, with no sign-in screen. An admin copies the store's private **team link** in Setup → Open without signing in and uses it as that button's address. People who come in this way see what the store tablet sees and pick the HOH Lead at the top; leaders tap **More → Sign in** to get to their own scores and points. The admin can also open the app to anyone, or switch it off so everyone signs in.
 - **Passkey sign-in**: people create an account with just their name and sign in with Face ID, a fingerprint or the device passcode. No email address needed.
-- **Shift Lead Schedule**: directors and admins pick who leads each shift (type a new name if they aren't on the list; no account needed). The store tablet selects the scheduled lead by itself and ratings are credited to them.
+- **HOH Lead Schedule**: directors and admins pick who leads each shift (type a new name if they aren't on the list; no account needed). The store tablet selects the scheduled lead by itself and ratings are credited to them.
 - **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Shift ratings). The lead's score is the average.
 - **Lead of the Month and streaks**: last month's top-rated lead (3 rated shifts minimum) shows on Home for everyone; streaks count shifts in a row at 4 stars or better.
 - **Monthly Report** (directors and admins): one printable page with scores, handoffs, checklists, waste, equipment and training.
-- **Lead points**: every shift earns points for its Shift Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Points.
+- **Lead points**: every shift earns points for its HOH Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Points.
 - **Leaderboard**: everyone sees the top 5 HOH Leads by points this week or this month, on Home and on its own page. It never shows who's last or anyone's breakdown, and a lead who isn't on it sees only their own points (on their own phone, never the store tablet) and how many more would get them on the board.
 - **Night waste photos**: waste logged on the closing shift needs a photo (switch in Setup → Waste Log), and the PM card on Home asks for a photo of tonight's waste.
 - **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning jobs.
@@ -40,8 +40,8 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 
 ## Lead scores: how a rating is credited
 
-1. When the shared kitchen device picks the **Shift Lead**, the app records that lead as running the shift. (A lead who submits the handoff from their own linked account is recorded too.)
-2. The incoming shift rates the setup they walked into. The rating counts for the recorded Shift Lead. If no lead was recorded, the person rating picks one from the HOH Leads list.
+1. When the shared kitchen device picks the **HOH Lead**, the app records that lead as running the shift. (A lead who submits the handoff from their own linked account is recorded too.)
+2. The incoming shift rates the setup they walked into. The rating counts for the recorded HOH Lead. If no lead was recorded, the person rating picks one from the HOH Leads list.
 3. Leads can't rate their own shift, and a rating can only be changed by the person who made it or by a lead, director or admin.
 4. Directors and admins can move a rating to the correct lead or delete it from the lead's score page.
 
@@ -51,8 +51,8 @@ The record lives in the `shift_ratings` table, with two read-only views for brow
 
 | Signed in as | Entries are credited to |
 | --- | --- |
-| **Shared Kitchen Device** account (the store tablet) | The **Shift Lead** picked from the HOH Leads list at the top of the screen. The device asks again whenever the shift changes or a new day starts. |
-| Nobody (opened from the team link, no sign-in) | The **Shift Lead** picked at the top of the screen, exactly like the store tablet |
+| **Shared Kitchen Device** account (the store tablet) | The **HOH Lead** picked from the HOH Leads list at the top of the screen. The device asks again whenever the shift changes or a new day starts. |
+| Nobody (opened from the team link, no sign-in) | The **HOH Lead** picked at the top of the screen, exactly like the store tablet |
 | A personal account (Team Member, HOH Lead, Director) | That person's own name |
 
 The database fills in the name itself, so it can't be faked or edited afterward.
@@ -65,11 +65,11 @@ The database fills in the name itself, so it can't be faked or edited afterward.
 | Team Member | Checklists, handoffs, rating the previous shift, kitchen notes, waste log |
 | HOH Lead | All of the above, plus the focus of the week, shoutouts, and fixing other people's entries |
 | Director | All of the above, plus the **lead score record** (always visible) and moving or deleting ratings |
-| Shared Kitchen Device | Same as Team Member, but credits the selected Shift Lead |
+| Shared Kitchen Device | Same as Team Member, but credits the selected HOH Lead |
 
 **Admin** is a switch on top of any role (Setup → Team accounts). Admins configure the app: everything in **Setup**, team accounts (approve, change roles, sign-in codes, delete accounts) and who can see lead scores. A Director without the Admin switch can't change the setup. There is always at least one admin, and the very first account becomes Director + Admin automatically.
 
-**View the app as another role** (admins, Account → View the app as…): see exactly what the store tablet, a particular HOH Lead, a team member, a director without Setup, or a new sign-up sees. A purple banner stays on top with Switch and Exit. Logging is switched off during the preview, so nothing is saved under the wrong name, and the store tablet's Shift Lead isn't changed.
+**View the app as another role** (admins, Account → View the app as…): see exactly what the store tablet, a particular HOH Lead, a team member, a director without Setup, or a new sign-up sees. A purple banner stays on top with Switch and Exit. Logging is switched off during the preview, so nothing is saved under the wrong name, and the store tablet's HOH Lead isn't changed.
 
 **Turn sections off for the team** (admins, Setup → Sections on or off): while the team is learning the app, switch off any of Checklists, Cleaning Hub, Shift Handoff, Equipment & Supplies, Waste Log, Lead Schedule, Leaderboard & points, or Focus & shoutouts. A switched-off section disappears for HOH Leads, team members and the store tablet: from the menu, the phone tabs, Home and phone notifications. Directors and admins still see it, marked "Off", so they can set it up first. Nothing is deleted; switch it back on any time.
 
@@ -121,7 +121,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0008_drop_old_rating_columns.sql`: removes two unused rating columns from `shift_handoffs` (run once in the Supabase SQL Editor)
 - `0009_signin_codes.sql`: one-time sign-in codes for setting up a passkey on a new device
 - `0010_admins.sql`: the Admin switch; only admins change Setup, team accounts and who sees lead scores
-- `0011_schedule_categories_fryers_training_push.sql`: Shift Lead schedule, ratings by category, Lead of the Month, photo tasks, Who's Trained, notification subscriptions
+- `0011_schedule_categories_fryers_training_push.sql`: HOH Lead schedule, ratings by category, Lead of the Month, photo tasks, Who's Trained, notification subscriptions
 - `0012_shift_reminder_job.sql`: the every-10-minutes job that calls `notify` (today only for the handoff reminder; notification keys live in `private.push_config`, never in this repository)
 - `0013_supplies_coaching_more_notifications.sql`: Equipment & Supplies board, Coaching Notes, more notification types and their switches
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
