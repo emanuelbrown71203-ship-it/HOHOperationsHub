@@ -10,7 +10,6 @@ import { shiftTone } from '../lib/tone';
 import { previousShift } from '../lib/handoff';
 import { useSchedule } from '../lib/useSchedule';
 import { fmtAvg, statsFor, streakFor, useScores } from '../lib/useScores';
-import DayDot from '../components/DayDot';
 import Icon, { type IconName } from '../components/Icon';
 import Stars from '../components/Stars';
 import { FocusCard, ShoutoutCard } from '../components/HomeCards';
@@ -215,7 +214,7 @@ function ShiftView() {
     <>
       <section className={`shift-banner tone-${tone}`}>
         <div>
-          <span className="shift-banner-date">{formatDay(today)} <DayDot date={today} /></span>
+          <span className="shift-banner-date">{formatDay(today)}</span>
           <h1>{shift} shift <span className="pill">Now</span></h1>
         </div>
         <div className="shift-banner-who">

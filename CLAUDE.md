@@ -24,6 +24,7 @@ example the theme defaults to light because the owner prefers bright).
   they are tapping before they tap it.
 - The person running a shift is the **"HOH Lead"** on every screen, never "Shift Lead" (the owner corrected this in
   1.8.1). Notes below and code names still say Shift Lead / `shiftLead`; a few rarely seen database error messages do too.
+- The owner had the day-dot color label removed from Home in 1.8.2 ("what is the point of that?"): don't bring it back.
 - They prefer a bright, colorful look (not dark). Phone and tablet both matter.
 - Keep personal details out of the repository, commits and outside services. No passwords in files.
 
