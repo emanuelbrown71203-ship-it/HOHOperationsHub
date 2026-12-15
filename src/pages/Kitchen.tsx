@@ -10,7 +10,7 @@ import { useKitchenRequests } from './Notes';
 function useWasteToday(today: string) {
   const [count, setCount] = useState<number | null>(null);
   const load = useCallback(async () => {
-    const { data } = await supabase.from('waste_entries').select('id').eq('log_date', today);
+    const { data } = await supabase.from('waste_entries').select('id').eq('log_date', today).not('is_count_photo', 'is', true);
     setCount((data ?? []).length);
   }, [today]);
   useEffect(() => {

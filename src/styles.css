@@ -1630,3 +1630,9 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .team-link { font-family: var(--font-mono); font-size: 16px; text-overflow: ellipsis; }
 .signin-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .signin-card h2, .signin-card p { margin: 0; }
+
+/* Waste Log: the "not Shared Table" notice and the one-picture-of-everything row */
+.waste-note { background: var(--surface-2); border-color: var(--line-strong); font-weight: 650; font-size: 1rem; color: var(--ink); }
+.waste-note .icon { color: var(--warn); flex: none; }
+.waste-count { flex-wrap: wrap; }
+.waste-count > span { flex: 1 1 220px; }

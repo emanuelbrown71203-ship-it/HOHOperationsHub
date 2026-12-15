@@ -54,7 +54,11 @@ can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admi
 **Lead points** add up per Shift Lead: the database function `lead_points_by_shift` says what each shift got
 done (finished daily checklists, handoff, rating stars, cleaning jobs, night waste photo) and the app
 multiplies by `app_settings.point_values` (Setup → Points), so changing a value recounts history.
-Waste logged on the closing shift needs a photo (`waste_photo_at_close`, Setup → Waste Log).
+The **Waste Log** opens with a notice that it is not Shared Table (`app_settings.waste_note`, editable in Setup → Waste Log; the owner
+asked for it in 1.9.0). The closing shift takes **one picture of all the night's waste together** (a "count photo": a
+`waste_entries` row with `is_count_photo`, switch `waste_photo_at_close`), shown next to what was logged that shift so the
+count can be checked; a photo with each entry is optional since 1.9.0. Leave count photos out of totals, lists and reports
+(filter `is_count_photo`); the night waste photo point still counts any closing-shift entry with a photo.
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
 General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
@@ -114,7 +118,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0022). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0023). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

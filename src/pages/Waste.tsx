@@ -14,9 +14,10 @@ import { removeFiles, uploadFile } from '../lib/files';
 
 export default function Waste() {
   const { today, shift, shiftNames, ensureActor, actorLeadId, actorName, toast, session, isManager, settings } = useApp();
-  // Night waste photos: on the closing shift a photo is required (switch in Setup → Waste Log).
+  // Count photo: the closing shift takes ONE picture of all the night's waste together (switch in Setup → Waste Log).
   const closing = shiftNames[shiftNames.length - 1];
-  const photoRequired = settings.waste_photo_at_close && shift === closing;
+  const countPhotoDue = settings.waste_photo_at_close && shift === closing;
+  const [savingCount, setSavingCount] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
@@ -59,7 +60,6 @@ export default function Waste() {
     if (!item.trim()) return toast('Choose or type an item', 'error');
     if (!(qty > 0)) return toast('Enter a quantity greater than 0', 'error');
     if (!reason) return toast('Choose a reason', 'error');
-    if (photoRequired && !photo) return toast(`Take a photo of the waste first (required on the ${shift} shift)`, 'error');
     setSaving(true);
     let photo_path: string | null = null;
     try {
@@ -91,9 +91,33 @@ export default function Waste() {
     load();
   }
 
+  /** One picture of everything wasted tonight, laid out together, so it can be counted against the log. */
+  async function saveCountPhoto(file: File) {
+    if (!ensureActor()) return;
+    setSavingCount(true);
+    let photo_path: string | null = null;
+    try {
+      photo_path = (await uploadFile(`waste/${today}`, file)).path;
+      const { error } = await supabase.from('waste_entries').insert({
+        item_name: 'All of the waste together', quantity: 1, unit: 'photo', reason: 'Count photo',
+        shift, log_date: today, lead_id: actorLeadId, photo_path, is_count_photo: true,
+      });
+      if (error) throw error;
+    } catch (err) {
+      if (photo_path) await removeFiles([photo_path]);
+      setSavingCount(false);
+      return toast(errorMessage(err), 'error');
+    }
+    setSavingCount(false);
+    toast('Picture of tonight’s waste saved');
+    load();
+  }
+
   /* ---- history ---- */
   const range = useRange(today, 'today');
-  const [entries, setEntries] = useState<WasteEntry[]>([]);
+  const [allRows, setAllRows] = useState<WasteEntry[]>([]);
+  const entries = useMemo(() => allRows.filter((e) => !e.is_count_photo), [allRows]);
+  const countPhotos = useMemo(() => allRows.filter((e) => e.is_count_photo), [allRows]);
   const [loading, setLoading] = useState(true);
   const { from, to } = range;
 
@@ -106,7 +130,7 @@ export default function Waste() {
       .order('logged_at', { ascending: false })
       .limit(1000);
     if (error) toast(errorMessage(error), 'error');
-    setEntries((data as WasteEntry[]) ?? []);
+    setAllRows((data as WasteEntry[]) ?? []);
     setLoading(false);
   }, [from, to, toast]);
 
@@ -114,7 +138,9 @@ export default function Waste() {
     load();
   }, [load]);
   useRealtime(['waste_entries'], load);
-  const tonightPhotos = entries.filter((e) => e.log_date === today && e.shift === closing && e.photo_path).length;
+  const tonightPhotos = countPhotos.filter((e) => e.log_date === today && e.shift === closing).length;
+  /** What was logged on the same day and shift as a count photo, to compare with the picture. */
+  const loggedFor = (p: WasteEntry) => entries.filter((e) => e.log_date === p.log_date && e.shift === p.shift);
 
   const totals = useMemo(() => {
     const byItem = new Map<string, { item: string; unit: string; qty: number; count: number }>();
@@ -134,10 +160,10 @@ export default function Waste() {
   }, [entries]);
 
   async function remove(e: WasteEntry) {
-    if (!(await confirm({ title: 'Delete this entry?', body: `${e.quantity} ${e.unit} ${e.item_name}, logged by ${e.performed_by_name}.`, confirmLabel: 'Delete', danger: true }))) return;
+    if (!(await confirm({ title: e.is_count_photo ? 'Delete this picture?' : 'Delete this entry?', body: e.is_count_photo ? `The picture of all the waste together, taken by ${e.performed_by_name}.` : `${e.quantity} ${e.unit} ${e.item_name}, logged by ${e.performed_by_name}.`, confirmLabel: 'Delete', danger: true }))) return;
     const { error } = await supabase.from('waste_entries').delete().eq('id', e.id);
     if (error) return toast(errorMessage(error), 'error');
-    toast('Entry deleted');
+    toast(e.is_count_photo ? 'Picture deleted' : 'Entry deleted');
     load();
   }
 
@@ -156,14 +182,24 @@ export default function Waste() {
         <h1>Waste Log</h1>
       </div>
 
-      {photoRequired && (
-        <div className={`banner ${tonightPhotos ? 'banner-ok' : 'banner-warn'}`}>
+      {settings.waste_note.trim() && (
+        <div className="banner banner-info waste-note">
+          <Icon name="alert" />
+          <span>{settings.waste_note}</span>
+        </div>
+      )}
+
+      {countPhotoDue && (
+        <div className={`banner waste-count ${tonightPhotos ? 'banner-ok' : 'banner-warn'}`}>
           <Icon name={tonightPhotos ? 'done' : 'camera'} />
           <span>
             {tonightPhotos
-              ? <><strong>Tonight’s waste: {tonightPhotos} photo{tonightPhotos === 1 ? '' : 's'} in.</strong> Keep adding one with each entry.</>
-              : <><strong>Take a photo of the waste with every entry tonight.</strong> It’s required on the {shift} shift and counts toward the HOH Lead’s points.</>}
+              ? <><strong>Tonight’s picture of the waste is in.</strong> If more was wasted after it, take another.</>
+              : <><strong>Before you leave: one picture of all tonight’s waste together.</strong> Log each item below, lay everything out, and take one picture so the count can be checked against the log.</>}
           </span>
+          <PhotoPicker onFiles={(f) => f[0] && saveCountPhoto(f[0])} multiple={false} className={tonightPhotos ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'}>
+            {savingCount ? 'Saving…' : tonightPhotos ? 'Take another' : 'Take the picture'}
+          </PhotoPicker>
         </div>
       )}
 
@@ -219,10 +255,10 @@ export default function Waste() {
           </label>
 
           <div className="field">
-            <span>Photo of the waste {photoRequired ? '(required tonight)' : '(optional)'}</span>
+            <span>Photo of this item (optional)</span>
             <div className="row-gap wrap">
               {preview && <img className="photo-preview" src={preview} alt="" />}
-              <PhotoPicker onFiles={(f) => setPhoto(f[0])} multiple={false} className={photoRequired && !photo ? 'btn btn-primary' : 'btn btn-ghost'}>
+              <PhotoPicker onFiles={(f) => setPhoto(f[0])} multiple={false} className="btn btn-ghost">
                 {photo ? 'Retake photo' : 'Take a photo'}
               </PhotoPicker>
               {photo && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPhoto(null)}>Remove</button>}
@@ -277,6 +313,36 @@ export default function Waste() {
               </>
             )}
           </section>
+
+          {countPhotos.length > 0 && (
+            <section className="card">
+              <h2>Pictures of all the waste together</h2>
+              <p className="muted small">Count what’s in each picture and compare it with what was logged that shift.</p>
+              <ul className="entries">
+                {countPhotos.map((p) => {
+                  const logged = loggedFor(p);
+                  const canDelete = p.user_id === session?.user.id || isManager;
+                  return (
+                    <li key={p.id} className="entry">
+                      {p.photo_path && <PhotoThumb path={p.photo_path} label={`All the waste together, ${formatDateTime(p.logged_at)}`} />}
+                      <div className="entry-main">
+                        <strong>{logged.length} {logged.length === 1 ? 'entry' : 'entries'} logged that shift</strong>
+                        {logged.length > 0 && (
+                          <span className="muted small">{logged.map((e) => `${+Number(e.quantity).toFixed(2)} ${e.unit} ${e.item_name}`).join(' · ')}</span>
+                        )}
+                        <span className="muted small">{formatDateTime(p.logged_at)} · {p.shift} · {p.performed_by_name}</span>
+                      </div>
+                      {canDelete && (
+                        <div className="entry-actions">
+                          <button className="icon-btn" onClick={() => remove(p)} aria-label="Delete picture"><Icon name="trash" size={18} /></button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           <section className="card">
             <h2>Entries</h2>

@@ -182,6 +182,7 @@ export default function Setup() {
       {page.key === 'cleaning' && <CleaningEditor />}
       {page.key === 'waste' && (
         <div className="stack">
+          <WasteNoteSetting />
           <WastePhotoSetting />
           <WasteItemsEditor />
           <WasteOptions />
@@ -547,13 +548,13 @@ function WastePhotoSetting() {
   const on = settings.waste_photo_at_close;
   return (
     <section className="card">
-      <SectionIntro title="Photos of the waste at night">
-        When this is on, waste logged on the {closing} shift needs a photo, and the {closing} shift's list on Home asks for a photo of tonight's waste.
+      <SectionIntro title="One picture of all the waste at night">
+        When this is on, the {closing} shift is asked for one picture of all the night’s waste laid out together, on the Waste Log and in its list on Home. The picture is shown next to what was logged, so the count can be checked.
       </SectionIntro>
       <label className={`toggle ${on ? 'toggle-on' : ''}`}>
-        <input type="checkbox" checked={on} onChange={(e) => save({ waste_photo_at_close: e.target.checked }, e.target.checked ? `Photos required on the ${closing} shift` : 'Waste photos are optional')} />
+        <input type="checkbox" checked={on} onChange={(e) => save({ waste_photo_at_close: e.target.checked }, e.target.checked ? `The ${closing} shift is asked for the picture` : 'The picture is no longer asked for')} />
         <span className="toggle-track" aria-hidden="true"><span /></span>
-        <span>{on ? `Required on the ${closing} shift` : 'Optional'}</span>
+        <span>{on ? `Asked for on the ${closing} shift` : 'Not asked for'}</span>
       </label>
     </section>
   );
@@ -572,6 +573,26 @@ function RatingsSettings() {
       </section>
       <ScoresVisibilityEditor />
     </div>
+  );
+}
+
+function WasteNoteSetting() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const [text, setText] = useState(settings.waste_note);
+  useEffect(() => setText(settings.waste_note), [settings.waste_note]);
+  const changed = text.trim() !== settings.waste_note.trim();
+  return (
+    <section className="card">
+      <SectionIntro title="Notice at the top of the Waste Log">
+        Everyone sees this before they log waste. Use it to say what does not belong here, like food going to Shared Table. Leave it empty to show nothing.
+      </SectionIntro>
+      <label className="field">
+        <span>Notice</span>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <button className="btn btn-primary" disabled={!changed} onClick={() => save({ waste_note: text.trim() }, text.trim() ? 'Notice saved' : 'Notice removed')}>Save notice</button>
+    </section>
   );
 }
 

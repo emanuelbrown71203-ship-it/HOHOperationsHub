@@ -85,6 +85,8 @@ export interface WasteEntry {
   user_id: string | null;
   performed_by_name: string;
   photo_path: string | null;
+  /** One picture of all of a night's waste together (not an item; left out of totals). */
+  is_count_photo?: boolean;
 }
 
 export interface Equipment {
@@ -327,6 +329,8 @@ export interface AppSettings {
   close_time: string;
   /** Waste logged on the closing shift needs a photo. */
   waste_photo_at_close: boolean;
+  /** Notice at the top of the Waste Log (Setup → Waste Log). Empty hides it. */
+  waste_note: string;
   /** Points a HOH Lead earns for each thing their shift gets done. */
   point_values: PointValues;
   /** Sections turned off for the team (Setup → Sections on or off); directors and admins still see them. */
@@ -372,6 +376,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notify_kinds: { handoff_missed: true, requests: true, ratings: true },
   close_time: '23:00',
   waste_photo_at_close: true,
+  waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],
   show_test_data: true,

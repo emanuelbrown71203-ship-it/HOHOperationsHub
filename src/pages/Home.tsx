@@ -86,12 +86,12 @@ interface Req {
   pts?: string;
 }
 
-/** How many photos of the closing shift's waste are in today. */
+/** How many pictures of all the closing shift's waste together are in today. */
 function useNightWastePhotos(today: string, shift: string | undefined) {
   const [n, setN] = useState(0);
   const load = useCallback(async () => {
     if (!shift) return;
-    const { data } = await supabase.from('waste_entries').select('id').eq('log_date', today).eq('shift', shift).not('photo_path', 'is', null);
+    const { data } = await supabase.from('waste_entries').select('id').eq('log_date', today).eq('shift', shift).eq('is_count_photo', true);
     setN((data ?? []).length);
   }, [today, shift]);
   useEffect(() => {
@@ -172,8 +172,8 @@ function ShiftView() {
         key: 'waste-photo',
         done: nightPhotos > 0,
         icon: 'trash',
-        title: 'Photo of tonight’s waste',
-        sub: nightPhotos > 0 ? `${nightPhotos} photo${nightPhotos === 1 ? '' : 's'} in · add one with each entry` : 'Take a photo with each waste entry at close',
+        title: 'One picture of all tonight’s waste',
+        sub: nightPhotos > 0 ? 'Picture in' : 'Lay it all out together and take one picture, to check against the log',
         to: '/waste',
         pts: pts(pv.waste_photo),
       });

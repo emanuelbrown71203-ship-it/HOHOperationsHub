@@ -69,7 +69,7 @@ export default function Report() {
       records: rows<RatingRecord>(records).map((x) => ({ ...x, rating: Number(x.rating), score: Number(x.score ?? x.rating) })),
       shifts: rows(shifts),
       leads: rows(leads),
-      waste: rows(waste),
+      waste: (rows(waste) as WasteEntry[]).filter((w) => !w.is_count_photo),
       requests: rows(requests),
       openRequests: rows(open),
       checks: rows(checks),
