@@ -1557,7 +1557,7 @@ function OpenAccessEditor() {
               <button className="btn btn-ghost text-danger" onClick={newLink} disabled={busy}>{busy ? 'Making…' : 'Make a new link'}</button>
             </div>
             <p className="muted small team-link-note">
-              Treat the link like a key to the kitchen: share it only with your team. If it gets out, or someone leaves, make a new link and the old one stops working for everyone at once.
+              The link stays in the address bar after it’s opened, so it can be copied, forwarded or added to a Home Screen from any phone or laptop and still open without a sign-in. Treat it like a key to the kitchen: share it only with your team. If it gets out, or someone leaves, make a new link and the old one stops working for everyone at once.
             </p>
           </>
         )}

@@ -76,8 +76,9 @@ and trigger. Test sign-in accounts are not hidden by the switch.
 **The app opens without signing in** (1.8.0, the owner links to it from another app's menu; migration 0022, Setup →
 Open without signing in, `app_settings.guest_access`: `link` (default) / `anyone` / `off`). One built-in account,
 "Team (no sign-in)" (`profiles.is_guest`, role `kitchen`, never an admin), is shared by everyone who comes in that way.
-The owner's **team link** is `https://hoh-operations-hub.vercel.app/?team=KEY`: `src/lib/guest.ts` takes the key out of
-the address, remembers it on the device (`hoh.teamKey`) and asks the `account` function (`guest-enter`) for a session.
+The owner's **team link** is `https://hoh-operations-hub.vercel.app/?team=KEY`: `src/lib/guest.ts` remembers the key on the device (`hoh.teamKey`), **keeps it in the address** and puts it back when
+it is missing (1.8.3: with the key removed, people who copied the address bar or added the app to a Home Screen passed
+on a link that asked for a sign-in; the manifest has no `start_url` for the same reason), and asks the `account` function (`guest-enter`) for a session.
 With no session, `app.tsx` tries that first and shows the sign-in screen only when it is refused. **A shared-account
 session only counts if the function let it in**: it writes the session id to `private.guest_sessions`, and
 `guest_session_ok()` (used by `is_active_user()`, `app_role()`, `actor_name()`) checks the mode and the link's

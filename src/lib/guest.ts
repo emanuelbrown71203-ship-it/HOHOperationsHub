@@ -3,7 +3,7 @@ import { isDemo, supabase } from './supabase';
 /**
  * Opening the app without signing in (Setup → Open without signing in).
  * The store's team link looks like https://…/?team=KEY. The key is remembered on this device, so the app keeps
- * opening straight in afterwards, and is taken out of the address so it isn't passed around by accident.
+ * opening straight in afterwards, and it stays in the address so a copy of the address still works for the next person.
  * Everyone who comes in this way shares one built-in account that works like the store tablet.
  */
 const KEY = 'hoh.teamKey';
@@ -26,24 +26,36 @@ function remember(key: string | null) {
 
 let keyForThisVisit: string | null = null;
 
-/** Run once, before the app starts: picks the key up from the address (…/?team=KEY or …/#/?team=KEY). */
-export function captureTeamKey() {
+/** Writes the address with (or without) the key, as …/?team=KEY#/route, without reloading. */
+function showKeyInAddress(key: string | null) {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
-  let key = url.searchParams.get('team');
-  url.searchParams.delete('team');
   const [hashPath, hashQuery] = url.hash.split('?');
   if (hashQuery) {
     const q = new URLSearchParams(hashQuery);
-    key = key ?? q.get('team');
     q.delete('team');
     url.hash = q.toString() ? `${hashPath}?${q}` : hashPath;
   }
-  key = key?.trim() || null;
+  if (key) url.searchParams.set('team', key);
+  else url.searchParams.delete('team');
+  const next = url.pathname + url.search + url.hash;
+  if (next !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(null, '', next);
+}
+
+/**
+ * Run once, before the app starts: picks the key up from the address (…/?team=KEY or …/#/?team=KEY), or from what
+ * this device remembers, and KEEPS it in the address. People pass the link on by copying the address bar, sharing the
+ * page or adding it to the Home Screen; with the key taken out (as in 1.8.0) those copies asked for a sign-in.
+ */
+export function captureTeamKey() {
+  if (typeof window === 'undefined' || isDemo) return;
+  const url = new URL(window.location.href);
+  const fromAddress = (url.searchParams.get('team') ?? new URLSearchParams(url.hash.split('?')[1] ?? '').get('team'))?.trim() || null;
+  const key = fromAddress ?? storedTeamKey();
   if (!key) return;
   keyForThisVisit = key;
   remember(key);
-  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  showKeyInAddress(key);
 }
 
 export type GuestResult = 'in' | 'off' | 'none' | 'key' | 'error';
@@ -60,6 +72,7 @@ export async function enterAsGuest(): Promise<GuestResult> {
       if (data.reason === 'key') {
         keyForThisVisit = null;
         remember(null);
+        showKeyInAddress(null);
       }
       return (data.reason as GuestResult) ?? 'none';
     }

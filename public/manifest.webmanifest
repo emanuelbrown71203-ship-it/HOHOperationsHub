@@ -1,7 +1,6 @@
 {
   "name": "HOH Operations Hub",
   "short_name": "HOH Hub",
-  "start_url": "/",
   "display": "standalone",
   "background_color": "#eef2f8",
   "theme_color": "#e63946",
