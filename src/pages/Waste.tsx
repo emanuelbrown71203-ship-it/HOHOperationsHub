@@ -17,6 +17,7 @@ export default function Waste() {
   // Count photo: the closing shift takes ONE picture of all the night's waste together (switch in Setup → Waste Log).
   const closing = shiftNames[shiftNames.length - 1];
   const countPhotoDue = settings.waste_photo_at_close && shift === closing;
+  const itemPhotoDue = settings.waste_item_photo_at_close && shift === closing;
   const [savingCount, setSavingCount] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export default function Waste() {
     if (!item.trim()) return toast('Choose or type an item', 'error');
     if (!(qty > 0)) return toast('Enter a quantity greater than 0', 'error');
     if (!reason) return toast('Choose a reason', 'error');
+    if (itemPhotoDue && !photo) return toast(`Take a photo of this item first (needed on the ${closing} shift)`, 'error');
     setSaving(true);
     let photo_path: string | null = null;
     try {
@@ -255,7 +257,7 @@ export default function Waste() {
           </label>
 
           <div className="field">
-            <span>Photo of this item (optional)</span>
+            <span>{itemPhotoDue ? `Photo of this item (needed on the ${closing} shift)` : 'Photo of this item (optional)'}</span>
             <div className="row-gap wrap">
               {preview && <img className="photo-preview" src={preview} alt="" />}
               <PhotoPicker onFiles={(f) => setPhoto(f[0])} multiple={false} className="btn btn-ghost">

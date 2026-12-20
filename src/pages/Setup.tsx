@@ -184,6 +184,7 @@ export default function Setup() {
         <div className="stack">
           <WasteNoteSetting />
           <WastePhotoSetting />
+        <WasteItemPhotoSetting />
           <WasteItemsEditor />
           <WasteOptions />
         </div>
@@ -555,6 +556,25 @@ function WastePhotoSetting() {
         <input type="checkbox" checked={on} onChange={(e) => save({ waste_photo_at_close: e.target.checked }, e.target.checked ? `The ${closing} shift is asked for the picture` : 'The picture is no longer asked for')} />
         <span className="toggle-track" aria-hidden="true"><span /></span>
         <span>{on ? `Asked for on the ${closing} shift` : 'Not asked for'}</span>
+      </label>
+    </section>
+  );
+}
+
+function WasteItemPhotoSetting() {
+  const { settings, shiftNames } = useApp();
+  const save = useSaveSettings();
+  const closing = shiftNames[shiftNames.length - 1] ?? 'PM';
+  const on = settings.waste_item_photo_at_close;
+  return (
+    <section className="card">
+      <SectionIntro title="A photo with every item at night">
+        When this is on, each item logged on the {closing} shift needs its own photo before it can be saved. This is separate from the one picture of all the waste together.
+      </SectionIntro>
+      <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+        <input type="checkbox" checked={on} onChange={(e) => save({ waste_item_photo_at_close: e.target.checked }, e.target.checked ? `Every item on the ${closing} shift needs a photo` : 'A photo with each item is now optional')} />
+        <span className="toggle-track" aria-hidden="true"><span /></span>
+        <span>{on ? `Needed on the ${closing} shift` : 'Optional'}</span>
       </label>
     </section>
   );

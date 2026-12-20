@@ -22,7 +22,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Lead points**: every shift earns points for its HOH Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Points.
 - **Leaderboard**: everyone sees the top 5 HOH Leads by points this week or this month, on Home and on its own page. It never shows who's last or anyone's breakdown, and a lead who isn't on it sees only their own points (on their own phone, never the store tablet) and how many more would get them on the board.
 - **Waste Log is not Shared Table**: a notice at the top of the Waste Log says so (wording editable in Setup → Waste Log).
-- **One picture of all the night's waste**: the closing shift lays everything out and takes one picture (switch in Setup → Waste Log); it shows next to what was logged that shift so the count can be checked, and the PM card on Home asks for it. A photo with each entry is optional.
+- **One picture of all the night's waste**: the closing shift lays everything out and takes one picture (switch in Setup → Waste Log); it shows next to what was logged that shift so the count can be checked, and the PM card on Home asks for it. Each item logged on the closing shift also needs its own photo (separate switch in Setup → Waste Log).
 - **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning jobs.
 - **Coaching Notes** (directors and admins): notes on each HOH Lead (coaching or praise), follow-up dates that show up under Needs attention, and an option to share a note with that lead. Shown on the lead's score page and in the Monthly Report.
 - **Photo tasks**: any checklist task can require a photo to check it off.
@@ -127,7 +127,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0013_supplies_coaching_more_notifications.sql`: Equipment & Supplies board, Coaching Notes, more notification types and their switches
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
 - `0015_points_and_waste_photos.sql`: lead points per shift, point values, and photos on waste entries (required at close)
-- `0023_waste_count_photo_and_note.sql`: the "not Shared Table" notice and one picture of all the night's waste (replaces a photo per entry)
+- `0023_waste_count_photo_and_note.sql`: the "not Shared Table" notice and one picture of all the night's waste 
+- `0024_waste_item_photo_at_close.sql`: a photo with every closing-shift item is required again, with its own switch
 - `0016_leaderboard.sql`: top-5 leaderboard (never last place) and your own points
 - `0017_checklist_times_and_store_lists.sql`: do-by times and how-to notes on checklist tasks, the store's own checklists (starter lists hidden)
 - `0018_checklist_order.sql`: the store's checklists listed first
