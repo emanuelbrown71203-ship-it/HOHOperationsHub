@@ -17,7 +17,7 @@ import Celebrations from './Celebrate';
 import Modal from './Modal';
 import { MoreList } from '../pages/More';
 import { useKitchenRequests } from '../pages/Notes';
-import { cleaningHubName, onShift, tonight, useCleaning } from '../lib/useCleaning';
+import { onShift, tonight, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { isKitchen, isGuest, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
@@ -26,14 +26,16 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { open: requests } = useKitchenRequests();
   const { items: cleaning } = useCleaning(today);
   const cleaningLeft = tonight(cleaning.filter((i) => onShift(i.task, shift)), settings.cleaning_monthly_per_night).left;
+  // On the closing shift the cleaning count sits on the Closing Lead page, so it isn't counted twice.
+  const closingNow = sectionOn('closing') && shift === shiftNames[shiftNames.length - 1];
   const reads = useToRead();
   const openRequests = sectionOn('issues') ? requests.length : 0;
-  const badges: Record<string, number> = { '/cleaning': sectionOn('cleaning') ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests, '/announcements': actorName ? reads.items.length : 0 };
+  const badges: Record<string, number> = { '/closing': closingNow ? cleaningLeft : 0, '/cleaning': sectionOn('cleaning') && !closingNow ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests, '/announcements': actorName ? reads.items.length : 0 };
   const [pickerOpen, setPickerOpen] = useState(false);
   const openPicker = useCallback(() => setPickerOpen(true), []);
   const needsLead = isKitchen && !actorName;
 
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, cleaningName: cleaningHubName(settings) };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
   const { pathname } = useLocation();

@@ -79,7 +79,7 @@ and in Setup → Checklists the `DayPreview` card and `CopySheet`. Points use `p
 every task that shows that day is checked. Never save an empty `days` when the meaning is "no days": empty is every day.
 **Position checklists** have a typed to-do list (`position_tasks`, admins write it) next to the attached photo/PDF (1.11.0, the owner
 wants both side by side "for the time being" while they sort out which task belongs where). Check-offs go to `position_checks` per date **and
-shift**, so every shift starts fresh; they earn no lead points and aren't in the Monthly Report.
+shift**, so every shift starts fresh; they earn no lead points and aren't in the Monthly Report. (Since 1.17.0 that is only for to-dos without a part of the day, see below.)
 **Cleaning** (1.12.0-1.13.0): `cleaning_tasks.days` (certain weekdays instead of `every_days`) and `checklist_ids` (the HOH Lead checklists a
 job also shows on, when due; one `cleaning_logs` row serves both places; cleaning counts in the list's ring but not in the "finished
 checklist" points). `app_settings.cleaning_owner` = `closing` (default, the owner: "till I change it, it'll be closing lead Cleaning hub")
@@ -94,7 +94,7 @@ has their own day, each day its own tasks; `crew_id` is ignored) or `area` (`cre
 "every month, on a Tuesday". `cleaning_hub_name` is the page's name, its own setting (it used to follow `cleaning_owner`, and the owner lost
 the "Closing Lead" title by tapping that). `checklist_items.opens` (`cleaning` / `waste` / `handoff`) puts a button on a checklist task;
 `cleaning` also shows the list's cleaning right under that task. The hub takes `?job=<id>` and a `from` state for the way back.
-**1.15.0**: the Cleaning Hub reads like the Closing Lead List, in two parts: 1 today's PM cleaning, 2 one monthly cleaning (`cleaning_tasks.monthly`,
+**1.15.0** (since 1.17.0 this is on the Closing Lead page): the closing lead's cleaning reads like the Closing Lead List, in two parts: 1 today's PM cleaning, 2 one monthly cleaning (`cleaning_tasks.monthly`,
 `cleaning_monthly_per_night`; pick any one left, and once done it's gone until the 1st). All counts come from `tonight()` in `src/lib/useCleaning.ts`,
 and `private.cleaning_people` mirrors it. On a checklist, the task with `opens = 'cleaning'` shows both parts under it and checks itself off when they're done
 (`syncCleaningLines`); it stands for the cleaning in the ring.
@@ -109,6 +109,17 @@ directors and admins (`announcements`; taken down, never deleted). `ReadFirst` (
 a lead picks their name or someone signs in, one at a time; "Later" leaves the card on Home. The button sits at the very end on purpose, so nobody signs without
 scrolling past everything. `useToRead()` is the one list of what's left; signatures are `lead_acknowledgments` (`announcement_id`, empty = the expectations; `version`
 must match, so raising it asks again). Directors and admins who don't lead aren't asked. `audience` `team` reaches team members only through their own accounts.
+**Closing Lead page** (1.17.0, the owner wants the closing lead's checklist and cleaning "all in one place"): `/closing` (`src/pages/Closing.tsx`, section key
+`closing`): that day's closing list (`closingLists()` in `src/lib/closing.ts`, so a Monday list takes over by itself), tonight's cleaning (`ClosingCleaning`), closing
+expectations, and "Before you leave" (other closing lists, waste picture, handoff). Name, which list and what's on it: Setup → Closing Lead page
+(`app_settings.closing_page`). The general **Cleaning Hub** (`/cleaning`, by area) is back under its plain name but turned off for the team through Setup →
+Sections on or off; keep it working, the owner may turn it on. Home and checklists send people to the Closing Lead page. `cleaning_hub_name` is now only the
+heading over the closing lead's cleaning.
+**Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
+deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
+Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
+**Position to-dos by part of the day** (1.17.0): `position_tasks.part` = a `day_parts` key. One with a part is done once that day whichever shift did it; one
+without ("Any time") starts fresh every shift. Pasting a line that is just a part's name puts what follows there (`partLine`).
 **Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste
 in another system too and must not enter it twice.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
@@ -145,7 +156,7 @@ in the app context hides account-only things (passkeys, password, sign out, noti
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
 times, Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
-Daily work (Checklists, Closing expectations, Position checklists, Cleaning tasks, Cleaning crew, Waste Log), Scores & points (Shift ratings, Points). Each
+Daily work (Checklists, Closing Lead page, Closing expectations, Position checklists, Cleaning tasks, Cleaning crew, Waste Log), Scores & points (Shift ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
 where the owner would look for it, not on a catch-all page.
@@ -166,7 +177,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0035). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0038). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -240,7 +251,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   to the sign-in screen after a synthetic "page shown" event); it passed on every later run and in a separate idle
   test, and the cause was never found. Claude doesn't know the current team link; the owner copies it from Setup.
 - Closing expectations are written on the live app but off for leads: "What done looks like" and "What happens when it's missed" are Claude's draft
-  until the owner confirms them. Start times for Lunch transition, Dinner prep and Closing are still empty, and so are the real cleaning tasks.
+  until the owner confirms them. The owner has set every part's start time; most of the real cleaning tasks and position to-dos are still to come.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).
 - No HOH Lead test account exists, so "You lead next", "Your lead score" and "Notes for you" on Home haven't
   been seen on screen.

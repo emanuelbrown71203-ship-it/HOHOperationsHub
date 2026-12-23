@@ -21,6 +21,7 @@ import Coaching from './pages/Coaching';
 import Report from './pages/Report';
 import Kitchen from './pages/Kitchen';
 import Cleaning from './pages/Cleaning';
+import Closing from './pages/Closing';
 import Leaderboard from './pages/Leaderboard';
 import Account from './pages/Account';
 import ResetPassword from './pages/ResetPassword';
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/more" element={<More />} />
         <Route path="/schedule" element={<SectionGate section="schedule"><Schedule /></SectionGate>} />
         <Route path="/kitchen" element={<SectionGate section={['issues', 'waste']}><Kitchen /></SectionGate>} />
+        <Route path="/closing" element={<SectionGate section="closing"><Closing /></SectionGate>} />
         <Route path="/cleaning" element={<SectionGate section="cleaning"><Cleaning /></SectionGate>} />
         <Route path="/leaderboard" element={<SectionGate section="leaderboard"><Leaderboard /></SectionGate>} />
         <Route path="/coaching" element={canSchedule ? <Coaching /> : <Navigate to="/" replace />} />

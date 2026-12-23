@@ -11,10 +11,12 @@ import type { AppSettings, ChecklistCheck, ChecklistItem, ChecklistTemplate } fr
 export interface ChecklistProgress {
   template: ChecklistTemplate;
   items: ChecklistItem[];
+  /** Subtasks by the id of the task they're under. A help, not a requirement: they aren't in done or total. */
+  subtasks: Map<string, ChecklistItem[]>;
   checks: Map<string, ChecklistCheck>; // by item_id
   /** The cleaning on this checklist. Counts in done and total, unless a cleaning line stands for it. */
   cleaning: CleanItem[];
-  /** The task that stands for the cleaning (Setup → the task → "Opens the Cleaning Hub"); it checks itself off. */
+  /** The task that stands for the cleaning (Setup → the task → "Shows tonight's cleaning"); it checks itself off. */
   cleaningLine?: ChecklistItem;
   done: number;
   total: number;
@@ -62,7 +64,9 @@ export function useChecklists(date: string) {
   /** Checklists that are kept for other days of the week. */
   const otherDays: ChecklistTemplate[] = [];
   const progress: ChecklistProgress[] = templates.flatMap((template) => {
-    const all = items.filter((i) => i.template_id === template.id);
+    const all = items.filter((i) => i.template_id === template.id && !i.parent_id);
+    const subtasks = new Map<string, ChecklistItem[]>();
+    for (const i of items) if (i.template_id === template.id && i.parent_id) subtasks.set(i.parent_id, [...(subtasks.get(i.parent_id) ?? []), i]);
     const period = periodFor(template.frequency, date);
     const map = new Map<string, ChecklistCheck>();
     for (const c of checks) if (c.template_id === template.id && c.check_date === period) map.set(c.item_id, c);
@@ -77,7 +81,7 @@ export function useChecklists(date: string) {
       return [];
     }
     const done = its.filter((i) => map.has(i.id)).length + count.done;
-    return [{ template, items: its, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
+    return [{ template, items: its, subtasks, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
   });
 
   return { progress, crew: jobs.crew, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };

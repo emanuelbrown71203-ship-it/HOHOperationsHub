@@ -13,8 +13,8 @@ export interface NavCtx {
   canViewScores: boolean;
   /** Whether this person sees a section that can be turned off for the team (Setup → Sections on or off). */
   sectionOn?: (key: SectionKey) => boolean;
-  /** The Cleaning Hub's name (it can be the closing lead's: Setup → Cleaning tasks). */
-  cleaningName?: string;
+  /** What the Closing Lead page is called (Setup → Closing Lead page). */
+  closingName?: string;
 }
 
 export interface NavItem {
@@ -43,7 +43,8 @@ export const NAV_ITEMS = {
   home: { to: '/', label: 'Home', hint: 'Today at a glance', icon: 'home', section: 'home' },
   checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists', sectionKey: 'checklists' },
   handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
-  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning tasks: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
+  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'All the kitchen’s cleaning by area: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
+  closing: { to: '/closing', label: 'Closing Lead', short: 'Closing', hint: 'Everything for the close in one place: the checklist, tonight’s cleaning and what’s expected', icon: 'moon', section: 'closing', sectionKey: 'closing' },
   kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
   waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
@@ -59,11 +60,11 @@ export const NAV_ITEMS = {
 const N = NAV_ITEMS;
 const visible = (c: NavCtx) => (i: NavItem) => (!i.show || i.show(c)) && (!i.sectionKey || on(c, i.sectionKey));
 
-const named = (c: NavCtx) => (i: NavItem): NavItem => (i.to === '/cleaning' && c.cleaningName ? { ...i, label: c.cleaningName } : i);
+const named = (c: NavCtx) => (i: NavItem): NavItem => (i.to === '/closing' && c.closingName ? { ...i, label: c.closingName } : i);
 
 /** Menu groups, ordered for how this person uses the app. Home sits above them. */
 export function navGroups(c: NavCtx): NavGroup[] {
-  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.cleaning, N.handoff] };
+  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.closing, N.cleaning, N.handoff] };
   const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.waste] };
   const team: NavGroup = { key: 'team', title: 'Team', items: [N.announcements, N.schedule] };
   const perf: NavGroup = { key: 'perf', title: 'Performance', items: [N.leaderboard, N.scores, N.coaching, N.report] };
@@ -76,6 +77,6 @@ export function navGroups(c: NavCtx): NavGroup[] {
 export function tabItems(c: NavCtx): NavItem[] {
   if (c.canSchedule) return [N.home, N.scores, N.schedule, N.kitchen].filter(visible(c));
   // The shift tools; when one is turned off for the team, the next section takes its place.
-  const picks = [N.checklists, N.cleaning, N.handoff, N.issues, N.waste, N.schedule, N.leaderboard].filter(visible(c)).slice(0, 3);
+  const picks = [N.checklists, N.closing, N.handoff, N.cleaning, N.issues, N.waste, N.schedule, N.leaderboard].filter(visible(c)).slice(0, 3);
   return [N.home, ...picks];
 }

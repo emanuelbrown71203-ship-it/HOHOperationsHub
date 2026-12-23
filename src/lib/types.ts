@@ -104,6 +104,8 @@ export interface ChecklistItem {
   days?: number[];
   /** Optional short how-to note shown under the task. */
   details?: string | null;
+  /** The bigger task this one sits under. Subtasks stay folded away and never count. */
+  parent_id?: string | null;
   /** The page where this task's work is logged; the task gets a button to it. */
   opens?: TaskPage | null;
 }
@@ -382,6 +384,10 @@ export interface PositionTask {
   label: string;
   sort_order: number;
   active: boolean;
+  /** Key of the part of the day it belongs to (settings.day_parts); empty = any time, fresh every shift. */
+  part?: string | null;
+  /** The bigger to-do this one sits under. Subtasks stay folded away and never count. */
+  parent_id?: string | null;
 }
 
 export interface PositionCheck {
@@ -407,6 +413,16 @@ export interface ShiftDef {
   name: string;
   /** Start time, 24-hour "HH:MM". */
   start: string;
+}
+
+/** Parts of the Closing Lead page that can be left off; the checklist and the cleaning are always there. */
+export type ClosingPart = 'expectations' | 'lists' | 'waste' | 'handoff' | 'crew';
+
+export interface ClosingPage {
+  name: string;
+  /** The checklist shown on it; null picks the closing list that has the cleaning on it. */
+  list_id: string | null;
+  hide: ClosingPart[];
 }
 
 export interface AppSettings {
@@ -439,8 +455,9 @@ export interface AppSettings {
   /** The places on the Checklists page, in order. */
   day_parts: DayPart[];
   lead_expectations: LeadExpectations;
+  closing_page: ClosingPage;
   cleaning_owner: 'closing' | 'shifts';
-  /** What the cleaning page is called everywhere. */
+  /** The heading over the closing lead's cleaning, on the Closing Lead page and on checklists. (The separate Cleaning Hub keeps its plain name.) */
   cleaning_hub_name: string;
   /** The cleaning crew's night: first part from here… */
   cleaning_start: string;
@@ -525,6 +542,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       { title: 'What happens when it’s missed', body: '' },
     ],
   },
+  closing_page: { name: 'Closing Lead', list_id: null, hide: [] },
   cleaning_owner: 'closing',
   cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',
@@ -538,7 +556,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cleaning_crew_photo: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
-  hidden_sections: [],
+  hidden_sections: ['cleaning'],
   show_test_data: true,
   guest_access: 'link',
 };

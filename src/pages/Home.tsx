@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
-import { supabase } from '../lib/supabase';
-import { useRealtime } from '../lib/useRealtime';
 import { usePendingCount } from '../lib/usePendingCount';
 import { startOf, useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
@@ -22,6 +20,8 @@ import { useAnnouncements, useToRead } from '../lib/useAnnouncements';
 import { useAckCount } from '../components/AckList';
 import { READ_EVENT } from '../components/ReadFirst';
 import { useExpectations } from '../lib/useExpectations';
+import { closingLists } from '../lib/closing';
+import { useNightWastePhotos } from '../lib/useNightWastePhotos';
 import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
 import { RequestCard, useKitchenRequests } from './Notes';
@@ -131,21 +131,6 @@ function ToReadCards() {
   );
 }
 
-/** How many pictures of all the closing shift's waste together are in today. */
-function useNightWastePhotos(today: string, shift: string | undefined) {
-  const [n, setN] = useState(0);
-  const load = useCallback(async () => {
-    if (!shift) return;
-    const { data } = await supabase.from('waste_entries').select('id').eq('log_date', today).eq('shift', shift).eq('is_count_photo', true);
-    setN((data ?? []).length);
-  }, [today, shift]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  useRealtime(['waste_entries'], load);
-  return n;
-}
-
 function ShiftView() {
   const { today, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
   const { progress, loading: loadingLists } = useChecklists(today);
@@ -156,10 +141,12 @@ function ShiftView() {
   const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
   const pv = withDefaults(settings.point_values);
   // Sections turned off for the team (Setup → Sections on or off) drop out of the shift cards.
-  const on = { checklists: sectionOn('checklists'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), points: sectionOn('leaderboard') };
+  const on = { checklists: sectionOn('checklists'), closing: sectionOn('closing'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), points: sectionOn('leaderboard') };
   const pts = (n: number, each = false) => (on.points && n > 0 ? `+${n}${each ? ' each' : ''}` : undefined);
   const closingShift = shiftNames[shiftNames.length - 1];
   const wastePhotoRow = settings.waste_photo_at_close && on.waste;
+  // The closing lead's list and cleaning open on their own page, with everything else for the close.
+  const closingList = on.closing ? closingLists(progress, settings.closing_page.list_id, closingShift).main?.template.id : undefined;
   const nightPhotos = useNightWastePhotos(today, wastePhotoRow ? closingShift : undefined);
 
   const tone = shiftTone(shiftNames, shift);
@@ -189,18 +176,19 @@ function ShiftView() {
       sub: prevH?.rated_at ? `Rated by ${prevH.rated_by_name}` : `The shift before this one (${shiftWhen(prev, today, shiftNames)})${prevLead ? ` · led by ${prevLead}` : ''}`,
       to: `/handoff?shift=${encodeURIComponent(s)}&part=rate`,
     });
-    for (const p of on.checklists ? progress.filter((x) => x.template.shift === s && x.total > 0) : []) {
+    for (const p of progress.filter((x) => x.template.shift === s && x.total > 0 && (on.checklists || x.template.id === closingList))) {
       reqs.push({
         key: p.template.id,
         done: p.done === p.total,
         icon: 'check',
         title: p.template.name,
         sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `Starts ${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
-        to: `/checklists/${p.template.id}`,
+        to: p.template.id === closingList ? '/closing' : `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
-    const jobs = tonight(on.cleaning ? cleaning.filter((i) => i.task.shift === s) : [], settings.cleaning_monthly_per_night);
+    const onClosing = isClose && on.closing;
+    const jobs = tonight(on.cleaning || onClosing ? cleaning.filter((i) => i.task.shift === s) : [], settings.cleaning_monthly_per_night);
     if (jobs.total) {
       const late = jobs.daily.filter((i) => i.status === 'overdue').length;
       reqs.push({
@@ -209,7 +197,7 @@ function ShiftView() {
         icon: 'broom',
         title: 'Cleaning',
         sub: jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
-        to: `/cleaning?shift=${encodeURIComponent(s)}`,
+        to: onClosing ? '/closing?part=cleaning' : `/cleaning?shift=${encodeURIComponent(s)}`,
         pts: pts(pv.cleaning, true),
       });
     }
@@ -480,8 +468,8 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
     items.push({ key: 'needed', level: 'warn', icon: 'box', title: `${needed.length} supply request${needed.length === 1 ? '' : 's'}`, sub: needed.slice(0, 3).map((r) => r.title).join(' · '), to: '/notes' });
   }
   const overdueJobs = cleaning.filter((i) => i.status === 'overdue');
-  if (overdueJobs.length && !offForTeam('cleaning')) {
-    items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning task${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: '/cleaning?shift=all' });
+  if (overdueJobs.length && !(offForTeam('cleaning') && offForTeam('closing'))) {
+    items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning task${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: offForTeam('cleaning') ? '/closing?part=cleaning' : '/cleaning?shift=all' });
   }
   const followUps = coaching.filter((n) => followUpDue(n, today));
   if (followUps.length) {

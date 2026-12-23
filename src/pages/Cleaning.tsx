@@ -3,17 +3,17 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { formatDay } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
-import { cleaningHubName, onShift, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
+import { onShift, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
 import Icon from '../components/Icon';
 import Fold from '../components/Fold';
 import Ring from '../components/Ring';
-import { CrewExpectations, CrewRecord } from '../components/CleaningCrew';
-import { CleanRow, CleanSheet, NightCleaning, useCleanActions } from '../components/CleanJobs';
+import { CrewExpectations, CrewRecord, useCleaningPeople } from '../components/CleaningCrew';
+import { CleanRow, CleanSheet, useCleanActions } from '../components/CleanJobs';
 import { celebrate } from '../components/Celebrate';
 
 const ALL = 'all';
 
-/** The night's cleaning, laid out like the closing lead's checklist: 1 today's cleaning, 2 one monthly cleaning. */
+/** The general Cleaning Hub: all the kitchen's cleaning by area, for every shift. The closing lead's own cleaning is on the Closing Lead page. */
 export default function Cleaning() {
   const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
@@ -22,7 +22,8 @@ export default function Cleaning() {
   const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
-  const label = closingOnly ? shiftNames[shiftNames.length - 1] : scope === ALL ? undefined : scope;
+  const label = scope === ALL ? undefined : scope;
+  const personFor = useCleaningPeople(today, crew);
   const [open, setOpen] = useState<CleanItem | null>(null);
   const inScope = (list: CleanItem[]) => list.filter((i) => scope === ALL || onShift(i.task, scope));
   const actions = useCleanActions(today, items, reload, (after) => {
@@ -43,7 +44,19 @@ export default function Cleaning() {
     next.set('shift', s);
     setParams(next, { replace: true });
   };
-  const plainRow = (i: CleanItem) => <CleanRow key={i.task.id} item={i} busy={false} onCheck={() => {}} onOpen={() => setOpen(i)} />;
+  const row = (i: CleanItem) => (
+    <CleanRow key={i.task.id} item={i} picked={params.get('job') === i.task.id} person={i.status === 'choose' || i.status === 'later' ? undefined : personFor(i.task)} busy={actions.busy === i.task.id} onCheck={() => (i.status === 'done' ? actions.undoDone(i) : actions.markDone(i))} onOpen={() => setOpen(i)} />
+  );
+  const overdue = n.daily.filter((i) => i.status === 'overdue').sort((a, b) => b.overdueDays - a.overdueDays);
+  const due = n.daily.filter((i) => i.status === 'due');
+  const doneToday = shown.filter((i) => i.status === 'done').sort((a, b) => (b.today?.done_at ?? '').localeCompare(a.today?.done_at ?? ''));
+  const areas = [...new Set(due.map((i) => i.task.area))].sort();
+  const group = (title: string, list: CleanItem[], late = false) => list.length > 0 && (
+    <section key={title} className="stack-sm">
+      <h2 className={`check-group ${late ? 'late' : ''}`}><span>{title}</span><small>{list.length} task{list.length === 1 ? '' : 's'}</small></h2>
+      <ul className="checklist">{list.map(row)}</ul>
+    </section>
+  );
 
   return (
     <div className="page narrow sec-cleaning">
@@ -51,7 +64,7 @@ export default function Cleaning() {
       <div className="page-head">
         <div className="page-title">
           <span className="page-icon"><Icon name="broom" size={22} /></span>
-          <h1>{cleaningHubName(settings)}</h1>
+          <h1>Cleaning Hub</h1>
         </div>
         {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit tasks</Link>}
       </div>
@@ -69,7 +82,7 @@ export default function Cleaning() {
         <div className="spinner" />
       ) : items.length === 0 ? (
         <div className="empty">
-          <p>No cleaning tasks yet. {isAdmin ? 'Add each day’s cleaning and the monthly list, and they show here and on the closing lead’s checklist.' : 'An admin adds them in Setup → Cleaning tasks.'}</p>
+          <p>No cleaning tasks yet. {isAdmin ? 'Add each day’s cleaning and the monthly list, and they show here and on the Closing Lead page.' : 'An admin adds them in Setup → Cleaning tasks.'}</p>
           {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-primary"><Icon name="plus" size={18} /> Add cleaning tasks</Link>}
         </div>
       ) : (
@@ -83,16 +96,23 @@ export default function Cleaning() {
             </div>
           </div>
 
-          <NightCleaning items={shown} crew={crew} date={today} shiftLabel={label} picked={params.get('job')} actions={actions} onOpen={setOpen} />
+          {group('Overdue', overdue, true)}
+          {areas.map((a) => group(a, due.filter((i) => i.task.area === a)))}
+          {group(n.stillToPick > 0 ? `Monthly cleaning: pick ${n.stillToPick}` : 'Monthly cleaning still to do', n.picks)}
+          {doneToday.length > 0 && (
+            <Fold title={`Done today (${doneToday.length})`} summary={`Last: ${doneToday[0].task.name}, ${doneToday[0].today?.performed_by_name}`}>
+              <ul className="checklist">{doneToday.map(row)}</ul>
+            </Fold>
+          )}
 
           {later.length > 0 && (
             <Fold title={`Coming up (${later.length})`} summary={`Next: ${later[0].task.name}, ${formatDay(later[0].dueOn)}`}>
-              <ul className="checklist">{later.map(plainRow)}</ul>
+              <ul className="checklist">{later.map(row)}</ul>
             </Fold>
           )}
           {earlier.length > 0 && (
             <Fold title={`Monthly, already done (${earlier.length})`} summary={`Last: ${earlier[0].task.name}`}>
-              <ul className="checklist">{earlier.map(plainRow)}</ul>
+              <ul className="checklist">{earlier.map(row)}</ul>
             </Fold>
           )}
         </>

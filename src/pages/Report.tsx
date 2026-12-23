@@ -143,7 +143,7 @@ function Body({ d, today, shift, month, through, cats, overdueNow, pv, closedDay
   }
   const days = Math.max(1, Math.round((new Date(through).getTime() - new Date(month).getTime()) / 86400000) + 1);
   const daily = d.templates.filter((t) => t.frequency === 'daily');
-  const dailyItems = d.items.filter((i) => daily.some((t) => t.id === i.template_id));
+  const dailyItems = d.items.filter((i) => !i.parent_id && daily.some((t) => t.id === i.template_id));
   // How many tasks were due over the month: each counts only on the open days it shows.
   let dailyDue = 0;
   for (let i = 0; i < days; i++) {

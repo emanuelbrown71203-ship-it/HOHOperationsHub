@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { navGroups, tabItems } from '../lib/nav';
-import { cleaningHubName } from '../lib/useCleaning';
 import Icon from '../components/Icon';
 
 /** Everything that isn't in the phone tab bar, grouped like the menu, each with a line saying what it's for. */
 export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, number>; onNavigate?: () => void }) {
   const { isAdmin, canSchedule, canViewScores, profile, sectionOn, offForTeam, isGuest, settings } = useApp();
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, cleaningName: cleaningHubName(settings) };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name };
   const inTabs = new Set(tabItems(ctx).map((t) => t.to));
   const groups = navGroups(ctx)
     .map((g) => ({ ...g, items: g.items.filter((i) => !inTabs.has(i.to)) }))

@@ -2,29 +2,47 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
-import { formatTime } from '../lib/dates';
+import { formatClock, formatTime } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
 import type { PositionCheck, PositionTask } from '../lib/types';
+import { byPart } from '../lib/usePositions';
 import Icon from './Icon';
+import SubTasks from './SubTasks';
 import { useConfirm } from './Confirm';
 
-/** The typed to-do list of one position, checked off for the shift picked at the top. Starts fresh every shift. */
-export default function PositionTodo({ tasks }: { tasks: PositionTask[] }) {
-  const { today, shift, ensureActor, actorLeadId, toast, session, isManager } = useApp();
+/**
+ * The typed to-do list of one position, under the parts of the day. A to-do in a part of the day is done once that day, whichever shift
+ * did it; one without a part starts fresh every shift.
+ */
+export default function PositionTodo({ tasks, subtasks }: { tasks: PositionTask[]; subtasks: PositionTask[] }) {
+  const { today, shift, settings, ensureActor, actorName, actorLeadId, toast, session, isManager } = useApp();
   const confirm = useConfirm();
-  const [checks, setChecks] = useState<Map<string, PositionCheck>>(new Map());
+  const [rows, setRows] = useState<PositionCheck[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('position_checks').select('*').eq('check_date', today).eq('shift', shift);
-    setChecks(new Map(((data as PositionCheck[]) ?? []).map((c) => [c.task_id, c])));
+    const { data } = await supabase.from('position_checks').select('*').eq('check_date', today);
+    setRows((data as PositionCheck[]) ?? []);
     setLoading(false);
-  }, [today, shift]);
+  }, [today]);
   useEffect(() => {
     load();
   }, [load]);
   useRealtime(['position_checks'], load);
+
+  const subsOf = (id: string) => subtasks.filter((s) => s.parent_id === id);
+  const placedKeys = new Set(settings.day_parts.map((p) => p.key));
+  // A subtask goes by the part of the day its big task is in.
+  const inPart = (t: PositionTask) => {
+    const part = t.parent_id ? tasks.find((x) => x.id === t.parent_id)?.part : t.part;
+    return !!part && placedKeys.has(part);
+  };
+  const checks = new Map<string, PositionCheck>();
+  for (const t of [...tasks, ...subtasks]) {
+    const c = rows.find((r) => r.task_id === t.id && r.shift === shift) ?? (inPart(t) ? rows.find((r) => r.task_id === t.id) : undefined);
+    if (c) checks.set(t.id, c);
+  }
 
   async function add(task: PositionTask) {
     const { error } = await supabase.from('position_checks').insert({ task_id: task.id, check_date: today, shift, lead_id: actorLeadId });
@@ -54,29 +72,55 @@ export default function PositionTodo({ tasks }: { tasks: PositionTask[] }) {
     load();
   }
 
+  /** Ticking off the last subtask finishes the big one too. */
+  async function toggleSub(parent: PositionTask, sub: PositionTask) {
+    if (busy) return;
+    const last = !checks.has(sub.id) && !checks.has(parent.id) && !!actorName && subsOf(parent.id).every((x) => x.id === sub.id || checks.has(x.id));
+    await toggle(sub);
+    if (last) await add(parent);
+  }
+
   const done = tasks.filter((t) => checks.has(t.id)).length;
+  const groups = byPart(tasks, settings.day_parts);
+  const placed = groups.some((g) => g.part);
   return (
     <section className="stack">
       <div>
         <h2 className="section-title"><Icon name="check" size={16} /> To-do list</h2>
-        <p className="muted small">{WEEKDAYS[dayOf(today)]} {shift} · {loading ? 'Loading…' : done === tasks.length ? 'All done!' : `${done} of ${tasks.length} done`} · starts fresh every shift</p>
+        <p className="muted small">{WEEKDAYS[dayOf(today)]}{placed ? '' : ` ${shift}`} · {loading ? 'Loading…' : done === tasks.length ? 'All done!' : `${done} of ${tasks.length} done`} · starts fresh every {placed ? 'day' : 'shift'}</p>
       </div>
-      <ul className="checklist">
-        {tasks.map((task) => {
-          const check = checks.get(task.id);
-          return (
-            <li key={task.id}>
-              <button className={`check-row ${check ? 'checked' : ''}`} onClick={() => toggle(task)} disabled={loading || busy === task.id} aria-pressed={!!check}>
-                <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
-                <span className="check-text">
-                  <span className="check-label">{task.label}</span>
-                  {check && <span className="check-meta">{check.performed_by_name} · {formatTime(check.checked_at)}</span>}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {groups.map((g) => {
+        const left = g.tasks.filter((t) => !checks.has(t.id)).length;
+        return (
+          <section key={g.part?.key ?? 'any'} className="stack-sm" aria-label={g.part?.name ?? 'Any time'}>
+            {placed && (
+              <div className="day-part-head">
+                <h3>{g.part?.name ?? `Any time this shift (${shift})`}</h3>
+                {g.part?.start && <span className="list-start"><Icon name="clock" size={16} /> {formatClock(g.part.start)}</span>}
+                <small className="muted">{left === 0 ? 'Done' : `${g.tasks.length - left} of ${g.tasks.length}`}</small>
+              </div>
+            )}
+            <ul className="checklist">
+              {g.tasks.map((task) => {
+                const check = checks.get(task.id);
+                const subs = subsOf(task.id);
+                return (
+                  <li key={task.id}>
+                    <button className={`check-row ${check ? 'checked' : ''}`} onClick={() => toggle(task)} disabled={loading || busy === task.id} aria-pressed={!!check}>
+                      <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
+                      <span className="check-text">
+                        <span className="check-label">{task.label}</span>
+                        {check && <span className="check-meta">{check.performed_by_name} · {formatTime(check.checked_at)}</span>}
+                      </span>
+                    </button>
+                    {subs.length > 0 && <SubTasks label={task.label} subs={subs} isDone={(id) => checks.has(id)} busy={busy} onToggle={(sub) => toggleSub(task, sub)} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
     </section>
   );
 }

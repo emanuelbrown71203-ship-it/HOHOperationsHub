@@ -45,7 +45,8 @@ export const whenLabel = (t: CleaningTask) => (t.monthly ? 'Once a month' : !t.d
 export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_focus_start'>, block: 1 | 2) =>
   block === 1 ? `${formatClock(s.cleaning_start)} to ${formatClock(s.cleaning_focus_start)}` : `${formatClock(s.cleaning_focus_start)} to close`;
 
-export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_hub_name'>) => s.cleaning_hub_name?.trim() || 'Cleaning Hub';
+/** The heading over the closing lead's cleaning. The separate Cleaning Hub page is always called "Cleaning Hub". */
+export const closingCleaningName = (s: Pick<AppSettings, 'cleaning_hub_name'>) => s.cleaning_hub_name?.trim() || 'Cleaning';
 
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
 export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || t.shift === 'Any';
@@ -53,7 +54,7 @@ export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || 
 /** Cleaning tasks and what's due, kept live. */
 export function useCleaning(today: string) {
   const { settings, shiftNames } = useApp();
-  // While the Cleaning Hub is the closing lead's, every job counts for the closing shift (its own shift is kept for later).
+  // While the cleaning is the closing lead's, every task counts for the closing shift (its own shift is kept for later).
   const owner = settings.cleaning_owner === 'closing' ? shiftNames[shiftNames.length - 1] : undefined;
   const [tasks, setTasks] = useState<CleaningTask[]>([]);
   const [logs, setLogs] = useState<CleaningLog[]>([]);

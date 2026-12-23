@@ -9,7 +9,7 @@ import PositionTodo from '../components/PositionTodo';
 export default function PositionDetail() {
   const { id } = useParams();
   const { isAdmin } = useApp();
-  const { positions, filesFor, tasksFor, loading } = usePositions(true);
+  const { positions, filesFor, tasksFor, subtasksFor, loading } = usePositions(true);
   const position = positions.find((p) => p.id === id);
   const files = position ? filesFor(position.id) : [];
 
@@ -40,7 +40,7 @@ export default function PositionDetail() {
             </div>
           ) : (
             <div className={both ? 'position-split' : undefined}>
-              {tasks.length > 0 && <PositionTodo tasks={tasks} />}
+              {tasks.length > 0 && <PositionTodo tasks={tasks} subtasks={subtasksFor(position.id)} />}
               {files.length > 0 && (
                 <section className="stack">
                   {both && <h2 className="section-title"><Icon name="file" size={16} /> Printed checklist</h2>}

@@ -12,7 +12,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v8';
+const DB_KEY = 'hoh.demo.db.v9';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -107,6 +107,9 @@ function seed(): Db {
     templates.push({ id, name, shift, frequency: shift === 'Any' ? 'weekly' : 'daily', part: ({ 'AM Opening': 'opening', 'Shift Swap': 'shift-change', 'PM Close': 'closing' } as Record<string, string>)[name] ?? null, start_time: null, sort_order: ti + 1, active: true, created_at: now });
     labels.forEach((label, li) => items.push({ id: `${id}-item-${li + 1}`, template_id: id, label, sort_order: li + 1, active: true, created_at: now }));
   });
+
+  // The big tasks of the close, with what goes into them folded away.
+  ['Sides and top wiped', 'Shelf underneath', 'Bins to dish'].forEach((label, i) => items.push({ id: `tpl-3-sub-${i + 1}`, template_id: 'tpl-3', parent_id: 'tpl-3-item-1', label, sort_order: 100 + i, active: true, created_at: now }));
 
   const checks: Row[] = [];
   const check = (tpl: number, item: number, date: string, by: string, leadId: string | null, mins: number) =>
@@ -249,8 +252,9 @@ function seed(): Db {
   attach(2, 'Fries', ['Check oil level and color', 'Salt station stocked', 'Hold time timers on', 'Restock boxes and bags', 'Wipe the fry dump', 'Filter at swap']);
 
   const positionTasks: Row[] = ['Sanitize table and bins', 'Sift breading', 'Restock gloves and bags', 'Wipe down for the next shift'].map((label, i) => ({
-    id: `ptask-${i + 1}`, position_id: 'pos-1', label, sort_order: i + 1, active: true, created_at: now,
+    id: `ptask-${i + 1}`, position_id: 'pos-1', part: ['opening', 'opening', 'shift-change', null][i], parent_id: null, label, sort_order: i + 1, active: true, created_at: now,
   }));
+  ['Table top and legs', 'Bins and lids'].forEach((label, i) => positionTasks.push({ id: `ptask-sub-${i + 1}`, position_id: 'pos-1', part: 'opening', parent_id: 'ptask-1', label, sort_order: 20 + i, active: true, created_at: now }));
 
   const cleaningTasks: Row[] = ([
     ['Sweep and mop the kitchen floor', 'Floors & drains', 1, [], 'PM'], ['Degrease the hood filters', 'Hoods', 7, [1], 'PM'],
@@ -433,10 +437,10 @@ const DEFAULTS: Record<string, Row> = {
   lead_acknowledgments: { announcement_id: null },
   hoh_leads: { active: true, sort_order: 0 },
   checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
-  checklist_items: { opens: null, days: [], active: true, sort_order: 0 },
+  checklist_items: { parent_id: null, opens: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
-  position_tasks: { active: true, sort_order: 0 },
+  position_tasks: { part: null, parent_id: null, active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
   cleaning_tasks: { monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
   positions: { description: null, active: true, sort_order: 0 },
@@ -512,7 +516,7 @@ class Query implements PromiseLike<Result> {
         const input = Array.isArray(this.payload) ? this.payload : [this.payload];
         const created: Row[] = [];
         for (const raw of input) {
-          const row: Row = { ...(DEFAULTS[t] ?? {}), ...raw, id: uid(), created_at: new Date().toISOString() };
+          const row: Row = { ...(DEFAULTS[t] ?? {}), ...raw, id: raw.id ?? uid(), created_at: new Date().toISOString() };
           if (TEST_TABLES.includes(t)) row.is_test = false; // only the seed is test data, like the database trigger
           if (LOG_TABLES.includes(t)) {
             const name = actorName(row.lead_id ?? null);
@@ -605,6 +609,10 @@ class Query implements PromiseLike<Result> {
       if (t === 'checklist_templates') {
         db.checklist_items = db.checklist_items.filter((r) => !ids.has(r.template_id));
         db.checklist_checks = db.checklist_checks.filter((r) => !ids.has(r.template_id));
+      }
+      if (t === 'checklist_items') {
+        db.checklist_items.forEach((r) => ids.has(r.parent_id) && ids.add(r.id));
+        db.checklist_items = db.checklist_items.filter((r) => !ids.has(r.id));
       }
       if (t === 'checklist_items') db.checklist_checks = db.checklist_checks.filter((r) => !ids.has(r.item_id));
       if (t === 'equipment') db.equipment_logs = db.equipment_logs.filter((r) => !ids.has(r.equipment_id));

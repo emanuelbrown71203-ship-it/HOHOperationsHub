@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
-import type { Position, PositionFile, PositionTask } from './types';
+import type { DayPart, Position, PositionFile, PositionTask } from './types';
 
 export function usePositions(includeHidden = false) {
   const [positions, setPositions] = useState<Position[]>([]);
@@ -25,7 +25,13 @@ export function usePositions(includeHidden = false) {
     load();
   }, [load]);
   useRealtime(['positions', 'position_files', 'position_tasks'], load);
-  return { positions, files, loading, reload: load, filesFor: (id: string) => files.filter((f) => f.position_id === id), tasksFor: (id: string) => tasks.filter((t) => t.position_id === id) };
+  return { positions, files, loading, reload: load, filesFor: (id: string) => files.filter((f) => f.position_id === id), tasksFor: (id: string) => tasks.filter((t) => t.position_id === id && !t.parent_id), subtasksFor: (id: string) => tasks.filter((t) => t.position_id === id && !!t.parent_id) };
+}
+
+/** To-dos in the parts of the day they belong to, in the day's order; what has no part (or one that was removed) comes last. */
+export function byPart(tasks: PositionTask[], parts: DayPart[]): { part: DayPart | null; tasks: PositionTask[] }[] {
+  const known = new Set(parts.map((p) => p.key));
+  return [...parts.map((part) => ({ part, tasks: tasks.filter((t) => t.part === part.key) })), { part: null, tasks: tasks.filter((t) => !t.part || !known.has(t.part)) }].filter((g) => g.tasks.length > 0);
 }
 
 /** "8 to-dos · 1 file", or null when the position has nothing yet. */

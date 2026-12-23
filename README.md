@@ -11,7 +11,9 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Cleaning on checklists**: a cleaning task can repeat on certain days of the week and show on HOH Lead checklists; checking it off in one place checks it off in the other (Setup → Checklists or Cleaning tasks). A checklist task can also have a button that opens the Cleaning Hub, Waste Log or Shift Handoff).
 - **Cleaning crew**: 4 to 5 people with their own nights, each day with its own cleaning tasks (or one person per area), two parts of the night (6 to 8, 8 to close), a picture of every finished task, written expectations and consequences, and a done/missed record that only directors and admins see (Setup → Cleaning crew).
 - **Back-end question**: the Waste Log asks if each item is already entered on the back end, and each entry can be marked later (switch in Setup → Waste Log).
-- **Position to-do lists**: each position has a typed to-do list next to the photo or PDF of its paper checklist (Setup → Position checklists). It starts fresh every shift.
+- **Position to-do lists**: each position has a typed to-do list next to the photo or PDF of its paper checklist (Setup → Position checklists), under the same parts of the day as the checklists. A to-do in a part of the day is done once a day; one marked "Any time" starts fresh every shift.
+- **Closing Lead page**: that day's closing checklist, tonight's cleaning, the closing expectations and what's left before leaving, all on one page (Setup → Closing Lead page). The general Cleaning Hub is still there and can be turned on or off for the team in Setup → Sections on or off.
+- **Subtasks**: a checklist task or position to-do can have smaller tasks tucked inside it. The team sees only the big task and opens the rest if they want; only the big task counts.
 - **Checklists by day**: a whole checklist (Monday Closing) or a single task can show only on certain days (Setup → Checklists). "Make a copy" builds a version for chosen days and can take over from the original on those days; pasting "Monday: Clean the hoods" sets a task's day; "What shows on each day" previews any day.
 - **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
 - **Kitchen notes**: notes on any equipment (or the kitchen in general), with an optional photo, pinned on Home until someone marks them fixed.
@@ -140,6 +142,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0031_cleaning_by_day_or_area.sql`: cleaning given out by day or by area, the cleaning page's own name
 - `0030_tasks_open_a_page.sql`: a checklist task can have a button to another page
 - `0029_cleaning_crew.sql`: the cleaning crew, who had which job each night, and the picture rule
+- `0036_closing_lead_page.sql`, `0037_subtasks.sql`, `0038_position_parts_and_subtasks.sql`: the Closing Lead page's settings, subtasks (never counted), and parts of the day on position to-dos
 - `0028_cleaning_on_checklists_and_waste_back_end.sql`: cleaning jobs on checklists and certain days, the closing lead's Cleaning Hub, and the back-end question in the Waste Log
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them

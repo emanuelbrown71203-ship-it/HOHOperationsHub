@@ -5,7 +5,7 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { formatDay, formatTime, timeAgo } from '../lib/dates';
 import { removeFiles, uploadFile } from '../lib/files';
 import { WEEKDAYS, dayOf, runsOn } from '../lib/days';
-import { blockLabel, cleaningFor, cleaningHubName, tonight, whenLabel, type CleanItem } from '../lib/useCleaning';
+import { blockLabel, cleaningFor, closingCleaningName, tonight, whenLabel, type CleanItem } from '../lib/useCleaning';
 import type { ChecklistItem, ChecklistTemplate, CleaningCrewMember } from '../lib/types';
 import { PersonTag, useCleaningPeople } from './CleaningCrew';
 import Fold from './Fold';
@@ -23,7 +23,7 @@ async function syncCleaningLines(date: string, items: CleanItem[], perNight: num
   if (!lines?.length) return;
   const { data: lists } = await supabase.from('checklist_templates').select('*').eq('active', true).eq('frequency', 'daily');
   for (const list of (lists as ChecklistTemplate[] | null) ?? []) {
-    const line = (lines as ChecklistItem[]).filter((l) => l.template_id === list.id && runsOn(l.days, date)).sort((a, b) => a.sort_order - b.sort_order)[0];
+    const line = (lines as ChecklistItem[]).filter((l) => l.template_id === list.id && !l.parent_id && runsOn(l.days, date)).sort((a, b) => a.sort_order - b.sort_order)[0];
     if (!line || line.requires_photo || !runsOn(list.days, date)) continue;
     const n = tonight(cleaningFor(items, list, true), perNight);
     // An error here only means the line was already checked, or belongs to someone else: it can still be tapped by hand.
@@ -32,7 +32,7 @@ async function syncCleaningLines(date: string, items: CleanItem[], perNight: num
   }
 }
 
-/** Checking cleaning tasks off and on, the same way in the Cleaning Hub and on a checklist. Render `photoInput` once. */
+/** Checking cleaning tasks off and on, the same way in the Cleaning Hub, on the Closing Lead page and on a checklist. Render `photoInput` once. */
 export function useCleanActions(date: string, allItems: CleanItem[], reload: () => void, onDone?: (after: CleanItem[]) => void) {
   const { shift, isManager, session, ensureActor, actorLeadId, toast, settings } = useApp();
   const latest = useRef(allItems);
@@ -126,7 +126,7 @@ type CleanActions = ReturnType<typeof useCleanActions>;
 
 /**
  * The night's cleaning in the two parts of the closing lead's list: 1 today's cleaning, 2 one monthly cleaning.
- * The same on the Cleaning Hub and under the cleaning line of a checklist.
+ * The same on the Closing Lead page and under the cleaning line of a checklist.
  */
 export function NightCleaning({ items, crew, date, shiftLabel, picked, actions, onOpen }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; shiftLabel?: string; picked?: string | null; actions: CleanActions; onOpen: (i: CleanItem) => void }) {
   const { settings, today } = useApp();
@@ -174,21 +174,21 @@ export function NightCleaning({ items, crew, date, shiftLabel, picked, actions, 
 
 /** A checklist's cleaning. Checking one off here checks it off in the Cleaning Hub too. */
 export function CleaningOnChecklist({ items, crew, date, shift, underLine, reload, from }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; shift: string; underLine: boolean; reload: () => void; from: { path: string; name: string } }) {
-  const { settings, sectionOn, today } = useApp();
-  // The hub only shows today, so there's nothing to jump to from a past day.
-  const hub = sectionOn('cleaning') && date === today;
+  const { settings, offForTeam, today } = useApp();
+  // No way over to the Cleaning Hub while it's off, or from a past day (it only shows today).
+  const hub = !offForTeam('cleaning') && date === today;
   const n = tonight(items, settings.cleaning_monthly_per_night);
   const actions = useCleanActions(date, items, reload);
   const [open, setOpen] = useState<CleanItem | null>(null);
   return (
     <section id="checklist-cleaning" className="card sec-cleaning">
       <div className="row-between wrap">
-        <h2 className="clean-group-title"><span className="dot" />{cleaningHubName(settings)}</h2>
-        <span className={`pill ${n.left ? '' : 'pill-ok'}`}>{n.left ? `${n.done} of ${n.total} done` : 'All done'}</span>
+        <h2 className="clean-group-title"><span className="dot" />{closingCleaningName(settings)}</h2>
+        {n.total > 0 && <span className={`pill ${n.left ? '' : 'pill-ok'}`}>{n.left ? `${n.done} of ${n.total} done` : 'All done'}</span>}
       </div>
-      <p className="muted small">Check each one off here or on the cleaning page. It counts in both places{underLine ? ', and the task above checks itself off when it’s all done' : ''}.</p>
+      {n.total > 0 && <p className="muted small">Check each one off right here{underLine ? '. The task above checks itself off when it’s all done' : ''}.</p>}
       <NightCleaning items={items} crew={crew} date={date} shiftLabel={shift === 'Any' ? undefined : shift} actions={actions} onOpen={setOpen} />
-      {hub && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> Open the {cleaningHubName(settings)}</Link>}
+      {hub && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> See all cleaning in the Cleaning Hub</Link>}
       {actions.photoInput}
       {open && <CleanSheet hub={hub ? { job: open.task.id, from } : undefined} item={items.find((i) => i.task.id === open.task.id) ?? open} busy={actions.busy === open.task.id} onDone={actions.markDone} onUndo={actions.undoDone} onClose={() => setOpen(null)} />}
     </section>
@@ -244,7 +244,6 @@ export function CleanRow({ item: i, person, picked, busy, onCheck, onOpen }: { i
 }
 
 export function CleanSheet({ item: i, history, hub, busy, onDone, onUndo, onClose }: { item: CleanItem; hub?: { job: string; from: { path: string; name: string } }; history?: CleanItem['last'][]; busy: boolean; onDone: (i: CleanItem) => void; onUndo: (i: CleanItem) => void; onClose: () => void }) {
-  const { settings } = useApp();
   return (
     <Modal title={i.task.name} onClose={onClose}>
       <div className="stack">
@@ -261,7 +260,7 @@ export function CleanSheet({ item: i, history, hub, busy, onDone, onUndo, onClos
             <Icon name={i.task.requires_photo ? 'camera' : 'done'} size={18} /> {i.task.requires_photo ? 'Take a photo and mark done' : 'Mark done'}
           </button>
         ) : null}
-        {hub && <Link className="btn btn-ghost btn-block" to={`/cleaning?job=${hub.job}`} state={{ from: hub.from }}><Icon name="broom" size={18} /> See it in the {cleaningHubName(settings)}</Link>}
+        {hub && <Link className="btn btn-ghost btn-block" to={`/cleaning?job=${hub.job}`} state={{ from: hub.from }}><Icon name="broom" size={18} /> See it in the Cleaning Hub</Link>}
         {history && <h3>Recent</h3>}
         {!history ? null : history.length === 0 ? (
           <p className="muted small">Not done in the last year.</p>
