@@ -67,7 +67,7 @@ export default function Setup() {
     {
       title: 'Your store',
       pages: [
-        { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, close-out time and time zone', icon: 'clock' },
+        { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, days closed, close-out time and time zone', icon: 'clock' },
         {
           key: 'notifications', label: 'Phone notifications', hint: 'Which alerts go to phones: handoff reminder, broken or needed, shift rated', icon: 'bell',
           status: settings.notifications_enabled ? { text: 'On', tone: 'ok' } : { text: 'Off', tone: 'plain' },
@@ -116,7 +116,7 @@ export default function Setup() {
     {
       title: 'Scores & points',
       pages: [
-        { key: 'scores', label: 'Shift ratings', hint: 'What the incoming shift rates with stars, and who can see lead scores', icon: 'star' },
+        { key: 'scores', label: 'Shift ratings', hint: 'What a shift rates when it comes in, whether the lead is named, and who can see scores', icon: 'star' },
         { key: 'points', label: 'Points', hint: 'How many points a HOH Lead earns for each thing their shift gets done', icon: 'trophy' },
       ],
     },
@@ -184,7 +184,7 @@ export default function Setup() {
         <div className="stack">
           <WasteNoteSetting />
           <WastePhotoSetting />
-        <WasteItemPhotoSetting />
+          <WasteItemPhotoSetting />
           <WasteItemsEditor />
           <WasteOptions />
         </div>
@@ -338,6 +338,7 @@ function StoreEditor() {
       </section>
 
       <ShiftsEditor />
+      <ClosedDaysEditor />
 
       <TimeZoneEditor />
     </div>
@@ -586,13 +587,32 @@ function RatingsSettings() {
   return (
     <div className="setup-grid">
       <section className="card">
-        <SectionIntro title="What the incoming shift rates">
-          Each of these gets its own 1 to 5 stars when a shift rates the setup it walked into. The lead's score is the average. Remove them all to go back to one overall rating.
+        <SectionIntro title="What gets rated">
+          When a shift comes in, it rates how the shift before it left the kitchen, 1 to 5 stars for each of these. The average goes to the HOH Lead who ran the shift being rated. Remove them all to go back to one overall rating.
         </SectionIntro>
         <ListEditor items={settings.rating_categories} noun="category" onChange={(rating_categories) => save({ rating_categories })} />
       </section>
+      <ShowRatedLeadSetting />
       <ScoresVisibilityEditor />
     </div>
+  );
+}
+
+function ShowRatedLeadSetting() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const on = settings.show_rated_lead;
+  return (
+    <section className="card">
+      <SectionIntro title="Name the lead being rated">
+        When this is on, the rating card says who led the shift being rated. When it’s off, it names only the shift (like “Monday PM”). Either way the stars count for that lead.
+      </SectionIntro>
+      <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+        <input type="checkbox" checked={on} onChange={(e) => save({ show_rated_lead: e.target.checked }, e.target.checked ? 'The rating card names the lead' : 'The rating card names only the shift')} />
+        <span className="toggle-track" aria-hidden="true"><span /></span>
+        <span>{on ? 'Shows the lead’s name' : 'Shows only the shift'}</span>
+      </label>
+    </section>
   );
 }
 
@@ -644,7 +664,7 @@ function ScoresVisibilityEditor() {
   return (
     <section className="card">
       <SectionIntro title="Who can see lead scores">
-        Anyone can rate the previous shift. This controls who can see the stars, comments and the Lead Scores page.
+        Anyone can rate the shift before theirs. This controls who can see the stars, comments and the Lead Scores page.
         {!isAdmin && ' Only admins can change it.'}
       </SectionIntro>
       <div className="radio-list" role="radiogroup" aria-label="Who can see lead scores">
@@ -764,6 +784,33 @@ function ShiftsEditor() {
         </li>
       </ul>
       <p className="muted small">The last shift ends at close-out. Used for the handoff reminder and to show each shift’s hours on Home.</p>
+    </section>
+  );
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function ClosedDaysEditor() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const closed = settings.closed_days;
+  function flip(i: number) {
+    const off = closed.includes(i);
+    const next = off ? closed.filter((d) => d !== i) : [...closed, i].sort();
+    if (next.length === 7) return;
+    save({ closed_days: next }, off ? `${WEEKDAYS[i]} is an open day` : `${WEEKDAYS[i]} is a closed day`);
+  }
+  return (
+    <section className="card">
+      <SectionIntro title="Days the store is closed">
+        Tap the days you’re closed. Ratings and handoffs skip them, so with Sunday closed, Monday’s first shift rates Saturday’s close.
+      </SectionIntro>
+      <div className="chips" role="group" aria-label="Days the store is closed">
+        {WEEKDAYS.map((d, i) => (
+          <button key={d} type="button" className={`chip ${closed.includes(i) ? 'on' : ''}`} aria-pressed={closed.includes(i)} onClick={() => flip(i)}>{d}</button>
+        ))}
+      </div>
+      <p className="muted small">{closed.length ? `Closed: ${closed.map((i) => WEEKDAYS[i]).join(', ')}` : 'Open every day'}</p>
     </section>
   );
 }

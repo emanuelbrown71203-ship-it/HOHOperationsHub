@@ -79,7 +79,7 @@ export default function Scores() {
         )}
       </div>
       <p className="muted lede">
-        The incoming shift rates the previous shift's setup{settings.rating_categories.length ? ` on ${settings.rating_categories.join(', ').toLowerCase()}` : ''}, 1 to 5 stars each. Each rating is credited to the HOH Lead who ran that shift.
+        When a shift comes in, it rates how the shift before it left the kitchen{settings.rating_categories.length ? ` on ${settings.rating_categories.join(', ').toLowerCase()}` : ''}, 1 to 5 stars each. The stars go to the HOH Lead who ran the shift being rated, not the one doing the rating.
         Visible to: <strong>{SCORES_VISIBILITY_LABELS[settings.scores_visibility]}</strong>
         {isAdmin && <> · <Link to="/setup?tab=scores">change</Link></>}
       </p>

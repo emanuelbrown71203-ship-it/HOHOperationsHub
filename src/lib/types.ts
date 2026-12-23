@@ -333,6 +333,10 @@ export interface AppSettings {
   waste_item_photo_at_close: boolean;
   /** Notice at the top of the Waste Log (Setup → Waste Log). Empty hides it. */
   waste_note: string;
+  /** Days the store is closed (0 = Sunday), so ratings skip to the last open shift. */
+  closed_days: number[];
+  /** Name the HOH Lead on the rating card, or only the shift. */
+  show_rated_lead: boolean;
   /** Points a HOH Lead earns for each thing their shift gets done. */
   point_values: PointValues;
   /** Sections turned off for the team (Setup → Sections on or off); directors and admins still see them. */
@@ -379,6 +383,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   close_time: '23:00',
   waste_photo_at_close: true,
   waste_item_photo_at_close: true,
+  closed_days: [0],
+  show_rated_lead: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],

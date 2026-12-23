@@ -45,7 +45,7 @@ export function ScoreboardBody({ records, shifts, leads, loading }: ScoreData) {
         <div className="scoreboard-loading"><div className="spinner" /></div>
       ) : records.length === 0 ? (
         <p className="muted">
-          No ratings yet. When the incoming shift rates the previous shift's setup, each HOH Lead's score shows up here.
+          No ratings yet. When a shift comes in and rates how the shift before it left the kitchen, that HOH Lead's score shows up here.
         </p>
       ) : (
         <>

@@ -40,7 +40,7 @@ const on = (c: NavCtx, key: SectionKey) => c.sectionOn?.(key) ?? true;
 export const NAV_ITEMS = {
   home: { to: '/', label: 'Home', hint: 'Today at a glance', icon: 'home', section: 'home' },
   checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists', sectionKey: 'checklists' },
-  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Rate the last shift’s setup, then leave photos and notes for the next one', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
+  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
   cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning jobs for the whole HOH: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
   kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },

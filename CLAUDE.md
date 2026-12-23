@@ -60,6 +60,14 @@ asked for it in 1.9.0). The closing shift takes **one picture of all the night's
 count can be checked. The owner wants **both**: each closing-shift entry also needs its own photo (1.9.1,
 `waste_item_photo_at_close`, its own switch; 1.9.0 had made it optional and the owner asked for it back). Leave count photos out of totals, lists and reports
 (filter `is_count_photo`); the night waste photo point still counts any closing-shift entry with a photo.
+**Ratings: each shift rates the open shift right before it** (Tuesday AM rates Monday PM, Tuesday PM rates Tuesday AM). The owner
+found the old wording ("setup", "shift swap", "close-out") confusing about who is rated (1.10.0), so always name the day and
+the shift with `shiftName()` ("Monday PM"), say "how they left the kitchen", and keep the two numbered steps (1 When you come
+in, 2 Before you leave) and the who-rates-whom strip (`Relay`) on Shift Handoff. `previousShift`/`nextShift`
+(`src/lib/handoff.ts`) skip `app_settings.closed_days` (Setup → Store name & shift times, Sunday by default).
+`show_rated_lead` (Setup → Shift ratings, default on) names the lead on the rating card or only the shift. Home rows open
+`/handoff?shift=AM&part=rate|leave`, so a card opens its own shift; on the tablet, finishing an earlier shift's handoff stays
+credited to the lead who ran it.
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
 General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
@@ -119,7 +127,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0024). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0025). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

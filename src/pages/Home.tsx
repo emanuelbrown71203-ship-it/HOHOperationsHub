@@ -7,7 +7,7 @@ import { usePendingCount } from '../lib/usePendingCount';
 import { useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
 import { shiftTone } from '../lib/tone';
-import { previousShift } from '../lib/handoff';
+import { isClosed, nextShift, previousShift, shiftName, shiftWhen } from '../lib/handoff';
 import { useSchedule } from '../lib/useSchedule';
 import { fmtAvg, statsFor, streakFor, useScores } from '../lib/useScores';
 import Icon, { type IconName } from '../components/Icon';
@@ -106,7 +106,7 @@ function ShiftView() {
   const { progress, loading: loadingLists } = useChecklists(today);
   const { open: requests } = useKitchenRequests();
   const { byKey, photosFor, loading: loadingHandoffs } = useHandoffs(today);
-  const { entries, entryFor } = useSchedule(addDays(today, -1), addDays(today, 13));
+  const { entries, entryFor } = useSchedule(addDays(today, -4), addDays(today, 13));
   const { items: cleaning, loading: loadingCleaning } = useCleaning(today);
   const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
   const pv = withDefaults(settings.point_values);
@@ -124,12 +124,14 @@ function ShiftView() {
 
   const cards = shiftNames.map((s, j) => {
     const def = sorted.find((x) => x.name === s);
-    const next = sorted[sorted.findIndex((x) => x.name === s) + 1];
-    const endsAt = next ? next.start : settings.close_time;
+    const after = sorted[sorted.findIndex((x) => x.name === s) + 1];
+    const endsAt = after ? after.start : settings.close_time;
     const isClose = j === shiftNames.length - 1;
     const h = byKey.get(`${today}|${s}`);
     const lead = h?.lead_name ?? leadName(entryFor(today, s)?.lead_id);
-    const prev = previousShift(today, s, shiftNames);
+    const prev = previousShift(today, s, shiftNames, settings.closed_days);
+    const next = nextShift(today, s, shiftNames, settings.closed_days);
+    const prevLead = settings.show_rated_lead ? byKey.get(`${prev.date}|${prev.shift}`)?.lead_name ?? leadName(entryFor(prev.date, prev.shift)?.lead_id) : null;
     const prevH = byKey.get(`${prev.date}|${prev.shift}`);
     const photos = photosFor(h).length;
 
@@ -138,9 +140,9 @@ function ShiftView() {
       key: 'rate',
       done: !!prevH?.rated_at,
       icon: 'star',
-      title: `Rate the ${prev.shift} shift’s setup`,
-      sub: prevH?.rated_at ? `Rated by ${prevH.rated_by_name}` : `${prev.date === today ? 'This morning' : 'Last night'}${prevH?.lead_name ? ` · led by ${prevH.lead_name}` : ''}`,
-      to: '/handoff',
+      title: `Coming in: rate how ${shiftName(prev)} left the kitchen`,
+      sub: prevH?.rated_at ? `Rated by ${prevH.rated_by_name}` : `The shift before this one (${shiftWhen(prev, today, shiftNames)})${prevLead ? ` · led by ${prevLead}` : ''}`,
+      to: `/handoff?shift=${encodeURIComponent(s)}&part=rate`,
     });
     for (const p of on.checklists ? progress.filter((x) => x.template.shift === s && x.total > 0) : []) {
       reqs.push({
@@ -182,9 +184,9 @@ function ShiftView() {
       key: 'handoff',
       done: !!h?.submitted_at,
       icon: 'camera',
-      title: `${isClose ? 'Close-out' : 'Shift swap'} photos and notes`,
-      sub: h?.submitted_at ? `Submitted by ${h.submitted_by_name} at ${formatTime(h.submitted_at)}` : photos ? `${photos} photo${photos === 1 ? '' : 's'} so far · not submitted` : 'Photos required before you leave',
-      to: '/handoff',
+      title: `Leaving: pictures and notes for ${shiftName(next)}`,
+      sub: h?.submitted_at ? `Submitted by ${h.submitted_by_name} at ${formatTime(h.submitted_at)}` : photos ? `${photos} picture${photos === 1 ? '' : 's'} so far · not submitted yet` : `Show how you’re leaving the kitchen. ${shiftName(next)} rates it.`,
+      to: `/handoff?shift=${encodeURIComponent(s)}&part=leave`,
       pts: pts(pv.handoff),
     });
     const left = reqs.filter((r) => !r.done).length;
@@ -404,7 +406,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   const pending = usePendingCount(isAdmin);
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
   const shiftIndex = shiftNames.indexOf(shift);
-  const prev = previousShift(today, shift, shiftNames);
+  const prev = previousShift(today, shift, shiftNames, settings.closed_days);
 
   /* ---- what needs attention ---- */
   const items: Attention[] = [];
@@ -416,6 +418,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
     const d = addDays(today, i);
     shiftNames.forEach((s, j) => {
       if (d === today && j < shiftIndex) return;
+      if (isClosed(d, settings.closed_days)) return;
       if (!entryFor(d, s)) missing.push(`${d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : formatDay(d).split(',')[0]} ${s}`);
     });
   }
@@ -452,8 +455,8 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
     });
   }
   // Only count handoffs once the team is using them (not while Shift Handoff is off for the team).
-  if (notSubmitted && !offForTeam('handoff')) items.push({ key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No photos or notes were left for the next shift', to: '/handoff' });
-  if (notRated && !offForTeam('handoff')) items.push({ key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The incoming shift didn’t rate the setup', to: '/handoff' });
+  if (notSubmitted && !offForTeam('handoff')) items.push({ key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No pictures or notes were left for the next shift', to: '/handoff' });
+  if (notRated && !offForTeam('handoff')) items.push({ key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The next shift didn’t rate how the kitchen was left', to: '/handoff' });
   for (const l of scores.leads) {
     const s = statsFor(l.id, scores.records, scores.shifts, '30d', today, { date: today, shift });
     if (s.avg !== null && s.avg < 3 && s.count >= 3) {

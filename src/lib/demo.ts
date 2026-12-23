@@ -187,7 +187,7 @@ function seed(): Db {
   const SPECIAL: Record<string, { notes: string; pics: string[] }> = {
     [`${yesterday}|AM`]: { notes: 'Breading station fully stocked. We ran low on spicy breading, more is thawing.', pics: ['Breading table', 'Fry station'] },
     [`${yesterday}|PM`]: { notes: 'Closed clean. Fryer 3 still slow, left a kitchen note.', pics: ['Breading table after close', 'Fryers covered', 'Walk-in'] },
-    [`${today}|AM`]: { notes: 'Busy lunch. Prep is caught up, filets thawing for dinner.', pics: ['Shift swap: breading', 'Shift swap: fries'] },
+    [`${today}|AM`]: { notes: 'Busy lunch. Prep is caught up, filets thawing for dinner.', pics: ['Breading table', 'Fry station'] },
   };
   // The shift right before the current one is left unrated so the rating card shows.
   const unratedKey = pmStarted ? `${today}|AM` : `${yesterday}|PM`;
@@ -639,7 +639,12 @@ export function createDemoClient() {
         return done(h.id);
       }
 
-      if (fn === 'rate_shift' || fn === 'rate_handoff') {
+      if (fn === 'rate_setup') {
+        const given = Object.values((args.p_scores ?? {}) as Record<string, number>);
+        const score = given.length ? given.reduce((n, v) => n + v, 0) / given.length : args.p_rating;
+        args = { ...args, p_rating: Math.round(score), score };
+      }
+      if (fn === 'rate_setup' || fn === 'rate_shift' || fn === 'rate_handoff') {
         if (!(args.p_rating >= 1 && args.p_rating <= 5)) return fail('Choose 1 to 5 stars');
         const raterLead = actorLeadId(args.p_lead_id ?? null);
         const h = ensureHandoff(args.p_date, args.p_shift);
@@ -654,7 +659,7 @@ export function createDemoClient() {
         if (prev && !isManager() && !(prev.rated_by_user === session?.user.id && (prev.rated_by_lead ?? null) === raterLead)) {
           return fail(`This shift was already rated by ${prev.rated_by_name}`);
         }
-        const row = { handoff_id: h.id, rating: args.p_rating, comment: (args.p_comment ?? '').trim() || null, rated_by_user: session?.user.id, rated_by_lead: raterLead, rated_by_name: name, rated_at: nowIso };
+        const row = { handoff_id: h.id, rating: args.p_rating, score: args.score ?? args.p_rating, category_scores: args.p_scores ?? null, comment: (args.p_comment ?? '').trim() || null, rated_by_user: session?.user.id, rated_by_lead: raterLead, rated_by_name: name, rated_at: nowIso };
         db.shift_ratings = [...db.shift_ratings.filter((r) => r.handoff_id !== h.id), row];
         Object.assign(h, { rated_by_name: name, rated_at: nowIso });
         return done(h.id);
