@@ -104,10 +104,10 @@ export function CleaningOnChecklist({ items, crew, date, reload, from }: { items
   return (
     <section id="checklist-cleaning" className="card clean-group sec-cleaning">
       <div className="row-between wrap">
-        <h2 className="clean-group-title"><span className="dot" />{date === today ? 'Cleaning for today' : 'Cleaning'}</h2>
+        <h2 className="clean-group-title"><span className="dot" />{cleaningHubName(settings)}</h2>
         <span className={`pill ${left ? '' : 'pill-ok'}`}>{left ? `${left} of ${items.length} left` : 'All done'}</span>
       </div>
-      <p className="muted small">Check each one off here or in the {cleaningHubName(settings)}. It counts in both places.</p>
+      <p className="muted small">{date === today ? 'Today’s cleaning. ' : ''}Check each one off here or on the cleaning page. It counts in both places.</p>
       <ul className="clean-list">
         {items.map((i) => (
           <CleanRow key={i.task.id} item={i} person={personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
@@ -130,10 +130,10 @@ function statusLine(i: CleanItem) {
 export function CleanRow({ item: i, person, picked, busy, onCheck, onOpen }: { item: CleanItem; person?: string; picked?: boolean; busy: boolean; onCheck: () => void; onOpen: () => void }) {
   const done = i.status === 'done';
   const { settings } = useApp();
-  // The job someone tapped on a checklist: bring it into view when the page opens.
+  // The job someone tapped on a checklist: bring it into view when the page opens, scrolling only if it has to so the title stays visible.
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (picked) row.current?.scrollIntoView({ block: 'center' });
+    if (picked) row.current?.scrollIntoView({ block: 'nearest' });
   }, [picked]);
   return (
     <li className={`clean-row clean-${i.status} ${picked ? 'clean-picked' : ''}`} ref={row}>
@@ -160,6 +160,7 @@ export function CleanRow({ item: i, person, picked, busy, onCheck, onOpen }: { i
 }
 
 export function CleanSheet({ item: i, history, hub, busy, onDone, onUndo, onClose }: { item: CleanItem; hub?: { job: string; from: { path: string; name: string } }; history?: CleanItem['last'][]; busy: boolean; onDone: (i: CleanItem) => void; onUndo: (i: CleanItem) => void; onClose: () => void }) {
+  const { settings } = useApp();
   return (
     <Modal title={i.task.name} onClose={onClose}>
       <div className="stack">
@@ -176,7 +177,7 @@ export function CleanSheet({ item: i, history, hub, busy, onDone, onUndo, onClos
             <Icon name={i.task.requires_photo ? 'camera' : 'done'} size={18} /> {i.task.requires_photo ? 'Take a photo and mark done' : 'Mark done'}
           </button>
         ) : null}
-        {hub && <Link className="btn btn-ghost btn-block" to={`/cleaning?job=${hub.job}`} state={{ from: hub.from }}><Icon name="broom" size={18} /> See it in the Cleaning Hub</Link>}
+        {hub && <Link className="btn btn-ghost btn-block" to={`/cleaning?job=${hub.job}`} state={{ from: hub.from }}><Icon name="broom" size={18} /> See it in the {cleaningHubName(settings)}</Link>}
         {history && <h3>Recent</h3>}
         {!history ? null : history.length === 0 ? (
           <p className="muted small">Not done in the last year.</p>

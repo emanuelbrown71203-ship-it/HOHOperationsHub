@@ -35,7 +35,7 @@ export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
   const { settings: s } = useApp();
   const week = WEEK.map((d) => ({ d, names: crew.filter((c) => c.days.includes(d)).map((c) => c.name) })).filter((x) => x.names.length);
   return (
-    <Fold title="Cleaning crew: who, when and what’s expected" summary={`${blockLabel(s, 1)}, then ${blockLabel(s, 2)}`}>
+    <Fold title="Cleaning crew" summary="Who, when and what’s expected">
       <div className="stack-sm">
         {week.length > 0 && (
           <ul className="crew-week">{week.map(({ d, names }) => <li key={d}><strong>{WEEKDAYS[d]}</strong> <span>{names.join(', ')}</span></li>)}</ul>

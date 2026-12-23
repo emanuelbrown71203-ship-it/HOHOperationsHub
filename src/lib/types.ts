@@ -385,6 +385,8 @@ export interface AppSettings {
   show_rated_lead: boolean;
   /** closing: all cleaning belongs to the closing lead. shifts: each job goes by its own shift. */
   cleaning_owner: 'closing' | 'shifts';
+  /** What the cleaning page is called everywhere. */
+  cleaning_hub_name: string;
   /** The cleaning crew's night: first part from here… */
   cleaning_start: string;
   /** …and the main part from here to close. */
@@ -448,6 +450,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   closed_days: [0],
   show_rated_lead: true,
   cleaning_owner: 'closing',
+  cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',
   waste_ask_back_end: true,
   cleaning_start: '18:00',

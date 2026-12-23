@@ -1704,10 +1704,12 @@ function CleaningOwnerSetting() {
   const closing = shiftNames[shiftNames.length - 1] ?? 'PM';
   return (
     <section className="card">
+      <SectionIntro title="Name of the cleaning page">What the page is called in the menu, on the checklists and at the top of the page.</SectionIntro>
+      <InlineText label="Name of the cleaning page" value={settings.cleaning_hub_name} onSave={(name) => save({ cleaning_hub_name: name.slice(0, 40) }, `The page is now called “${name.slice(0, 40)}”`)} />
       <SectionIntro title="Who does the cleaning">
         {settings.cleaning_owner === 'closing'
-          ? `All cleaning tasks belong to the closing lead (${closing} shift), and the page is called “Closing Lead Cleaning Hub”. Each task’s own shift is remembered in case you switch back.`
-          : 'Each task belongs to the shift picked for it, and the page is called “Cleaning Hub”.'}
+          ? `All cleaning tasks belong to the closing lead (${closing} shift). Each task’s own shift is remembered in case you switch back.`
+          : 'Each task belongs to the shift picked for it.'}
       </SectionIntro>
       <Segmented
         label="Cleaning belongs to"

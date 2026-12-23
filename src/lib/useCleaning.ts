@@ -39,7 +39,7 @@ export const whenLabel = (t: CleaningTask) => (!t.days?.length ? everyLabel(t.ev
 export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_focus_start'>, block: 1 | 2) =>
   block === 1 ? `${formatClock(s.cleaning_start)} to ${formatClock(s.cleaning_focus_start)}` : `${formatClock(s.cleaning_focus_start)} to close`;
 
-export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_owner'>) => (s.cleaning_owner === 'closing' ? 'Closing Lead Cleaning Hub' : 'Cleaning Hub');
+export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_hub_name'>) => s.cleaning_hub_name?.trim() || 'Cleaning Hub';
 
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
 export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || t.shift === 'Any';

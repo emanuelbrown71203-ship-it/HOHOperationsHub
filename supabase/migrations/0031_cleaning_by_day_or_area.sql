@@ -4,6 +4,9 @@
 -- "Task" instead of "job" in texts: the store has a position called Jobs.
 alter table public.app_settings add column if not exists cleaning_split text not null default 'day' check (cleaning_split in ('day', 'area'));
 
+-- The page's name is its own setting; it used to change along with cleaning_owner.
+alter table public.app_settings add column if not exists cleaning_hub_name text not null default 'Closing Lead Cleaning Hub' check (length(trim(cleaning_hub_name)) between 1 and 40);
+
 alter table public.app_settings alter column cleaning_expectations set default 'Finish every cleaning task on your day, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.';
 alter table public.app_settings alter column cleaning_consequences set default 'If the cleaning isn’t done consistently or isn’t done well, you’ll be taken off the cleaning crew.';
 update public.app_settings set cleaning_expectations = 'Finish every cleaning task on your day, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.'

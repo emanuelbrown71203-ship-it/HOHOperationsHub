@@ -50,7 +50,7 @@ admins can switch to the **Overview** (scores, needs attention); the choice is r
 The owner does **not** want to track equipment: no equipment list, no fryer logs. "Equipment & Supplies" is
 only a message board (something broken / something needed, like oven mitts). The **Cleaning Hub** is
 cleaning jobs for the whole HOH: each repeats every N days, belongs to an area and a shift (or any shift),
-can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admins edit jobs in Setup → Cleaning jobs.
+can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admins edit jobs in Setup → Cleaning tasks.
 **Lead points** add up per Shift Lead: the database function `lead_points_by_shift` says what each shift got
 done (finished daily checklists, handoff, rating stars, cleaning jobs, night waste photo) and the app
 multiplies by `app_settings.point_values` (Setup → Points), so changing a value recounts history.
@@ -83,12 +83,17 @@ shift**, so every shift starts fresh; they earn no lead points and aren't in the
 **Cleaning** (1.12.0-1.13.0): `cleaning_tasks.days` (certain weekdays instead of `every_days`) and `checklist_ids` (the HOH Lead checklists a
 job also shows on, when due; one `cleaning_logs` row serves both places; cleaning counts in the list's ring but not in the "finished
 checklist" points). `app_settings.cleaning_owner` = `closing` (default, the owner: "till I change it, it'll be closing lead Cleaning hub")
-makes every job the closing shift's and names the page "Closing Lead Cleaning Hub"; each job's own `shift` is kept.
+makes every job the closing shift's and names it in the band; each job's own `shift` is kept.
 The **cleaning crew** (`cleaning_crew`, Setup → Cleaning crew): 4-5 people, each with their own nights, 6-8 and 8-close (`time_block`), a
 picture of every finished job (`cleaning_crew_photo`, enforced by `require_cleaning_photo()`), expectations and consequences. A job with a
 `crew_id` is that person's, on their nights; the others rotate over whoever is on (`private.cleaning_people(date)`, mirrored in
 `demo.ts`). A cron job saves each night to `cleaning_plan`, so later changes never rewrite who missed what. The record is for
 directors and admins only (RLS on `cleaning_plan`): keep it off team screens. A job counts for the person it was given to, whoever tapped it.
+**1.14.0**: say "cleaning task", never "job", on screen (the store has a position called Jobs). `cleaning_split` = `day` (default: each person
+has their own day, each day its own tasks; `crew_id` is ignored) or `area` (`crew_id` applies). `every_days` > 7 together with `days` means
+"every month, on a Tuesday". `cleaning_hub_name` is the page's name, its own setting (it used to follow `cleaning_owner`, and the owner lost
+the "Closing Lead" title by tapping that). `checklist_items.opens` (`cleaning` / `waste` / `handoff`) puts a button on a checklist task;
+`cleaning` also shows the list's cleaning right under that task. The hub takes `?job=<id>` and a `from` state for the way back.
 **Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste
 in another system too and must not enter it twice.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
@@ -125,7 +130,7 @@ in the app context hides account-only things (passkeys, password, sign out, noti
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
 times, Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
-Daily work (Checklists, Position checklists, Cleaning jobs, Waste Log), Scores & points (Shift ratings, Points). Each
+Daily work (Checklists, Position checklists, Cleaning tasks, Cleaning crew, Waste Log), Scores & points (Shift ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
 where the owner would look for it, not on a catch-all page.
@@ -146,7 +151,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0029). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0031). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
