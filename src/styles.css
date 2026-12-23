@@ -1676,3 +1676,11 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .back-end.out { border: 1px solid transparent; background: var(--warn-soft); color: var(--warn); }
 .back-end:disabled { opacity: 1; cursor: default; }
 .back-end-left { margin-bottom: 8px; padding: 10px 12px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); }
+
+/* Cleaning crew */
+.navlink .icon { flex: none; }
+.person-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--sec) 14%, transparent); color: var(--sec); font-weight: 750; }
+.crew-record, .crew-edit { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.crew-record li, .crew-edit li { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.crew-edit .row-gap { flex-wrap: nowrap; }
+.crew-edit .inline-input { flex: 1; min-width: 0; }

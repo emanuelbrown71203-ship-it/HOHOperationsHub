@@ -67,5 +67,5 @@ export function useChecklists(date: string) {
     return [{ template, items: its, checks: map, cleaning, done, total: its.length + cleaning.length, period }];
   });
 
-  return { progress, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };
+  return { progress, crew: jobs.crew, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };
 }

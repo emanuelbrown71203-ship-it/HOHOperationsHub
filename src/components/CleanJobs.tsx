@@ -3,7 +3,9 @@ import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatDay, formatTime, timeAgo } from '../lib/dates';
 import { removeFiles, uploadFile } from '../lib/files';
-import { whenLabel, type CleanItem } from '../lib/useCleaning';
+import { blockLabel, whenLabel, type CleanItem } from '../lib/useCleaning';
+import type { CleaningCrewMember } from '../lib/types';
+import { PersonTag, useCleaningPeople } from './CleaningCrew';
 import Icon from './Icon';
 import Modal from './Modal';
 import { PhotoThumb } from './Photo';
@@ -90,8 +92,9 @@ export function useCleanActions(date: string, reload: () => void, onDone?: (item
 }
 
 /** The cleaning jobs that sit on a checklist. Checking one off here checks it off in the Cleaning Hub too. */
-export function CleaningOnChecklist({ items, date, reload }: { items: CleanItem[]; date: string; reload: () => void }) {
+export function CleaningOnChecklist({ items, crew, date, reload }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; reload: () => void }) {
   const { busy, markDone, undoDone, photoInput } = useCleanActions(date, reload);
+  const personFor = useCleaningPeople(date, crew);
   const [open, setOpen] = useState<CleanItem | null>(null);
   return (
     <section className="card clean-group sec-cleaning">
@@ -99,7 +102,7 @@ export function CleaningOnChecklist({ items, date, reload }: { items: CleanItem[
       <p className="muted small">From the Cleaning Hub. Checked off here, it’s checked off there too.</p>
       <ul className="clean-list">
         {items.map((i) => (
-          <CleanRow key={i.task.id} item={i} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
+          <CleanRow key={i.task.id} item={i} person={personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
         ))}
       </ul>
       {photoInput}
@@ -115,8 +118,9 @@ function statusLine(i: CleanItem) {
   return i.last ? <>Last done {formatDay(i.last.done_on)} by {i.last.performed_by_name}</> : <>Not done yet</>;
 }
 
-export function CleanRow({ item: i, busy, onCheck, onOpen }: { item: CleanItem; busy: boolean; onCheck: () => void; onOpen: () => void }) {
+export function CleanRow({ item: i, person, busy, onCheck, onOpen }: { item: CleanItem; person?: string; busy: boolean; onCheck: () => void; onOpen: () => void }) {
   const done = i.status === 'done';
+  const { settings } = useApp();
   return (
     <li className={`clean-row clean-${i.status}`}>
       <button
@@ -131,6 +135,8 @@ export function CleanRow({ item: i, busy, onCheck, onOpen }: { item: CleanItem; 
         <strong>{i.task.name}</strong>
         <small className="clean-meta">
           {whenLabel(i.task)} · {i.task.shift === 'Any' ? 'Any shift' : `${i.task.shift} shift`}
+          {person && <PersonTag name={person} />}
+          {i.task.time_block && <span>{blockLabel(settings, i.task.time_block)}</span>}
           {i.task.requires_photo && !done && <span className="photo-need"><Icon name="camera" size={12} /> Photo</span>}
         </small>
         <small className={`clean-status ${i.status}`}>{statusLine(i)}</small>

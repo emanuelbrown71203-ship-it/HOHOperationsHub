@@ -259,6 +259,19 @@ function seed(): Db {
   }));
   const cleaningLogs: Row[] = [{ id: uid(), task_id: 'clean-1', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' }];
 
+  const cleaningCrew: Row[] = ([['Riley', [1, 4]], ['Casey', [2]], ['Quinn', [3]], ['Drew', [5, 6]]] as [string, number[]][]).map(([name, days], i) => ({ id: `crew-${i + 1}`, name, days, sort_order: i + 1, active: true, created_at: now }));
+  cleaningTasks[0].time_block = 2;
+  cleaningTasks[1].time_block = 1;
+  // Two weeks of who was on the nightly job; Casey missed theirs.
+  const cleaningPlan: Row[] = [];
+  for (let i = 1; i <= 14; i++) {
+    const day = addDays(today, -i);
+    const c = cleaningCrew.find((m) => m.days.includes(dayOf(day)));
+    if (!c) continue;
+    cleaningPlan.push({ id: uid(), work_date: day, task_id: 'clean-1', crew_id: c.id, crew_name: c.name });
+    if (c.name !== 'Casey' && day !== yesterday) cleaningLogs.push({ id: uid(), task_id: 'clean-1', done_on: day, done_at: minutesAgo(60 * 24 * i), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
+  }
+
   // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
   for (const list of [checks, waste, handoffs, ratings, cleaningLogs]) for (const r of list) r.is_test = true;
 
@@ -272,7 +285,7 @@ function seed(): Db {
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
     shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [],
-    cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs,
+    cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
   };
 }
 
@@ -403,9 +416,9 @@ function actorName(leadId: string | null): string | Result {
   return p.full_name || 'Unknown';
 }
 
-const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks'];
+const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
-const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'app_settings'];
+const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
 const canChange = (t: string) => (ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
 const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs'];
@@ -416,7 +429,8 @@ const DEFAULTS: Record<string, Row> = {
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
   position_tasks: { active: true, sort_order: 0 },
-  cleaning_tasks: { area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
+  cleaning_crew: { days: [], active: true, sort_order: 0 },
+  cleaning_tasks: { crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
   positions: { description: null, active: true, sort_order: 0 },
 };
 
@@ -636,6 +650,28 @@ export function createDemoClient() {
       }
 
       if (fn === 'guest_session_ok') return { data: !!me()?.is_guest && guestAllowed(), error: null };
+
+      if (fn === 'cleaning_people') {
+        // Same rules as private.cleaning_people in the database.
+        const dow = dayOf(args.p_date);
+        const active = db.cleaning_crew.filter((c) => c.active).sort((a, b) => a.sort_order - b.sort_order);
+        const onDuty = active.filter((c) => c.days.includes(dow));
+        const jobs = db.cleaning_tasks.filter((t) => t.active).sort((a, b) => a.sort_order - b.sort_order).filter((t) => {
+          const dates = shown('cleaning_logs').filter((l) => l.task_id === t.id && l.done_on <= args.p_date).map((l) => l.done_on).sort();
+          if (dates.includes(args.p_date)) return true;
+          if (t.days.length) return t.days.includes(dow);
+          const nights: number[] = active.find((c) => c.id === t.crew_id)?.days ?? [];
+          const last = dates[dates.length - 1];
+          return (!last || addDays(last, t.every_days) <= args.p_date) && (!nights.length || nights.includes(dow));
+        });
+        let n = 0;
+        const out: Row[] = [];
+        for (const t of jobs) {
+          const c = active.find((m) => m.id === t.crew_id) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
+          if (c) out.push({ task_id: t.id, crew_id: c.id, crew_name: c.name });
+        }
+        return { data: out, error: null };
+      }
 
       if (fn === 'sample_data_counts') {
         if (!isAdmin()) return { data: null, error: null };

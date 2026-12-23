@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { addDays, formatClock } from '../lib/dates';
-import type { PositionTask } from '../lib/types';
+import type { CleaningCrewMember, PositionTask } from '../lib/types';
 import {
   ROLE_LABELS,
   GUEST_ACCESS_LABELS,
@@ -32,13 +32,13 @@ import { positionSummary, usePositions } from '../lib/usePositions';
 import { accountAction } from '../lib/passkeys';
 import { teamLink } from '../lib/guest';
 import { removeFiles, uploadFile } from '../lib/files';
-import { everyLabel, whenLabel } from '../lib/useCleaning';
+import { blockLabel, everyLabel, whenLabel } from '../lib/useCleaning';
 import { POINT_LABELS, withDefaults } from '../lib/usePoints';
 import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
 import { usePendingCount } from '../lib/usePendingCount';
 
-type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'positions' | 'cleaning' | 'waste' | 'scores' | 'points';
+type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'positions' | 'cleaning' | 'crew' | 'waste' | 'scores' | 'points';
 
 /** Older links and bookmarks still open the right page. */
 const OLD_TABS: Record<string, Tab> = { equipment: 'waste', alerts: 'notifications', people: 'team', sample: 'testdata' };
@@ -114,6 +114,7 @@ export default function Setup() {
         { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, do-by times, how-to notes, photo tasks', icon: 'check' },
         { key: 'positions', label: 'Position checklists', hint: 'A to-do list and photo for each position', icon: 'file' },
         { key: 'cleaning', label: 'Cleaning jobs', hint: 'Jobs for the Cleaning Hub: area, how often, which shift, photo or not', icon: 'broom' },
+        { key: 'crew', label: 'Cleaning crew', hint: 'Who cleans on which nights, sharing the jobs evenly, expectations and the goal', icon: 'users' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
     },
@@ -184,6 +185,7 @@ export default function Setup() {
       {page.key === 'checklists' && <ChecklistsEditor />}
       {page.key === 'positions' && <PositionsEditor />}
       {page.key === 'cleaning' && <CleaningEditor />}
+      {page.key === 'crew' && <CrewEditor />}
       {page.key === 'waste' && (
         <div className="stack">
           <WasteNoteSetting />
@@ -1441,6 +1443,119 @@ function EverySelect({ value, onChange, label }: { value: number; onChange: (n: 
   );
 }
 
+/** The people who clean: their nights, a fair share of the jobs, the night's two parts, and what's expected. */
+function CrewEditor() {
+  const { settings, toast } = useApp();
+  const confirm = useConfirm();
+  const save = useSaveSettings();
+  const { rows, run, load } = useTable<CleaningCrewMember>('cleaning_crew');
+  const { rows: tasks, load: loadTasks } = useTable<CleaningTask>('cleaning_tasks');
+  const crew = rows.filter((c) => c.active);
+  const jobs = tasks.filter((t) => t.active);
+  const own = (c: CleaningCrewMember) => jobs.filter((t) => t.crew_id === c.id);
+  const openDays = WEEK.filter((d) => !settings.closed_days.includes(d));
+  const empty = openDays.filter((d) => !crew.some((c) => c.days.includes(d)));
+  // Jobs that aren't every day or on set days can be handed to one person each. The rest go with the night.
+  const splittable = jobs.filter((t) => !t.days?.length && t.every_days > 1);
+  const ready = crew.filter((c) => c.days.length > 0);
+
+  async function split() {
+    if (!(await confirm({ title: 'Share the jobs evenly?', body: `${splittable.length} jobs that come around less often are given to ${ready.map((c) => c.name).join(', ')}, about the same amount of work each. This replaces who has them now. Every-day jobs always go to whoever is on that night.`, confirmLabel: 'Share them evenly' }))) return;
+    const load = new Map(ready.map((c) => [c.id, 0]));
+    const picks: { id: string; crew_id: string }[] = [];
+    // A weekly job is one share, an every-2-weeks job half of one, and so on. Biggest first, always to whoever has least.
+    for (const t of [...splittable].sort((a, b) => a.every_days - b.every_days)) {
+      const [who, has] = [...load.entries()].reduce((min, e) => (e[1] < min[1] - 1e-9 ? e : min));
+      load.set(who, has + 7 / t.every_days);
+      picks.push({ id: t.id, crew_id: who });
+    }
+    const results = await Promise.all(picks.map((p) => supabase.from('cleaning_tasks').update({ crew_id: p.crew_id }).eq('id', p.id)));
+    const bad = results.find((r) => r.error);
+    if (bad) toast(errorMessage(bad.error), 'error');
+    else toast('Shared evenly');
+    loadTasks();
+  }
+
+  async function remove(c: CleaningCrewMember) {
+    const mine = own(c);
+    const results = await Promise.all([supabase.from('cleaning_crew').update({ active: false }).eq('id', c.id), ...mine.map((t) => supabase.from('cleaning_tasks').update({ crew_id: null }).eq('id', t.id))]);
+    const bad = results.find((r) => r.error);
+    load();
+    loadTasks();
+    if (bad) return toast(errorMessage(bad.error), 'error');
+    toast(`${c.name} is off the cleaning crew`, 'ok', {
+      undo: async () => {
+        await Promise.all([supabase.from('cleaning_crew').update({ active: true }).eq('id', c.id), ...mine.map((t) => supabase.from('cleaning_tasks').update({ crew_id: c.id }).eq('id', t.id))]);
+        load();
+        loadTasks();
+      },
+    });
+  }
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <SectionIntro title="Who’s on the cleaning crew">Add each person and tap the nights they clean. Once someone is on the crew, the Cleaning Hub shows each night’s jobs by person.</SectionIntro>
+        <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their nights.`)} />
+        <ul className="crew-edit">
+          {crew.map((c) => (
+            <li key={c.id}>
+              <div className="row-gap">
+                <InlineText label="Name" value={c.name} onSave={(name) => run(supabase.from('cleaning_crew').update({ name }).eq('id', c.id))} />
+                <button type="button" className="icon-btn" aria-label={`Take ${c.name} off the crew`} onClick={() => remove(c)}><Icon name="x" size={18} /></button>
+              </div>
+              <DayPicker label={`Nights ${c.name} cleans`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
+              <small className={c.days.length ? 'muted' : 'text-warn'}>
+                {c.days.length ? `Cleans ${daysLabel(c.days)}. ` : 'Tap at least one night. '}
+                {own(c).length > 0 && `Own jobs: ${own(c).map((t) => t.name).join(', ')}.`}
+              </small>
+            </li>
+          ))}
+        </ul>
+        {crew.length > 0 && empty.length > 0 && <p className="text-warn small">Nobody cleans on: {empty.map((d) => WEEKDAYS[d]).join(', ')}.</p>}
+      </section>
+
+      <section className="card">
+        <SectionIntro title="Share the jobs evenly">
+          Every-day jobs go to whoever is on that night (split between them if there’s more than one). Jobs that come around less often can each have their own person. You can change any job by hand in Setup → Cleaning jobs.
+        </SectionIntro>
+        <button type="button" className="btn btn-primary" onClick={split} disabled={ready.length === 0 || splittable.length === 0}>Share {splittable.length} jobs evenly</button>
+        {ready.length === 0 && <p className="muted small">Add people and their nights first.</p>}
+      </section>
+
+      <section className="card">
+        <SectionIntro title="The night’s two parts">Each job can go in the first part or the second part (Setup → Cleaning jobs, then the pencil).</SectionIntro>
+        <div className="field-row">
+          <label className="field"><span>Cleaning starts</span><input type="time" value={settings.cleaning_start} onChange={(e) => e.target.value && save({ cleaning_start: e.target.value })} /></label>
+          <label className="field"><span>Main focus until close starts</span><input type="time" value={settings.cleaning_focus_start} onChange={(e) => e.target.value && save({ cleaning_focus_start: e.target.value })} /></label>
+        </div>
+        <p className="muted small">{blockLabel(settings, 1)}, then {blockLabel(settings, 2)}.</p>
+      </section>
+
+      <section className="card">
+        <SectionIntro title="Expectations and consequences">The whole team can read this on the Cleaning Hub once someone is on the crew. Leave a box empty to leave it out.</SectionIntro>
+        <SettingText label="What’s expected" value={settings.cleaning_expectations} onSave={(cleaning_expectations) => save({ cleaning_expectations })} />
+        <SettingText label="If it doesn’t get done" value={settings.cleaning_consequences} onSave={(cleaning_consequences) => save({ cleaning_consequences })} />
+        <div className="row-between wrap">
+          <span><strong>Goal: % of their jobs done</strong><br /><small className="muted">Below this, the crew record marks them. Only directors and admins see the record.</small></span>
+          <PointInput value={settings.cleaning_goal} label="Goal, percent of jobs done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SettingText({ label, value, onSave }: { label: string; value: string; onSave: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value.trim() && onSave(text.trim())} />
+    </label>
+  );
+}
+
 function CleaningOwnerSetting() {
   const { settings, shiftNames } = useApp();
   const save = useSaveSettings();
@@ -1602,12 +1717,16 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
   const [every, setEvery] = useState(task.every_days);
   const [days, setDays] = useState<number[]>(task.days ?? []);
   const [onLists, setOnLists] = useState<string[]>(task.checklist_ids ?? []);
+  const { settings } = useApp();
+  const { rows: people } = useTable<CleaningCrewMember>('cleaning_crew');
+  const [crewId, setCrewId] = useState(task.crew_id ?? '');
+  const [block, setBlock] = useState<'0' | '1' | '2'>(task.time_block ? (String(task.time_block) as '1' | '2') : '0');
   const never = when === 'days' && days.length ? lists.filter((l) => onLists.includes(l.id) && l.days?.length && !l.days.some((d) => days.includes(d))) : [];
   const [saving, setSaving] = useState(false);
   async function save() {
     if (when === 'days' && !days.length) return toast('Pick at least one day', 'error');
     setSaving(true);
-    const { error } = await supabase.from('cleaning_tasks').update({ area: area.trim() || task.area, instructions: instructions.trim() || null, every_days: every, days: when === 'days' ? days : [], checklist_ids: onLists }).eq('id', task.id);
+    const { error } = await supabase.from('cleaning_tasks').update({ area: area.trim() || task.area, instructions: instructions.trim() || null, every_days: every, days: when === 'days' ? days : [], checklist_ids: onLists, crew_id: crewId || null, time_block: block === '0' ? null : Number(block) }).eq('id', task.id);
     setSaving(false);
     if (error) return toast(errorMessage(error), 'error');
     toast('Saved');
@@ -1623,6 +1742,14 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
             <small className="muted">{days.length ? `Due on: ${daysLabel(days)}.` : 'Tap the days it needs doing.'}</small>
           </div>
         )}
+        <label className="field">
+          <span>Whose job is it</span>
+          <select value={crewId} onChange={(e) => setCrewId(e.target.value)}>
+            <option value="">Whoever is on that night</option>
+            {people.filter((c) => c.active || c.id === crewId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <Segmented label="Part of the night" value={block} options={[['0', 'Any time'], ['1', blockLabel(settings, 1)], ['2', blockLabel(settings, 2)]]} onChange={setBlock} />
         <div className="field">
           <span>Show it on these checklists</span>
           <div className="chips" role="group" aria-label="Checklists this job shows on">

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { useApp } from './app';
-import { addDays } from './dates';
+import { addDays, formatClock } from './dates';
 import { daysLabel, runsOn } from './days';
-import type { AppSettings, CleaningLog, CleaningTask } from './types';
+import type { AppSettings, CleaningCrewMember, CleaningLog, CleaningTask } from './types';
 
 export type CleanStatus = 'overdue' | 'due' | 'done' | 'later';
 
@@ -35,6 +35,10 @@ export function everyLabel(days: number) {
 /** "Mondays" or "Every week". */
 export const whenLabel = (t: CleaningTask) => (t.days?.length ? daysLabel(t.days) : everyLabel(t.every_days));
 
+/** "6:00 PM to 8:00 PM" and "8:00 PM to close". */
+export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_focus_start'>, block: 1 | 2) =>
+  block === 1 ? `${formatClock(s.cleaning_start)} to ${formatClock(s.cleaning_focus_start)}` : `${formatClock(s.cleaning_focus_start)} to close`;
+
 export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_owner'>) => (s.cleaning_owner === 'closing' ? 'Closing Lead Cleaning Hub' : 'Cleaning Hub');
 
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
@@ -47,6 +51,7 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   const owner = settings.cleaning_owner === 'closing' ? shiftNames[shiftNames.length - 1] : undefined;
   const [tasks, setTasks] = useState<CleaningTask[]>([]);
   const [logs, setLogs] = useState<CleaningLog[]>([]);
+  const [crew, setCrew] = useState<CleaningCrewMember[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
     let q = supabase.from('cleaning_tasks').select('*');
@@ -58,13 +63,14 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
       if (ids) lq = lq.in('task_id', ids);
       return ((await lq.order('done_on', { ascending: false }).limit(4000)).data as CleaningLog[] | null) ?? [];
     };
+    const getCrew = async () => setCrew(((await supabase.from('cleaning_crew').select('*').eq('active', true).order('sort_order').order('name')).data as CleaningCrewMember[] | null) ?? []);
     if (attachedOnly) {
       const mine = (await getTasks()).filter((t) => t.checklist_ids?.length);
-      const l = await getLogs(mine.map((t) => t.id));
+      const [l] = await Promise.all([getLogs(mine.map((t) => t.id)), getCrew()]);
       setTasks(mine);
       setLogs(l);
     } else {
-      const [t, l] = await Promise.all([getTasks(), getLogs()]);
+      const [t, l] = await Promise.all([getTasks(), getLogs(), getCrew()]);
       setTasks(t);
       setLogs(l);
     }
@@ -73,7 +79,7 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   useEffect(() => {
     load();
   }, [load]);
-  useRealtime(['cleaning_tasks', 'cleaning_logs'], load);
+  useRealtime(['cleaning_tasks', 'cleaning_logs', 'cleaning_crew'], load);
 
   const items = useMemo<CleanItem[]>(
     () =>
@@ -89,17 +95,26 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
           while (!runsOn(task.days, next)) next = addDays(next, 1);
           return { task, status: next === today ? 'due' : 'later', last, dueOn: next, overdueDays: 0 };
         }
-        if (!last) return { task, status: 'due', last, dueOn: today, overdueDays: 0 };
-        const next = addDays(last.done_on, task.every_days);
+        // Someone's own job waits for their first night on or after the day it's due.
+        const nights = crew.find((c) => c.id === task.crew_id)?.days;
+        const onTheirNight = (d: string) => {
+          while (!runsOn(nights, d)) d = addDays(d, 1);
+          return d;
+        };
+        if (!last) {
+          const first = onTheirNight(today);
+          return { task, status: first === today ? 'due' : 'later', last, dueOn: first, overdueDays: 0 };
+        }
+        const next = onTheirNight(addDays(last.done_on, task.every_days));
         if (next > today) return { task, status: 'later', last, dueOn: next, overdueDays: 0 };
         const late = dayDiff(next, today);
         // A daily job is simply due today; missing yesterday isn't something to act on now.
         return { task, status: late > 0 && task.every_days > 1 ? 'overdue' : 'due', last, dueOn: today, overdueDays: task.every_days > 1 ? late : 0 };
       }),
-    [tasks, logs, today, owner],
+    [tasks, logs, today, owner, crew],
   );
 
-  return { tasks, logs, items, loading, reload: load };
+  return { tasks, logs, items, crew, loading, reload: load };
 }
 
 /** What's left today for a shift (or every shift when none given). */

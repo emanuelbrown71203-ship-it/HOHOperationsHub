@@ -214,10 +214,23 @@ export interface CleaningTask {
   shift: string;
   /** Certain days of the week (0 = Sunday); empty = every `every_days` days. */
   days?: number[];
+  /** Whose job it is; empty = shared by whoever is on that night. */
+  crew_id?: string | null;
+  /** 1 = the first part of the night, 2 = the second part, until close. */
+  time_block?: 1 | 2 | null;
   /** The HOH Lead checklists it also shows on. */
   checklist_ids?: string[];
   requires_photo: boolean;
   instructions: string | null;
+  sort_order: number;
+  active: boolean;
+}
+
+/** Someone on the cleaning crew, and the nights they clean. */
+export interface CleaningCrewMember {
+  id: string;
+  name: string;
+  days: number[];
   sort_order: number;
   active: boolean;
 }
@@ -368,6 +381,14 @@ export interface AppSettings {
   show_rated_lead: boolean;
   /** closing: all cleaning belongs to the closing lead. shifts: each job goes by its own shift. */
   cleaning_owner: 'closing' | 'shifts';
+  /** The cleaning crew's night: first part from here… */
+  cleaning_start: string;
+  /** …and the main part from here to close. */
+  cleaning_focus_start: string;
+  /** Share of their jobs (%) each person is expected to get done. */
+  cleaning_goal: number;
+  cleaning_expectations: string;
+  cleaning_consequences: string;
   /** The Waste Log asks whether each entry is already entered on the back end. */
   waste_ask_back_end: boolean;
   /** Points a HOH Lead earns for each thing their shift gets done. */
@@ -420,6 +441,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   show_rated_lead: true,
   cleaning_owner: 'closing',
   waste_ask_back_end: true,
+  cleaning_start: '18:00',
+  cleaning_focus_start: '20:00',
+  cleaning_goal: 90,
+  cleaning_expectations: 'Finish every job on your list on your nights, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.',
+  cleaning_consequences: 'If the jobs aren’t done consistently or aren’t done well, you’ll be taken off the cleaning crew.',
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],

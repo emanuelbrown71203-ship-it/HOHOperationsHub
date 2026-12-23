@@ -19,7 +19,7 @@ export default function ChecklistDetail() {
   const [params, setParams] = useSearchParams();
   const { today, ensureActor, actorLeadId, toast, session, isManager } = useApp();
   const date = params.get('date') || today;
-  const { progress, otherDays, loading, reload } = useChecklists(date);
+  const { progress, crew, otherDays, loading, reload } = useChecklists(date);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const confirm = useConfirm();
 
@@ -199,7 +199,7 @@ export default function ChecklistDetail() {
           })}
         </ul>
       )}
-      {p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} date={date} reload={reload} />}
+      {p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} reload={reload} />}
     </div>
   );
 }

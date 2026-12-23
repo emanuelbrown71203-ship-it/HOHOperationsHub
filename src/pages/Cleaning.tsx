@@ -5,15 +5,17 @@ import { formatDay } from '../lib/dates';
 import { cleaningHubName, leftToday, onShift, useCleaning, type CleanItem } from '../lib/useCleaning';
 import Icon from '../components/Icon';
 import Fold from '../components/Fold';
+import { CrewExpectations, CrewRecord, useCleaningPeople } from '../components/CleaningCrew';
 import { CleanRow, CleanSheet, useCleanActions } from '../components/CleanJobs';
 import { celebrate } from '../components/Celebrate';
 
 const ALL = 'all';
 
 export default function Cleaning() {
-  const { today, shift, shiftNames, isAdmin, settings } = useApp();
+  const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
-  const { items, logs, loading, reload } = useCleaning(today);
+  const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
+  const personFor = useCleaningPeople(today, crew);
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
   const [open, setOpen] = useState<CleanItem | null>(null);
@@ -33,7 +35,10 @@ export default function Cleaning() {
   const later = shown.filter((i) => i.status === 'later').sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const left = overdue.length + due.length;
   const todayTotal = left + done.length;
-  const areas = [...new Set(due.map((i) => i.task.area))];
+  // With a cleaning crew, tonight's jobs are grouped by person (their first part of the night first); without one, by area.
+  const groupOf = (i: CleanItem) => (crew.length ? personFor(i.task) ?? 'Nobody on tonight' : i.task.area);
+  const groups = [...new Set(due.map(groupOf))].sort((a, b) => (crew.length ? crew.findIndex((c) => c.name === a) - crew.findIndex((c) => c.name === b) : 0));
+  const inGroup = (g: string) => due.filter((i) => groupOf(i) === g).sort((a, b) => (crew.length ? (a.task.time_block ?? 3) - (b.task.time_block ?? 3) : 0));
 
   const setScope = (s: string) => {
     const next = new URLSearchParams(params);
@@ -42,7 +47,7 @@ export default function Cleaning() {
   };
 
   const row = (i: CleanItem) => (
-    <CleanRow key={i.task.id} item={i} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
+    <CleanRow key={i.task.id} item={i} person={personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
   );
 
   return (
@@ -90,10 +95,10 @@ export default function Cleaning() {
             </section>
           )}
 
-          {areas.map((a) => (
+          {groups.map((a) => (
             <section key={a} className="card clean-group">
               <h2 className="clean-group-title"><span className="dot" />{a}</h2>
-              <ul className="clean-list">{due.filter((i) => i.task.area === a).map(row)}</ul>
+              <ul className="clean-list">{inGroup(a).map(row)}</ul>
             </section>
           ))}
 
@@ -111,6 +116,9 @@ export default function Cleaning() {
           )}
         </>
       )}
+
+      {crew.length > 0 && <CrewExpectations />}
+      {canSchedule && crew.length > 0 && !loading && <CrewRecord crew={crew} logs={logs} tasks={tasks} today={today} />}
 
       {photoInput}
 
