@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useChecklists } from '../lib/useChecklists';
+import { daysLabel } from '../lib/days';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock, formatDay, formatTime } from '../lib/dates';
 import type { ChecklistCheck, ChecklistItem } from '../lib/types';
@@ -17,7 +18,7 @@ export default function ChecklistDetail() {
   const [params, setParams] = useSearchParams();
   const { today, ensureActor, actorLeadId, toast, session, isManager } = useApp();
   const date = params.get('date') || today;
-  const { progress, loading, reload } = useChecklists(date);
+  const { progress, otherDays, loading, reload } = useChecklists(date);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const confirm = useConfirm();
 
@@ -81,6 +82,19 @@ export default function ChecklistDetail() {
 
   if (loading) return <div className="page sec-checklists"><div className="spinner" /></div>;
   if (!p) {
+    const other = otherDays.find((t) => t.id === id);
+    if (other) {
+      return (
+        <div className="page narrow sec-checklists">
+          <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
+          <div className="page-head">
+            <h1>{other.name}</h1>
+            <DateNav date={date} today={today} onChange={(d) => setParams({ date: d }, { replace: true })} />
+          </div>
+          <div className="empty">Nothing on this checklist for {date === today ? 'today' : formatDay(date)}.{other.days?.length ? ` It shows on: ${daysLabel(other.days)}.` : ''}</div>
+        </div>
+      );
+    }
     return (
       <div className="page sec-checklists">
         <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
@@ -109,6 +123,7 @@ export default function ChecklistDetail() {
     }
     headingAt.set(i, { time: t, count, left });
   });
+  const dayTag = (it: ChecklistItem) => p.template.frequency !== 'weekly' && !!it.days?.length && <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(it.days)}</span>;
   const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
   return (
@@ -124,7 +139,7 @@ export default function ChecklistDetail() {
         <div>
           <span className="shift-tag">
             {p.template.shift === 'Any' ? 'Any shift' : `${p.template.shift} shift`}
-            {p.template.frequency === 'weekly' && ` · Weekly (week of ${formatDay(p.period)})`}
+            {p.template.frequency === 'weekly' ? ` · Weekly (week of ${formatDay(p.period)})` : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}
           </span>
           <strong className="summary-title">{complete ? 'All done!' : `${p.done} of ${p.total} complete`}</strong>
           <span className="muted small">{date !== today ? 'Viewing a past day' : complete ? 'Nice work, team.' : 'Tap a task when it’s done.'}</span>
@@ -152,7 +167,7 @@ export default function ChecklistDetail() {
                   <div className="check-row needs-photo">
                     <span className="checkbox"><Icon name="camera" size={16} /></span>
                     <span className="check-text">
-                      <span className="check-label">{item.label}</span>
+                      <span className="check-label">{item.label} {dayTag(item)}</span>
                       {item.details && <span className="check-details">{item.details}</span>}
                       <span className="check-meta photo-note">Photo required</span>
                     </span>
@@ -167,7 +182,7 @@ export default function ChecklistDetail() {
                 >
                   <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
                   <span className="check-text">
-                    <span className="check-label">{item.label}</span>
+                    <span className="check-label">{item.label} {dayTag(item)}</span>
                     {item.details && <span className="check-details">{item.details}</span>}
                     {check && (
                       <span className="check-meta">

@@ -71,7 +71,15 @@ credited to the lead who ran it.
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
 General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
 and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
-Pasting "7:00 PM Task" in the Setup builder sets the time.
+Pasting "7:00 PM Task" in the Setup builder sets the time, "Monday: Task" the day.
+**Days of the week** (1.11.0, the owner wants "a Monday closing checklist, a Tuesday closing checklist"): `days` on
+`checklist_templates` and `checklist_items` (0 = Sunday, empty = every day; ignored on weekly lists). `useChecklists` filters by the
+date and returns `otherDays`; anything already checked off that day stays visible. Helpers in `src/lib/days.ts`, `DayPicker`,
+and in Setup → Checklists the `DayPreview` card and `CopySheet`. Points use `private.daily_lists_done()`: a list counts when
+every task that shows that day is checked. Never save an empty `days` when the meaning is "no days": empty is every day.
+**Position checklists** have a typed to-do list (`position_tasks`, admins write it) next to the attached photo/PDF (1.11.0, the owner
+wants both side by side "for the time being" while they sort out which task belongs where). Check-offs go to `position_checks` per date **and
+shift**, so every shift starts fresh; they earn no lead points and aren't in the Monthly Report.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
 `src/lib/sections.ts`): `sectionOn(key)` / `offForTeam(key)` in `app.tsx`. Off means hidden from leads, team members
 and the tablet (menu, tabs, Home rows, routes via `SectionGate`, notifications in `notify`); directors and admins
@@ -127,7 +135,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0025). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0027). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

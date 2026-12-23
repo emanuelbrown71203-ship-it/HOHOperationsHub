@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { weekStart } from './dates';
+import { runsOn } from './days';
 import type { ChecklistCheck, ChecklistItem, ChecklistTemplate } from './types';
 
 export interface ChecklistProgress {
@@ -42,14 +43,23 @@ export function useChecklists(date: string) {
   }, [load]);
   useRealtime(['checklist_checks', 'checklist_templates', 'checklist_items'], load);
 
-  const progress: ChecklistProgress[] = templates.map((template) => {
-    const its = items.filter((i) => i.template_id === template.id);
+  /** Checklists that are kept for other days of the week. */
+  const otherDays: ChecklistTemplate[] = [];
+  const progress: ChecklistProgress[] = templates.flatMap((template) => {
+    const all = items.filter((i) => i.template_id === template.id);
     const period = periodFor(template.frequency, date);
     const map = new Map<string, ChecklistCheck>();
     for (const c of checks) if (c.template_id === template.id && c.check_date === period) map.set(c.item_id, c);
+    // Only what belongs on this day, plus anything already checked off then (days may have been changed since).
+    const daily = template.frequency !== 'weekly';
+    const its = daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all;
+    if (daily && ((!runsOn(template.days, date) && map.size === 0) || (all.length > 0 && its.length === 0))) {
+      otherDays.push(template);
+      return [];
+    }
     const done = its.filter((i) => map.has(i.id)).length;
-    return { template, items: its, checks: map, done, total: its.length, period };
+    return [{ template, items: its, checks: map, done, total: its.length, period }];
   });
 
-  return { progress, loading, reload: load };
+  return { progress, otherDays, loading, reload: load };
 }

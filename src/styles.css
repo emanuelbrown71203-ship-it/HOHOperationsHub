@@ -1655,3 +1655,17 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .scroll-target { scroll-margin-top: 84px; }
 .other-shift { flex-wrap: wrap; font-size: 0.95rem; color: var(--ink); }
 .other-shift > span { flex: 1 1 200px; }
+
+/* Checklists and tasks that show only on certain days */
+.day-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--sec) 14%, transparent); color: var(--sec); font-size: 0.76rem; font-weight: 750; white-space: nowrap; vertical-align: middle; }
+.other-days { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--muted); font-size: 0.92rem; }
+.other-days .icon { flex: none; margin-top: 3px; }
+.day-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 24px; margin-top: 10px; }
+.day-preview ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.photo-chip.chip-never { background: var(--danger-soft); color: var(--danger); }
+
+/* A position's to-do list with the photo of the paper checklist next to it (below it on phones) */
+.position-split { display: grid; gap: 22px; align-items: start; }
+@media (min-width: 860px) { .position-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.list-card-top { flex-wrap: wrap; }
+.list-card-top .pill { margin-left: 0; }

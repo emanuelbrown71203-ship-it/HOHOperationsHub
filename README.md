@@ -8,6 +8,8 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 
 - **Home**: for anyone allowed to see lead scores, the **lead score record comes first** (store average, each HOH Lead's last-30-day score, the latest rating). Then the current shift (AM or PM), the **focus of the week**, **shoutouts** for HOH Leads, the shift handoff status, and pinned kitchen notes.
 - **Shift handoff**: each shift rates the one before it. A strip at the top shows who rates whom (Mon PM ← Tue AM ← Tue PM), then two numbered steps: **1. When you come in**, rate how the shift before left the kitchen (1 to 5 stars, credited to the HOH Lead who ran that shift); **2. Before you leave**, take pictures (required) and leave notes for the next shift. Shifts are always named by day and shift. Closed days are skipped (Setup → Store name & shift times), and the lead's name can be left off the rating card (Setup → Shift ratings).
+- **Position to-do lists**: each position has a typed to-do list next to the photo or PDF of its paper checklist (Setup → Position checklists). It starts fresh every shift.
+- **Checklists by day**: a whole checklist (Monday Closing) or a single task can show only on certain days (Setup → Checklists). "Make a copy" builds a version for chosen days and can take over from the original on those days; pasting "Monday: Clean the hoods" sets a task's day; "What shows on each day" previews any day.
 - **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
 - **Kitchen notes**: notes on any equipment (or the kitchen in general), with an optional photo, pinned on Home until someone marks them fixed.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
@@ -128,6 +130,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
 - `0015_points_and_waste_photos.sql`: lead points per shift, point values, and photos on waste entries (required at close)
 - `0023_waste_count_photo_and_note.sql`: the "not Shared Table" notice and one picture of all the night's waste 
+- `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
+- `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead
 - `0024_waste_item_photo_at_close.sql`: a photo with every closing-shift item is required again, with its own switch
 - `0016_leaderboard.sql`: top-5 leaderboard (never last place) and your own points

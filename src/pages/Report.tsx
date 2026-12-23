@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase } from '../lib/supabase';
 import { addDays } from '../lib/dates';
+import { dayOf, runsOn } from '../lib/days';
 import { categoryAverages, fmtAvg, monthName, monthStart, pct, prevMonth } from '../lib/useScores';
 import type { ChecklistCheck, ChecklistItem, ChecklistTemplate, CleaningLog, CleaningTask, CoachingNote, HohLead, KitchenRequest, LeadOfMonth, RatingRecord, WasteEntry } from '../lib/types';
 import { useCleaning } from '../lib/useCleaning';
@@ -104,12 +105,12 @@ export default function Report() {
         </div>
       </div>
 
-      {!d ? <div className="spinner" /> : <Body d={d} today={today} shift={shift} month={month} through={through} cats={settings.rating_categories} overdueNow={overdueNow} pv={withDefaults(settings.point_values)} />}
+      {!d ? <div className="spinner" /> : <Body d={d} today={today} shift={shift} month={month} through={through} cats={settings.rating_categories} overdueNow={overdueNow} pv={withDefaults(settings.point_values)} closedDays={settings.closed_days} />}
     </div>
   );
 }
 
-function Body({ d, today, shift, month, through, cats, overdueNow, pv }: { d: Data; today: string; shift: string; month: string; through: string; cats: string[]; overdueNow: string[]; pv: PointValues }) {
+function Body({ d, today, shift, month, through, cats, overdueNow, pv, closedDays }: { d: Data; today: string; shift: string; month: string; through: string; cats: string[]; overdueNow: string[]; pv: PointValues; closedDays: number[] }) {
   const led = d.shifts.filter((s) => !(s.shift_date === today && s.shift === shift));
   const storeAvg = avg(d.records.map((r) => r.score));
   const leadRows = d.leads
@@ -143,8 +144,15 @@ function Body({ d, today, shift, month, through, cats, overdueNow, pv }: { d: Da
   const days = Math.max(1, Math.round((new Date(through).getTime() - new Date(month).getTime()) / 86400000) + 1);
   const daily = d.templates.filter((t) => t.frequency === 'daily');
   const dailyItems = d.items.filter((i) => daily.some((t) => t.id === i.template_id));
+  // How many tasks were due over the month: each counts only on the open days it shows.
+  let dailyDue = 0;
+  for (let i = 0; i < days; i++) {
+    const date = addDays(month, i);
+    if (closedDays.includes(dayOf(date))) continue;
+    dailyDue += dailyItems.filter((it) => runsOn(it.days, date) && runsOn(daily.find((t) => t.id === it.template_id)?.days, date)).length;
+  }
   const dailyDone = d.checks.filter((c) => dailyItems.some((i) => i.id === c.item_id)).length;
-  const checklistPct = pct(dailyDone, dailyItems.length * days);
+  const checklistPct = pct(dailyDone, dailyDue);
 
   return (
     <>

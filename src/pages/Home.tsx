@@ -6,6 +6,7 @@ import { useRealtime } from '../lib/useRealtime';
 import { usePendingCount } from '../lib/usePendingCount';
 import { useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
+import { daysLabel } from '../lib/days';
 import { shiftTone } from '../lib/tone';
 import { isClosed, nextShift, previousShift, shiftName, shiftWhen } from '../lib/handoff';
 import { useSchedule } from '../lib/useSchedule';
@@ -150,7 +151,7 @@ function ShiftView() {
         done: p.done === p.total,
         icon: 'check',
         title: p.template.name,
-        sub: p.done === p.total ? 'All tasks done' : `${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : ''}`,
+        sub: p.done === p.total ? 'All tasks done' : `${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
         to: `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });

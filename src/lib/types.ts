@@ -34,6 +34,8 @@ export interface ChecklistTemplate {
   name: string;
   shift: string;
   frequency: 'daily' | 'weekly';
+  /** Days of the week it shows (0 = Sunday); empty = every day. Weekly lists show all week. */
+  days?: number[];
   sort_order: number;
   active: boolean;
 }
@@ -48,6 +50,8 @@ export interface ChecklistItem {
   requires_photo: boolean;
   /** Optional "do by" time, HH:MM(:SS) in the store's time. */
   due_time?: string | null;
+  /** Days of the week the task shows (0 = Sunday); empty = every day its checklist shows. */
+  days?: number[];
   /** Optional short how-to note shown under the task. */
   details?: string | null;
 }
@@ -294,6 +298,25 @@ export interface Position {
   description: string | null;
   sort_order: number;
   active: boolean;
+}
+
+/** One line of a position's typed to-do list. */
+export interface PositionTask {
+  id: string;
+  position_id: string;
+  label: string;
+  sort_order: number;
+  active: boolean;
+}
+
+export interface PositionCheck {
+  id: string;
+  task_id: string;
+  check_date: string;
+  shift: string;
+  checked_at: string;
+  user_id: string | null;
+  performed_by_name: string;
 }
 
 export interface PositionFile {

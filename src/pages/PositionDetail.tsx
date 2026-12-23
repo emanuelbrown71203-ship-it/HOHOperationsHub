@@ -4,16 +4,20 @@ import { usePositions } from '../lib/usePositions';
 import { isPdf, useFileUrl } from '../lib/files';
 import type { PositionFile } from '../lib/types';
 import Icon from '../components/Icon';
+import PositionTodo from '../components/PositionTodo';
 
 export default function PositionDetail() {
   const { id } = useParams();
   const { isAdmin } = useApp();
-  const { positions, filesFor, loading } = usePositions(true);
+  const { positions, filesFor, tasksFor, loading } = usePositions(true);
   const position = positions.find((p) => p.id === id);
   const files = position ? filesFor(position.id) : [];
 
+  const tasks = position ? tasksFor(position.id) : [];
+  const both = tasks.length > 0 && files.length > 0;
+
   return (
-    <div className="page narrow sec-positions">
+    <div className={`page sec-positions ${both ? '' : 'narrow'}`}>
       <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
       {loading ? (
         <div className="spinner" />
@@ -29,13 +33,21 @@ export default function PositionDetail() {
             </div>
           </div>
           {position.description && <p className="position-desc">{position.description}</p>}
-          {files.length === 0 ? (
+          {files.length === 0 && tasks.length === 0 ? (
             <div className="empty">
-              No checklist attached yet.
-              {isAdmin ? <> <Link to="/setup?tab=positions">Attach one in Setup → Position checklists.</Link></> : ' Ask an admin to attach it.'}
+              Nothing on this checklist yet.
+              {isAdmin ? <> <Link to="/setup?tab=positions">Add a to-do list or a photo in Setup → Position checklists.</Link></> : ' Ask an admin to add it.'}
             </div>
           ) : (
-            <div className="doc-list">{files.map((f) => <DocView key={f.id} file={f} />)}</div>
+            <div className={both ? 'position-split' : undefined}>
+              {tasks.length > 0 && <PositionTodo tasks={tasks} />}
+              {files.length > 0 && (
+                <section className="stack">
+                  {both && <h2 className="section-title"><Icon name="file" size={16} /> Printed checklist</h2>}
+                  <div className="doc-list">{files.map((f) => <DocView key={f.id} file={f} />)}</div>
+                </section>
+              )}
+            </div>
           )}
         </>
       )}

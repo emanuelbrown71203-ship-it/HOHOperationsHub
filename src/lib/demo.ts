@@ -247,6 +247,10 @@ function seed(): Db {
   attach(1, 'Breading', ['Sanitize table and bins', 'Sift breading every 30 min', 'Check filet temps', 'Rotate product FIFO', 'Change gloves between tasks', 'Wipe down at swap']);
   attach(2, 'Fries', ['Check oil level and color', 'Salt station stocked', 'Hold time timers on', 'Restock boxes and bags', 'Wipe the fry dump', 'Filter at swap']);
 
+  const positionTasks: Row[] = ['Sanitize table and bins', 'Sift breading', 'Restock gloves and bags', 'Wipe down for the next shift'].map((label, i) => ({
+    id: `ptask-${i + 1}`, position_id: 'pos-1', label, sort_order: i + 1, active: true, created_at: now,
+  }));
+
   // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
   for (const list of [checks, waste, handoffs, ratings]) for (const r of list) r.is_test = true;
 
@@ -259,7 +263,7 @@ function seed(): Db {
       { id: uid(), lead_id: 'lead-4', lead_name: 'Avery', message: 'Ran a spotless PM close last night. Every station was stocked and ready for AM.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 9) },
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
-    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles,
+    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [],
   };
 }
 
@@ -352,7 +356,7 @@ const actorLeadId = (leadId: string | null): string | null => {
 };
 
 /** Tables whose made-up rows (is_test) are hidden from everyone while Setup → Test data is off. */
-const TEST_TABLES = ['checklist_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries'];
+const TEST_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries'];
 const testDataShown = () => db.app_settings?.[0]?.show_test_data !== false;
 const shown = (table: string): Row[] => {
   const rows = db[table] ?? [];
@@ -390,18 +394,19 @@ function actorName(leadId: string | null): string | Result {
   return p.full_name || 'Unknown';
 }
 
-const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files'];
+const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
-const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'app_settings'];
+const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'app_settings'];
 const canChange = (t: string) => (ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
-const LOG_TABLES = ['checklist_checks', 'waste_entries', 'equipment_logs'];
+const LOG_TABLES = ['checklist_checks', 'position_checks', 'waste_entries', 'equipment_logs'];
 const DEFAULTS: Record<string, Row> = {
   hoh_leads: { active: true, sort_order: 0 },
-  checklist_templates: { shift: 'Any', frequency: 'daily', active: true, sort_order: 0 },
-  checklist_items: { active: true, sort_order: 0 },
+  checklist_templates: { shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
+  checklist_items: { days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
+  position_tasks: { active: true, sort_order: 0 },
   positions: { description: null, active: true, sort_order: 0 },
 };
 
@@ -489,6 +494,10 @@ class Query implements PromiseLike<Result> {
               return fail('duplicate key value violates unique constraint "checklist_checks_item_id_check_date_key"', '23505');
             }
           }
+          if (t === 'position_checks') {
+            row.checked_at = new Date().toISOString();
+            if (db.position_checks.some((c) => c.task_id === row.task_id && c.check_date === row.check_date && c.shift === row.shift)) return fail('duplicate key value', '23505');
+          }
           if (t === 'waste_entries') row.logged_at = new Date().toISOString();
           if (CREATED_BY_TABLES.includes(t)) row.created_by_name = me()?.full_name || 'Unknown';
           if (t === 'equipment_logs') {
@@ -560,7 +569,10 @@ class Query implements PromiseLike<Result> {
       }
       if (t === 'checklist_items') db.checklist_checks = db.checklist_checks.filter((r) => !ids.has(r.item_id));
       if (t === 'equipment') db.equipment_logs = db.equipment_logs.filter((r) => !ids.has(r.equipment_id));
-      if (t === 'positions') db.position_files = db.position_files.filter((r) => !ids.has(r.position_id));
+      if (t === 'positions') {
+        db.position_files = db.position_files.filter((r) => !ids.has(r.position_id));
+        db.position_tasks = db.position_tasks.filter((r) => !ids.has(r.position_id));
+      }
       if (t === 'hoh_leads') for (const lt of [...LOG_TABLES, 'shift_handoffs']) db[lt].forEach((r) => ids.has(r.lead_id) && (r.lead_id = null));
       persist();
       emit(t);

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
-import { formatClock } from '../lib/dates';
+import { addDays, formatClock } from '../lib/dates';
+import type { PositionTask } from '../lib/types';
 import {
   ROLE_LABELS,
   GUEST_ACCESS_LABELS,
@@ -21,10 +22,13 @@ import {
   type WasteItem,
 } from '../lib/types';
 import Icon, { type IconName } from '../components/Icon';
+import DayPicker from '../components/DayPicker';
+import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib/days';
+import { useChecklists } from '../lib/useChecklists';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
-import { usePositions } from '../lib/usePositions';
+import { positionSummary, usePositions } from '../lib/usePositions';
 import { accountAction } from '../lib/passkeys';
 import { teamLink } from '../lib/guest';
 import { removeFiles, uploadFile } from '../lib/files';
@@ -108,7 +112,7 @@ export default function Setup() {
       title: 'Daily work',
       pages: [
         { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, do-by times, how-to notes, photo tasks', icon: 'check' },
-        { key: 'positions', label: 'Position checklists', hint: 'The printed checklist for each position', icon: 'file' },
+        { key: 'positions', label: 'Position checklists', hint: 'A to-do list and photo for each position', icon: 'file' },
         { key: 'cleaning', label: 'Cleaning jobs', hint: 'Jobs for the Cleaning Hub: area, how often, which shift, photo or not', icon: 'broom' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
@@ -788,8 +792,6 @@ function ShiftsEditor() {
   );
 }
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 function ClosedDaysEditor() {
   const { settings } = useApp();
   const save = useSaveSettings();
@@ -930,9 +932,11 @@ function ChecklistsEditor() {
   const current = templates.find((t) => t.id === selected) ?? templates.find((t) => t.active) ?? templates[0] ?? null;
 
   return (
+    <div className="stack">
+    <DayPreview />
     <div className="two-col setup-cols">
       <section className="card">
-        <SectionIntro title="HOH Lead checklists">The few checklists the HOH Lead must complete in the app. Pick one to edit it. Changes save as you go.</SectionIntro>
+        <SectionIntro title="HOH Lead checklists">The few checklists the HOH Lead must complete in the app. Pick one to edit it, and choose which days it shows. Changes save as you go.</SectionIntro>
         <AddRow
           placeholder="New checklist name"
           onAdd={async (name) => {
@@ -952,7 +956,7 @@ function ChecklistsEditor() {
               <button className={`pick ${current?.id === t.id ? 'on' : ''} ${t.active ? '' : 'inactive'}`} onClick={() => setSelected(t.id)}>
                 <span>{t.name}</span>
                 <span className="muted small">
-                  {t.shift === 'Any' ? 'Any shift' : t.shift} · {t.frequency === 'weekly' ? 'Weekly' : 'Daily'}
+                  {t.shift === 'Any' ? 'Any shift' : t.shift} · {t.frequency === 'weekly' ? 'Weekly' : daysLabel(t.days)}
                   {t.active ? '' : ' · hidden'}
                 </span>
               </button>
@@ -964,6 +968,44 @@ function ChecklistsEditor() {
 
       {current && <TemplateEditor key={current.id} template={current} onChanged={() => run(Promise.resolve({ error: null }))} onCreated={setSelected} />}
     </div>
+    </div>
+  );
+}
+
+/** Pick a day and see exactly which checklists the team gets, so day settings can be checked at a glance. */
+function DayPreview() {
+  const { today, shiftNames, settings } = useApp();
+  const [day, setDay] = useState(dayOf(today));
+  const date = addDays(today, (day - dayOf(today) + 7) % 7);
+  const { progress, loading } = useChecklists(date);
+  const lists = progress.filter((p) => p.total > 0);
+  const groups = [...shiftNames, 'Any'].map((s) => ({ s, rows: lists.filter((p) => (shiftNames.includes(p.template.shift) ? p.template.shift : 'Any') === s) })).filter((g) => g.rows.length);
+  return (
+    <section className="card">
+      <SectionIntro title="What shows on each day">Tap a day to see the checklists your team gets that day.</SectionIntro>
+      <div className="chips day-picker" role="group" aria-label="Day to look at">
+        {WEEK.filter((d) => !settings.closed_days.includes(d)).map((d) => (
+          <button key={d} type="button" className={`chip ${d === day ? 'on' : ''}`} aria-pressed={d === day} onClick={() => setDay(d)}>{WEEKDAYS[d]}{d === dayOf(today) ? ' (today)' : ''}</button>
+        ))}
+      </div>
+      {loading ? <div className="spinner" /> : groups.length === 0 ? <p className="muted">No checklists on {WEEKDAYS[day]}s.</p> : (
+        <div className="day-preview">
+          {groups.map((g) => (
+            <div key={g.s}>
+              <span className="eyebrow">{g.s === 'Any' ? 'Any shift' : `${g.s} shift`}</span>
+              <ul>
+                {g.rows.map((p) => (
+                  <li key={p.template.id}>
+                    <strong>{p.template.name}</strong>
+                    <span className="muted small"> {p.total} task{p.total === 1 ? '' : 's'}{p.template.frequency === 'weekly' ? ' · any day this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -988,6 +1030,11 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState(false);
   const [editing, setEditing] = useState<ChecklistItem | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const weekly = template.frequency === 'weekly';
+  const days = template.days ?? [];
+  const repeats = weekly ? 'weekly' : days.length || picking ? 'days' : 'daily';
 
   async function updateTemplate(patch: Partial<ChecklistTemplate>) {
     const { error } = await supabase.from('checklist_templates').update(patch).eq('id', template.id);
@@ -998,11 +1045,11 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
   /** One task per line, so a whole list can be typed or pasted in one go. */
   async function addTasks(e: FormEvent) {
     e.preventDefault();
-    const tasks = text.split('\n').map(parseTaskLine).filter((t) => t.label);
+    const tasks = text.split('\n').map((l) => parseTaskLine(l, !weekly)).filter((t) => t.label);
     if (tasks.length === 0) return;
     const start = nextOrder(rows);
     const ok = await run(
-      supabase.from('checklist_items').insert(tasks.map((t, i) => ({ template_id: template.id, label: t.label, due_time: t.due_time, requires_photo: photo, sort_order: start + i }))),
+      supabase.from('checklist_items').insert(tasks.map((t, i) => ({ template_id: template.id, label: t.label, due_time: t.due_time, days: t.days, requires_photo: photo, sort_order: start + i }))),
       tasks.length > 1 ? `Added ${tasks.length} tasks` : undefined,
     );
     if (ok) setText('');
@@ -1029,19 +1076,8 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
     });
   }
 
-  async function duplicate() {
-    const { data, error } = await supabase
-      .from('checklist_templates')
-      .insert({ name: `${template.name} (copy)`, shift: template.shift, frequency: template.frequency, sort_order: template.sort_order + 1 })
-      .select()
-      .single();
-    if (error || !data) return toast(errorMessage(error), 'error');
-    const id = (data as ChecklistTemplate).id;
-    if (items.length) await supabase.from('checklist_items').insert(items.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, sort_order: i.sort_order })));
-    toast('Copied. Rename it and change the shift.');
-    onChanged();
-    onCreated(id);
-  }
+  /** A task kept for days its checklist isn't on would never be seen. */
+  const neverShows = (it: ChecklistItem) => !!it.days?.length && days.length > 0 && !it.days.some((d) => days.includes(d));
 
   const shiftOptions = [...new Set([...shiftNames, 'Any', template.shift])].map((s) => [s, s === 'Any' ? 'Any shift' : s] as [string, string]);
 
@@ -1053,8 +1089,28 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
       </label>
       <div className="field-row">
         <Segmented label="Shift" value={template.shift} options={shiftOptions} onChange={(shift) => updateTemplate({ shift })} />
-        <Segmented label="Repeats" value={template.frequency} options={[['daily', 'Every day'], ['weekly', 'Every week']]} onChange={(frequency) => updateTemplate({ frequency })} />
+        <Segmented
+          label="Shows"
+          value={repeats}
+          options={[['daily', 'Every day'], ['days', 'Certain days'], ['weekly', 'Weekly']]}
+          onChange={(v) => {
+            setPicking(v === 'days');
+            if (v === 'days') { if (weekly) updateTemplate({ frequency: 'daily', days: [] }); } else updateTemplate({ frequency: v, days: [] });
+          }}
+        />
       </div>
+      {repeats === 'days' && (
+        <div className="field">
+          <span>Which days</span>
+          <DayPicker
+            label="Days this checklist shows"
+            value={days}
+            onChange={(next) => (next.length ? updateTemplate({ days: next }) : toast('Keep at least one day, or choose “Every day” or hide the checklist', 'error'))}
+          />
+          <small className="muted">{days.length ? `Shows on: ${daysLabel(days)}. The team doesn’t see it on other days.` : 'Tap the days it should show. Until you pick one, it still shows every day.'}</small>
+        </div>
+      )}
+      {weekly && <p className="muted small">Shows all week, and starts over every Monday.</p>}
 
       <h3>Tasks {items.length > 0 && <span className="muted small">({items.length})</span>}</h3>
       {items.length === 0 ? (
@@ -1075,6 +1131,11 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
                   <Icon name="clock" size={16} />
                   {it.due_time ? `By ${formatClock(it.due_time)}${it.details ? ' · note' : ''}` : it.details ? 'Has a note' : 'Time & note'}
                 </button>
+                {!weekly && (
+                  <button type="button" className={`photo-chip ${it.days?.length ? 'on' : ''} ${neverShows(it) ? 'chip-never' : ''}`} title="Choose which days this task shows" onClick={() => setEditing(it)}>
+                    <Icon name="calendar" size={16} /> {neverShows(it) ? `${daysLabel(it.days)}: never shows` : it.days?.length ? daysLabel(it.days) : 'Every day'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`photo-chip ${it.requires_photo ? 'on' : ''}`}
@@ -1102,7 +1163,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
               e.currentTarget.form?.requestSubmit();
             }
           }}
-          placeholder={'Type a task and press Enter.\nOr paste a whole list, one task per line.\nStart a line with a time (7:00 PM …) to set when it’s due.'}
+          placeholder={'Type a task and press Enter.\nOr paste a whole list, one task per line.\nStart a line with a time (7:00 PM …) to set when it’s due.\nStart it with a day (Monday: …) to show it only that day.'}
           aria-label="New tasks, one per line"
         />
         <div className="row-between wrap">
@@ -1117,7 +1178,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
 
       <div className="builder-foot">
         <ActiveToggle active={template.active} onChange={(active) => updateTemplate({ active })} />
-        <button className="btn btn-ghost btn-sm" onClick={duplicate}><Icon name="copy" size={16} /> Make a copy</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setCopying(true)}><Icon name="copy" size={16} /> Make a copy</button>
         <button
           className="btn btn-ghost btn-sm text-danger"
           onClick={async () => {
@@ -1131,14 +1192,100 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
           <Icon name="trash" size={16} /> Delete
         </button>
       </div>
-      {editing && <TaskSheet item={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {copying && <CopySheet template={template} items={items} onClose={() => setCopying(false)} onCopied={(id) => { setCopying(false); onChanged(); onCreated(id); }} />}
+      {editing && <TaskSheet item={editing} template={template} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </section>
   );
 }
 
+/** Copy a checklist, for example to make a Monday version of the closing list. */
+function CopySheet({ template, items, onClose, onCopied }: { template: ChecklistTemplate; items: ChecklistItem[]; onClose: () => void; onCopied: (id: string) => void }) {
+  const { toast, settings } = useApp();
+  const weekly = template.frequency === 'weekly';
+  const [days, setDays] = useState<number[]>([]);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [replace, setReplace] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const base = template.name.replace(/\s*\(copy\)$/i, '');
+  const name = typed ?? (days.length === 1 ? `${WEEKDAYS[days[0]]} ${base}` : `${base} (copy)`);
+  const now = template.days?.length ? template.days : WEEK.filter((d) => !settings.closed_days.includes(d));
+  const left = now.filter((d) => !days.includes(d));
+  const overlap = days.length > 0 && left.length < now.length;
+
+  async function save() {
+    if (!name.trim()) return toast('Give the copy a name', 'error');
+    setSaving(true);
+    const { data, error } = await supabase
+      .from('checklist_templates')
+      .insert({ name: name.trim(), shift: template.shift, frequency: template.frequency, days, sort_order: template.sort_order + 1 })
+      .select()
+      .single();
+    if (error || !data) {
+      setSaving(false);
+      return toast(errorMessage(error), 'error');
+    }
+    const id = (data as ChecklistTemplate).id;
+    // Tasks kept for other days stay behind; on a one-day copy the day is already the checklist's.
+    const mine = items.filter((i) => !days.length || !i.days?.length || i.days.some((d) => days.includes(d)));
+    const { error: e2 } = mine.length
+      ? await supabase.from('checklist_items').insert(mine.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, days: days.length === 1 ? [] : i.days ?? [], sort_order: i.sort_order })))
+      : { error: null };
+    if (e2) {
+      setSaving(false);
+      toast(errorMessage(e2), 'error');
+      return onCopied(id); // the original is left alone, so no day loses its tasks
+    }
+    let ok = `Made “${name.trim()}”`;
+    if (overlap && replace) {
+      const { error: e3 } = await supabase.from('checklist_templates').update(left.length ? { days: inWeekOrder(left) } : { active: false }).eq('id', template.id);
+      if (e3) toast(errorMessage(e3), 'error');
+      else ok += left.length ? `. “${template.name}” now shows ${daysLabel(left)}` : `. “${template.name}” is hidden, since no days are left for it`;
+    }
+    setSaving(false);
+    toast(ok);
+    onCopied(id);
+  }
+
+  return (
+    <Modal title={`Copy “${template.name}”`} onClose={onClose}>
+      <div className="stack">
+        {!weekly && (
+          <div className="field">
+            <span>Days the copy shows</span>
+            <DayPicker label="Days the copy shows" value={days} onChange={setDays} />
+            <small className="muted">{days.length ? `Shows on: ${daysLabel(days)}.` : 'No day picked, so it shows every day.'}</small>
+          </div>
+        )}
+        <label className="field">
+          <span>Name</span>
+          <input value={name} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        {overlap && (
+          <label className={`toggle ${replace ? 'toggle-on' : ''}`}>
+            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+            <span className="toggle-track" aria-hidden="true"><span /></span>
+            <span>{replace ? `Use it instead of “${template.name}” on those days` : `Show both on those days`}</span>
+          </label>
+        )}
+        <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Copying…' : 'Make the copy'}</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** "7:00 PM Clean grill" -> time 19:00 + "Clean grill". List bullets and "1." numbering are dropped; "4 Pans of Mac" keeps its 4. */
-function parseTaskLine(line: string): { label: string; due_time: string | null } {
+function parseTaskLine(line: string, withDays: boolean): { label: string; due_time: string | null; days: number[] } {
   let label = line.replace(/^[\s\-–•*]+/, '').replace(/^\d{1,3}[.)]\s+/, '').trim();
+  let days: number[] = [];
+  const takeDays = () => {
+    if (!withDays || days.length) return;
+    const d = parseDays(label);
+    if (d.days.length && d.rest.trim()) {
+      days = d.days;
+      label = d.rest.trim();
+    }
+  };
+  takeDays();
   let due_time: string | null = null;
   const m = label.match(/^(?:by\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?(?=[\s\-–—:,]|$)[\s\-–—:,]*/i);
   if (m) {
@@ -1150,18 +1297,21 @@ function parseTaskLine(line: string): { label: string; due_time: string | null }
       label = label.slice(m[0].length).trim();
     }
   }
-  return { label, due_time };
+  takeDays();
+  return { label, due_time, days };
 }
 
-/** Do-by time and how-to note for one checklist task. */
-function TaskSheet({ item, onClose, onSaved }: { item: ChecklistItem; onClose: () => void; onSaved: () => void }) {
+/** Days, do-by time and how-to note for one checklist task. */
+function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; template: ChecklistTemplate; onClose: () => void; onSaved: () => void }) {
   const { toast } = useApp();
   const [time, setTime] = useState(item.due_time?.slice(0, 5) ?? '');
   const [note, setNote] = useState(item.details ?? '');
+  const [days, setDays] = useState<number[]>(item.days ?? []);
+  const listDays = template.days ?? [];
   const [saving, setSaving] = useState(false);
   async function save() {
     setSaving(true);
-    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null }).eq('id', item.id);
+    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null, days }).eq('id', item.id);
     setSaving(false);
     if (error) return toast(errorMessage(error), 'error');
     toast('Saved');
@@ -1170,6 +1320,16 @@ function TaskSheet({ item, onClose, onSaved }: { item: ChecklistItem; onClose: (
   return (
     <Modal title={item.label} onClose={onClose}>
       <div className="stack">
+        {template.frequency !== 'weekly' && (
+          <div className="field">
+            <span>Days this task shows</span>
+            <DayPicker label="Days this task shows" value={days} onChange={setDays} only={listDays} />
+            <small className="muted">
+              {days.length ? `Only on: ${daysLabel(days)}. ` : `No day picked, so it shows every day the checklist does${listDays.length ? ` (${daysLabel(listDays)})` : ''}. `}
+              {days.length > 0 && <button type="button" className="link-btn" onClick={() => setDays([])}>Show every day</button>}
+            </small>
+          </div>
+        )}
         <div className="field">
           <span>Do by (optional)</span>
           <div className="time-row">
@@ -1398,8 +1558,80 @@ function WasteItemsEditor() {
 /* ------------------------------------------------------------------ */
 /* Positions (attach the physical checklist)                           */
 /* ------------------------------------------------------------------ */
+function PositionTasksEditor({ positionId, tasks, reload }: { positionId: string; tasks: PositionTask[]; reload: () => Promise<void> }) {
+  const { toast } = useApp();
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function run(p: PromiseLike<{ error: unknown }>) {
+    const { error } = await p;
+    if (error) toast(errorMessage(error), 'error');
+    await reload();
+    return !error;
+  }
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const labels = text.split('\n').map((l) => l.replace(/^[\s\-–•*☐□]+/, '').replace(/^\d{1,3}[.)]\s+/, '').trim()).filter(Boolean);
+    if (!labels.length || saving) return;
+    setSaving(true);
+    const start = nextOrder(tasks);
+    if (await run(supabase.from('position_tasks').insert(labels.map((label, i) => ({ position_id: positionId, label, sort_order: start + i }))))) setText('');
+    setSaving(false);
+  }
+
+  async function move(index: number, dir: -1 | 1) {
+    const list = [...tasks];
+    const j = index + dir;
+    if (j < 0 || j >= list.length) return;
+    [list[index], list[j]] = [list[j], list[index]];
+    const results = await Promise.all(list.map((r, i) => supabase.from('position_tasks').update({ sort_order: i + 1 }).eq('id', r.id)));
+    await run(Promise.resolve({ error: results.find((r) => r.error)?.error ?? null }));
+  }
+
+  /** Hidden rather than deleted, so past check-offs stay in the record. */
+  const setActive = (t: PositionTask, active: boolean) => run(supabase.from('position_tasks').update({ active }).eq('id', t.id));
+
+  return (
+    <div className="field">
+      <span>To-do list {tasks.length > 0 && <span className="muted small">({tasks.length})</span>}</span>
+      {tasks.length > 0 && (
+        <ul className="edit-list task-list">
+          {tasks.map((t, i) => (
+            <li key={t.id}>
+              <Reorder index={i} count={tasks.length} onMove={move} />
+              <InlineText label="To-do" value={t.label} onSave={(label) => run(supabase.from('position_tasks').update({ label }).eq('id', t.id))} />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Remove ${t.label}`}
+                onClick={async () => { if (await setActive(t, false)) toast(`Removed “${t.label}”`, 'ok', { undo: async () => { await setActive(t, true); } }); }}
+              >
+                <Icon name="x" size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="task-add" onSubmit={add}>
+        <textarea
+          rows={Math.min(8, Math.max(2, text.split('\n').length))}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={'Type the to-dos, one per line.\nOr paste a whole list.'}
+          aria-label="New to-dos, one per line"
+        />
+        <div className="row-between wrap">
+          <small className="muted">The team checks these off. The list starts fresh every shift.</small>
+          <button className="btn btn-primary" disabled={!text.trim() || saving}><Icon name="plus" size={18} /> {text.trim().includes('\n') ? 'Add to-dos' : 'Add to-do'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function PositionsEditor() {
-  const { positions, filesFor, reload } = usePositions(true);
+  const { positions, filesFor, tasksFor, reload } = usePositions(true);
   const { toast } = useApp();
   const confirm = useConfirm();
   const [selected, setSelected] = useState<string | null>(null);
@@ -1446,7 +1678,7 @@ function PositionsEditor() {
   return (
     <div className="two-col setup-cols">
       <section className="card">
-        <SectionIntro title="Positions">Each kitchen position and its printed checklist. Attach a photo or PDF of the paper checklist.</SectionIntro>
+        <SectionIntro title="Positions">Pick a position, type its to-do list, and attach a photo or PDF of the paper checklist. The team sees both together.</SectionIntro>
         <AddRow
           placeholder="New position, e.g. Breading"
           onAdd={async (name) => {
@@ -1461,7 +1693,7 @@ function PositionsEditor() {
             <li key={p.id} className="pick-row">
               <button className={`pick ${current?.id === p.id ? 'on' : ''} ${p.active ? '' : 'inactive'}`} onClick={() => setSelected(p.id)}>
                 <span>{p.name}</span>
-                <span className="muted small">{filesFor(p.id).length || 'No'} file{filesFor(p.id).length === 1 ? '' : 's'}{p.active ? '' : ' · hidden'}</span>
+                <span className="muted small">{positionSummary(tasksFor(p.id).length, filesFor(p.id).length) ?? 'Nothing yet'}{p.active ? '' : ' · hidden'}</span>
               </button>
               <Reorder index={i} count={positions.length} onMove={move} />
             </li>
@@ -1487,8 +1719,9 @@ function PositionsEditor() {
               }}
             />
           </label>
+          <PositionTasksEditor positionId={current.id} tasks={tasksFor(current.id)} reload={reload} />
           <div className="field">
-            <span>Checklist files</span>
+            <span>Photo or PDF of the paper checklist</span>
             <div className="photo-grid">
               {files.map((f) => (
                 <PhotoThumb
@@ -1513,7 +1746,7 @@ function PositionsEditor() {
             <button
               className="btn btn-ghost btn-sm text-danger"
               onClick={async () => {
-                if (!(await confirm({ title: `Delete ${current.name}?`, body: 'Its attached files are removed too.', confirmLabel: 'Delete position', danger: true }))) return;
+                if (!(await confirm({ title: `Delete ${current.name}?`, body: 'Its to-do list, check-offs and attached files are removed too.', confirmLabel: 'Delete position', danger: true }))) return;
                 const paths = files.map((f) => f.path);
                 if (await run(supabase.from('positions').delete().eq('id', current.id), 'Position deleted')) await removeFiles(paths);
               }}

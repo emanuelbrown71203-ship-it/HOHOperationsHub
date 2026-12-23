@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { useChecklists } from '../lib/useChecklists';
-import { usePositions } from '../lib/usePositions';
+import { daysLabel } from '../lib/days';
+import { positionSummary, usePositions } from '../lib/usePositions';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
@@ -10,8 +11,8 @@ import Icon from '../components/Icon';
 export default function Checklists() {
   const { today, shift } = useApp();
   const [date, setDate] = useState(today);
-  const { progress, loading } = useChecklists(date);
-  const { positions, filesFor, loading: loadingPositions } = usePositions();
+  const { progress, otherDays, loading } = useChecklists(date);
+  const { positions, filesFor, tasksFor, loading: loadingPositions } = usePositions();
 
   return (
     <div className="page sec-checklists">
@@ -31,7 +32,7 @@ export default function Checklists() {
         {loading ? (
           <div className="spinner" />
         ) : progress.length === 0 ? (
-          <div className="empty">No HOH Lead checklists yet. An admin can add them in Setup → Checklists.</div>
+          <div className="empty">{otherDays.length ? 'No HOH Lead checklists on this day.' : 'No HOH Lead checklists yet. An admin can add them in Setup → Checklists.'}</div>
         ) : (
           <div className="card-list">
             {progress.map((p) => {
@@ -43,7 +44,7 @@ export default function Checklists() {
                     <div className="list-card-top">
                       <span className="shift-tag">
                         {p.template.shift === 'Any' ? 'Any shift' : `${p.template.shift} shift`}
-                        {p.template.frequency === 'weekly' && ' · Weekly'}
+                        {p.template.frequency === 'weekly' ? ' · Weekly' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}
                       </span>
                       {current && date === today && <span className="pill pill-accent">Now</span>}
                     </div>
@@ -58,12 +59,18 @@ export default function Checklists() {
             })}
           </div>
         )}
+        {!loading && otherDays.length > 0 && (
+          <p className="other-days">
+            <Icon name="calendar" size={16} />
+            <span><strong>On other days:</strong> {otherDays.map((t) => `${t.name}${t.days?.length ? ` (${daysLabel(t.days)})` : ''}`).join(' · ')}</span>
+          </p>
+        )}
       </section>
 
       <section className="stack sec-positions">
         <div>
           <h2 className="section-title"><Icon name="file" size={16} /> Position checklists</h2>
-          <p className="muted small">The printed checklist for each position, attached here so anyone can pull it up.</p>
+          <p className="muted small">The to-do list for each position, with a photo of the printed checklist next to it.</p>
         </div>
         {loadingPositions ? (
           <div className="spinner" />
@@ -72,12 +79,12 @@ export default function Checklists() {
         ) : (
           <div className="position-grid">
             {positions.map((p) => {
-              const n = filesFor(p.id).length;
+              const summary = positionSummary(tasksFor(p.id).length, filesFor(p.id).length);
               return (
                 <Link key={p.id} to={`/positions/${p.id}`} className="position-card">
                   <span className="position-initial" aria-hidden="true">{p.name.slice(0, 1)}</span>
                   <strong>{p.name}</strong>
-                  <span className={`small ${n ? 'muted' : 'text-warn'}`}>{n ? `${n} file${n > 1 ? 's' : ''} attached` : 'No checklist attached'}</span>
+                  <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{summary ?? 'Nothing here yet'}</span>
                 </Link>
               );
             })}
