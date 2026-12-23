@@ -1,5 +1,5 @@
 import iconUrl from '../assets/icon.svg';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { shiftTone } from '../lib/tone';
@@ -11,6 +11,8 @@ import { resetDemo } from '../lib/demo';
 import PasskeyNudge from './PasskeyNudge';
 import PullToRefresh from './PullToRefresh';
 import { PreviewBanner } from './ViewAs';
+import ReadFirst from './ReadFirst';
+import { useToRead } from '../lib/useAnnouncements';
 import Celebrations from './Celebrate';
 import Modal from './Modal';
 import { MoreList } from '../pages/More';
@@ -24,9 +26,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { open: requests } = useKitchenRequests();
   const { items: cleaning } = useCleaning(today);
   const cleaningLeft = tonight(cleaning.filter((i) => onShift(i.task, shift)), settings.cleaning_monthly_per_night).left;
+  const reads = useToRead();
   const openRequests = sectionOn('issues') ? requests.length : 0;
-  const badges: Record<string, number> = { '/cleaning': sectionOn('cleaning') ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests };
+  const badges: Record<string, number> = { '/cleaning': sectionOn('cleaning') ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests, '/announcements': actorName ? reads.items.length : 0 };
   const [pickerOpen, setPickerOpen] = useState(false);
+  const openPicker = useCallback(() => setPickerOpen(true), []);
   const needsLead = isKitchen && !actorName;
 
   const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, cleaningName: cleaningHubName(settings) };
@@ -151,6 +155,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <MoreList badges={badges} onNavigate={() => setMoreOpen(false)} />
         </Modal>
       )}
+      {!pickerOpen && <ReadFirst reads={reads} onNeedName={openPicker} />}
       <PullToRefresh />
       <Celebrations />
     </div>

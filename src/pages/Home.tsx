@@ -18,6 +18,9 @@ import { ScoreboardBody } from '../components/ScoreboardCard';
 import LeadOfMonthBanner from '../components/LeadOfMonth';
 import LeaderboardCard from '../components/Leaderboard';
 import { celebrate } from '../components/Celebrate';
+import { useAnnouncements, useToRead } from '../lib/useAnnouncements';
+import { useAckCount } from '../components/AckList';
+import { READ_EVENT } from '../components/ReadFirst';
 import { useExpectations } from '../lib/useExpectations';
 import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
@@ -88,29 +91,43 @@ interface Req {
   pts?: string;
 }
 
-/** Closing expectations: a card to read and acknowledge while it's due, then a slim line to read it again. */
-function ExpectationsCard() {
-  const { isKitchen, actorName } = useApp();
-  const { exp, loading, due, done, mine, visible } = useExpectations();
-  if (!visible || loading) return null;
-  if (due) {
-    return (
-      <Link to="/expectations" className="card card-link ack-card">
-        <span className="todo-icon" aria-hidden="true"><Icon name="megaphone" size={22} /></span>
-        <span className="grow">
-          <strong>{exp.title}</strong>
-          <small>What’s expected of every HOH Lead who closes. {isKitchen && !actorName ? 'Pick your name at the top, then read it and acknowledge it.' : 'Read it and acknowledge it.'}</small>
-        </span>
-        <span className="btn btn-primary btn-sm">Read and acknowledge</span>
-      </Link>
-    );
-  }
+/** What still has to be read and acknowledged; then, a slim line to read it again or, for directors, to see who has. */
+function ToReadCards() {
+  const { isKitchen, actorName, canSchedule } = useApp();
+  const { items, loading } = useToRead();
+  const { exp, due, done, mine, visible } = useExpectations();
+  const { items: posts, acksFor } = useAnnouncements();
+  const count = useAckCount();
+  if (loading) return null;
+  const up = posts.filter((a) => a.active);
+  const newest = up[0] && count(acksFor(up[0]));
   return (
-    <Link to="/expectations" className="card card-link ack-line">
-      <Icon name={done ? 'done' : 'megaphone'} size={18} />
-      <span className="grow"><strong>{exp.title}</strong> <span className="muted small">{!exp.show ? 'Only directors and admins see this until it’s turned on' : done && mine ? `${mine.performed_by_name} acknowledged ${formatDay(mine.work_date)}` : 'Read it, and see who has acknowledged'}</span></span>
-      <Icon name="chevron" size={18} />
-    </Link>
+    <>
+      {items.length > 0 && (
+        <button type="button" className="card card-link ack-card" onClick={() => window.dispatchEvent(new Event(READ_EVENT))}>
+          <span className="todo-icon" aria-hidden="true"><Icon name="megaphone" size={22} /></span>
+          <span className="grow">
+            <strong>{isKitchen && !actorName ? 'Pick your name, there’s something to read' : items.length === 1 ? items[0].title : `${items.length} things to read and acknowledge`}</strong>
+            <small>{items.length > 1 || (isKitchen && !actorName) ? items.map((i) => i.title).join(' · ') : 'Read it, then acknowledge it under your name.'}</small>
+          </span>
+          <span className="btn btn-primary btn-sm">{isKitchen && !actorName ? 'Pick your name' : 'Read and acknowledge'}</span>
+        </button>
+      )}
+      {canSchedule && (
+        <Link to="/announcements" className="card card-link ack-line">
+          <Icon name="megaphone" size={18} />
+          <span className="grow"><strong>Announcements</strong> <span className="muted small">{newest ? `“${up[0].title}”: ${newest.signed} of ${newest.total} HOH Leads have acknowledged${up.length > 1 ? ` · ${up.length} posted` : ''}` : 'Post something for your team to read and acknowledge'}</span></span>
+          <Icon name="chevron" size={18} />
+        </Link>
+      )}
+      {visible && !due && (
+        <Link to="/expectations" className="card card-link ack-line">
+          <Icon name={done ? 'done' : 'file'} size={18} />
+          <span className="grow"><strong>{exp.title}</strong> <span className="muted small">{!exp.show ? 'Only directors and admins see this until it’s turned on' : done && mine ? `${mine.performed_by_name} acknowledged ${formatDay(mine.work_date)}` : 'Read it, and see who has acknowledged'}</span></span>
+          <Icon name="chevron" size={18} />
+        </Link>
+      )}
+    </>
   );
 }
 
@@ -256,7 +273,7 @@ function ShiftView() {
         </div>
       </section>
 
-      <ExpectationsCard />
+      <ToReadCards />
 
       <section className="req-board" aria-label="Today's shift requirements">
         {cards.map((c) => (

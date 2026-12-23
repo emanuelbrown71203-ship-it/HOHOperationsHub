@@ -104,6 +104,11 @@ front of every list. Empty places stay visible on purpose.
 **Closing expectations** (1.15.0): `/expectations`, a card on Home that HOH Leads read and acknowledge (`lead_acknowledgments`, no edits or deletes from the app;
 signed by the lead picked on a shared device). Words, switch, "Once / Every time they close" and "Ask everyone again" (raises `version`) in Setup → Closing
 expectations (`app_settings.lead_expectations`). Only directors and admins see who hasn't. While `show` is off, only they see the page.
+**Announcements** (1.16.0, the owner wants people to acknowledge them "on the front when they log in under their name"): `/announcements`, posted by
+directors and admins (`announcements`; taken down, never deleted). `ReadFirst` (in `Layout`) pops up whatever is unread, closing expectations included, as soon as
+a lead picks their name or someone signs in, one at a time; "Later" leaves the card on Home. The button sits at the very end on purpose, so nobody signs without
+scrolling past everything. `useToRead()` is the one list of what's left; signatures are `lead_acknowledgments` (`announcement_id`, empty = the expectations; `version`
+must match, so raising it asks again). Directors and admins who don't lead aren't asked. `audience` `team` reaches team members only through their own accounts.
 **Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste
 in another system too and must not enter it twice.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
@@ -161,7 +166,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0034). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0035). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

@@ -13,7 +13,7 @@ export function useExpectations() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await supabase.from('lead_acknowledgments').select('*').eq('version', exp.version).order('acknowledged_at', { ascending: false }).limit(1000);
+    const { data } = await supabase.from('lead_acknowledgments').select('*').is('announcement_id', null).eq('version', exp.version).order('acknowledged_at', { ascending: false }).limit(1000);
     setAcks((data as LeadAcknowledgment[] | null) ?? []);
     setLoading(false);
   }, [exp.version]);
@@ -32,13 +32,15 @@ export function useExpectations() {
   const done = !!mine && (!everyClose || mine.work_date === today);
   const due = exp.show && forLeads && !loading && !done && (!everyClose || closing);
 
-  async function acknowledge() {
+  /** `quiet` leaves out the thank-you, when there's another one to read right after. */
+  async function acknowledge(quiet = false) {
     if (busy || !ensureActor()) return;
     setBusy(true);
     const { error } = await supabase.from('lead_acknowledgments').insert({ version: exp.version, work_date: today, lead_id: actorLeadId });
+    await load();
     setBusy(false);
-    toast(error ? errorMessage(error) : 'Thank you. It’s on record.', error ? 'error' : 'ok');
-    load();
+    if (error) toast(errorMessage(error), 'error');
+    else if (!quiet) toast('Thank you. It’s on record.');
   }
-  return { exp, everyClose, loading, busy, ackOf, mine, done, due, forLeads, visible: canSchedule || (exp.show && forLeads), acknowledge };
+  return { exp, acks, everyClose, loading, busy, mine, done, due, forLeads, visible: canSchedule || (exp.show && forLeads), acknowledge };
 }

@@ -47,6 +47,7 @@ export const NAV_ITEMS = {
   kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
   waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
+  announcements: { to: '/announcements', label: 'Announcements', short: 'News', hint: 'What your team needs to know, acknowledged under each person’s name', icon: 'megaphone', section: 'checklists', sectionKey: 'announcements' },
   schedule: { to: '/schedule', label: 'Lead Schedule', short: 'Schedule', hint: 'Who leads each AM and PM shift', icon: 'calendar', section: 'schedule', sectionKey: 'schedule' },
   leaderboard: { to: '/leaderboard', label: 'Leaderboard', short: 'Leaders', hint: 'The top 5 HOH Leads by points, this week and this month', icon: 'trophy', section: 'scores', sectionKey: 'leaderboard' },
   scores: { to: '/scores', label: 'Lead Scores', short: 'Scores', hint: 'Star ratings and performance for each HOH Lead', icon: 'trophy', section: 'scores', show: (c) => c.canViewScores },
@@ -64,7 +65,7 @@ const named = (c: NavCtx) => (i: NavItem): NavItem => (i.to === '/cleaning' && c
 export function navGroups(c: NavCtx): NavGroup[] {
   const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.cleaning, N.handoff] };
   const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.waste] };
-  const team: NavGroup = { key: 'team', title: 'Team', items: [N.schedule] };
+  const team: NavGroup = { key: 'team', title: 'Team', items: [N.announcements, N.schedule] };
   const perf: NavGroup = { key: 'perf', title: 'Performance', items: [N.leaderboard, N.scores, N.coaching, N.report] };
   const admin: NavGroup = { key: 'admin', title: 'Admin', items: [N.setup] };
   const order = c.canSchedule ? [perf, team, shift, kitchen, admin] : [shift, kitchen, team, perf, admin];

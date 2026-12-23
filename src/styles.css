@@ -1716,6 +1716,12 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .expect-lines { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.4; }
 .ack-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .ack-list li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ack-list li > .btn { flex: none; }
+.expect-one { line-height: 1.4; }
+button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.read-first h3 { font-size: 1.05rem; font-weight: 850; margin-bottom: 6px; }
+.read-first-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.read-first-foot .link-btn { padding: 6px; }
 .expect-edit li { display: block; }
 .expect-edit .row-gap { margin-bottom: 8px; }
 .text-ok { color: var(--ok, #1d7a3a); font-weight: 700; }

@@ -12,7 +12,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v7';
+const DB_KEY = 'hoh.demo.db.v8';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -288,7 +288,7 @@ function seed(): Db {
       { id: uid(), lead_id: 'lead-4', lead_name: 'Avery', message: 'Ran a spotless PM close last night. Every station was stocked and ready for AM.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 9) },
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
-    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], lead_acknowledgments: [{ id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
+    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], announcements: [{ id: 'ann-1', title: 'New glove rule', body: 'Change gloves every time you switch from raw to cooked\nBreading: new gloves after every bag', audience: 'team', version: 1, active: true, created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 26) }], lead_acknowledgments: [{ id: uid(), announcement_id: 'ann-1', version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }, { id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
     cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
   };
 }
@@ -423,10 +423,14 @@ function actorName(leadId: string | null): string | Result {
 const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
 const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
-const canChange = (t: string) => (ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
+const canChange = (t: string) => (DIRECTOR_TABLES.includes(t) ? me()?.role === 'director' || isAdmin() : ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
+/** Only directors and admins write these (`can_schedule()`), and nobody deletes them. */
+const DIRECTOR_TABLES = ['announcements'];
 const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs', 'lead_acknowledgments'];
 const DEFAULTS: Record<string, Row> = {
+  announcements: { body: '', audience: 'leads', version: 1, active: true },
+  lead_acknowledgments: { announcement_id: null },
   hoh_leads: { active: true, sort_order: 0 },
   checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
   checklist_items: { opens: null, days: [], active: true, sort_order: 0 },
@@ -460,6 +464,7 @@ class Query implements PromiseLike<Result> {
   gte(c: string, v: any) { this.filters.push((r) => r[c] >= v); return this; }
   lte(c: string, v: any) { this.filters.push((r) => r[c] <= v); return this; }
   in(c: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[c])); return this; }
+  is(c: string, v: null) { this.filters.push((r) => (r[c] ?? null) === v); return this; }
   not(c: string, op: string, v: unknown) { this.filters.push((r) => (op === 'is' && v === null ? r[c] !== null && r[c] !== undefined : r[c] !== v)); return this; }
   order(c: string, opts: { ascending?: boolean } = {}) { this.orders.push([c, opts.ascending !== false]); return this; }
   limit(n: number) { this.max = n; return this; }
@@ -532,7 +537,7 @@ class Query implements PromiseLike<Result> {
             if ((db.cleaning_logs ?? []).some((c) => c.task_id === row.task_id && c.done_on === row.done_on)) return fail('duplicate key value', '23505');
           }
           if (t === 'waste_entries') row.logged_at = new Date().toISOString();
-          if (CREATED_BY_TABLES.includes(t)) row.created_by_name = me()?.full_name || 'Unknown';
+          if (CREATED_BY_TABLES.includes(t) || t === 'announcements') row.created_by_name = me()?.full_name || 'Unknown';
           if (t === 'equipment_logs') {
             Object.assign(row, {
               logged_at: new Date().toISOString(), status: row.log_type === 'issue' ? 'open' : 'done',
@@ -585,7 +590,7 @@ class Query implements PromiseLike<Result> {
       // delete
       let removable = targets;
       if (CONFIG_TABLES.includes(t)) removable = canChange(t) ? targets : [];
-      else if (t === 'lead_acknowledgments') removable = [];
+      else if (t === 'lead_acknowledgments' || t === 'announcements') removable = [];
       else if (LOG_TABLES.includes(t) || t === 'handoff_photos') removable = targets.filter((r) => r.user_id === session!.user.id || isManager());
       else if (t === 'shift_handoffs' || t === 'app_settings' || VIEWS[t]) removable = [];
       else if (t === 'shift_ratings') removable = me()?.role === 'director' || isAdmin() ? targets : [];

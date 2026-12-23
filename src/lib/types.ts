@@ -56,8 +56,24 @@ export interface LeadExpectations {
   sections: { title: string; body: string }[];
 }
 
+/** Something the team reads and acknowledges under their own name (the Announcements page). */
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  /** `team` = HOH Leads and team members. */
+  audience: 'leads' | 'team';
+  /** Goes up when everyone should read it again. */
+  version: number;
+  active: boolean;
+  created_by_name: string;
+  created_at: string;
+}
+
 export interface LeadAcknowledgment {
   id: string;
+  /** Empty = the closing expectations. */
+  announcement_id: string | null;
   version: number;
   work_date: string;
   acknowledged_at: string;

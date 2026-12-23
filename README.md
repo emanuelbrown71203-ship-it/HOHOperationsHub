@@ -32,6 +32,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Two-part cleaning night**: today's PM cleaning, then one monthly cleaning to pick (gone until next month once done). The same two parts show on the closing lead's checklist.
 - **Parts of the day**: Opening checklist, Lunch transition, Shift change, Dinner prep and Closing on the Checklists page, with each list's start time on the front (Setup → Checklists).
 - **Closing expectations**: a page HOH Leads read and acknowledge from Home; directors and admins see who has (Setup → Closing expectations).
+- **Announcements**: directors and admins post something the team needs to know; it pops up when a HOH Lead picks their name or someone signs in, and they acknowledge it under their name.
 - **Coaching Notes** (directors and admins): notes on each HOH Lead (coaching or praise), follow-up dates that show up under Needs attention, and an option to share a note with that lead. Shown on the lead's score page and in the Monthly Report.
 - **Photo tasks**: any checklist task can require a photo to check it off.
 - **Do-by times and how-to notes**: a checklist task can have a time it must be done by and a short note. Tasks with the same time are grouped under it, and the heading turns red when the time passes with tasks left. In Setup, tap **Time & note** on a task, or paste lines that start with a time ("7:00 PM Clean 1st Grill").

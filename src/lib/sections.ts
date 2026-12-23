@@ -5,7 +5,7 @@ import type { IconName } from '../components/Icon';
  * overwhelming. A turned-off section disappears for HOH Leads, team members and the store tablet;
  * directors and admins still see it, marked "Off for the team". Stored in app_settings.hidden_sections.
  */
-export type SectionKey = 'checklists' | 'cleaning' | 'handoff' | 'issues' | 'waste' | 'schedule' | 'leaderboard' | 'focus';
+export type SectionKey = 'checklists' | 'cleaning' | 'handoff' | 'issues' | 'waste' | 'schedule' | 'leaderboard' | 'focus' | 'announcements';
 
 export interface SectionDef {
   key: SectionKey;
@@ -16,6 +16,7 @@ export interface SectionDef {
 }
 
 export const SECTIONS: SectionDef[] = [
+  { key: 'announcements', label: 'Announcements', hint: 'What directors post for the team to read and acknowledge, and its pop-up', icon: 'megaphone' },
   { key: 'checklists', label: 'Checklists', hint: 'The Checklists page, position checklists, and the checklist rows on Home', icon: 'check' },
   { key: 'cleaning', label: 'Cleaning Hub', hint: 'Cleaning tasks, and the Cleaning row on Home', icon: 'broom' },
   { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift, and their rows on Home', icon: 'swap' },
