@@ -1,18 +1,48 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
-import { useChecklists } from '../lib/useChecklists';
+import { startOf, useChecklists, type ChecklistProgress } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
+import { formatClock } from '../lib/dates';
 import { positionSummary, usePositions } from '../lib/usePositions';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
 
 export default function Checklists() {
-  const { today, shift } = useApp();
+  const { today, shift, settings, isAdmin } = useApp();
   const [date, setDate] = useState(today);
   const { progress, otherDays, loading } = useChecklists(date);
   const { positions, filesFor, tasksFor, loading: loadingPositions } = usePositions();
+
+  // The parts of the day, each with its lists; a list whose place was removed goes under "Other checklists".
+  const parts = settings.day_parts.map((part) => ({ part, lists: progress.filter((p) => p.template.part === part.key) }));
+  const rest = progress.filter((p) => !settings.day_parts.some((x) => x.key === p.template.part));
+
+  const card = (p: ChecklistProgress) => {
+    const starts = startOf(p.template, settings);
+    const current = p.template.shift === shift;
+    return (
+      <Link key={p.template.id} to={`/checklists/${p.template.id}?date=${date}`} className={`card card-link list-card ${current ? 'card-current' : ''}`}>
+        <Ring done={p.done} total={p.total} size={64} stroke={7} />
+        <div className="list-card-body">
+          <div className="list-card-top">
+            <span className="shift-tag">
+              {p.template.shift === 'Any' ? 'Any shift' : `${p.template.shift} shift`}
+              {p.template.frequency === 'weekly' ? ' · Weekly' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}
+            </span>
+            {current && date === today && <span className="pill pill-accent">Now</span>}
+          </div>
+          <h2>{p.template.name}</h2>
+          {starts ? <span className="list-start"><Icon name="clock" size={16} /> Starts {starts}</span> : isAdmin && <span className="text-warn small">No start time yet</span>}
+          <span className="muted small">
+            {p.total === 0 ? 'No tasks yet' : p.done === p.total ? 'All tasks done' : `${p.total - p.done} of ${p.total} tasks left`}
+          </span>
+        </div>
+        <Icon name="chevron" />
+      </Link>
+    );
+  };
 
   return (
     <div className="page sec-checklists">
@@ -31,33 +61,27 @@ export default function Checklists() {
         </div>
         {loading ? (
           <div className="spinner" />
-        ) : progress.length === 0 ? (
-          <div className="empty">{otherDays.length ? 'No HOH Lead checklists on this day.' : 'No HOH Lead checklists yet. An admin can add them in Setup → Checklists.'}</div>
         ) : (
-          <div className="card-list">
-            {progress.map((p) => {
-              const current = p.template.shift === shift;
-              return (
-                <Link key={p.template.id} to={`/checklists/${p.template.id}?date=${date}`} className={`card card-link list-card ${current ? 'card-current' : ''}`}>
-                  <Ring done={p.done} total={p.total} size={64} stroke={7} />
-                  <div className="list-card-body">
-                    <div className="list-card-top">
-                      <span className="shift-tag">
-                        {p.template.shift === 'Any' ? 'Any shift' : `${p.template.shift} shift`}
-                        {p.template.frequency === 'weekly' ? ' · Weekly' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}
-                      </span>
-                      {current && date === today && <span className="pill pill-accent">Now</span>}
-                    </div>
-                    <h2>{p.template.name}</h2>
-                    <span className="muted small">
-                      {p.total === 0 ? 'No tasks yet' : p.done === p.total ? 'All tasks done' : `${p.total - p.done} of ${p.total} tasks left`}
-                    </span>
-                  </div>
-                  <Icon name="chevron" />
-                </Link>
-              );
-            })}
-          </div>
+          <>
+            {parts.map(({ part, lists }) => (
+              <section key={part.key} className="day-part" aria-label={part.name}>
+                <div className="day-part-head">
+                  <h3>{part.name}</h3>
+                  {part.start && <span className="list-start"><Icon name="clock" size={16} /> {formatClock(part.start)}</span>}
+                </div>
+                {lists.length ? <div className="card-list">{lists.map(card)}</div> : (
+                  <p className="day-part-empty">{otherDays.some((t) => t.part === part.key) ? 'No checklist here on this day.' : isAdmin ? <>No checklist here yet. <Link to="/setup?tab=checklists">Put one here in Setup → Checklists.</Link></> : 'No checklist here yet.'}</p>
+                )}
+              </section>
+            ))}
+            {rest.length > 0 && (
+              <section className="day-part" aria-label="Other checklists">
+                {parts.length > 0 && <div className="day-part-head"><h3>Other checklists</h3></div>}
+                <div className="card-list">{rest.map(card)}</div>
+              </section>
+            )}
+            {parts.length === 0 && rest.length === 0 && <div className="empty">{otherDays.length ? 'No HOH Lead checklists on this day.' : 'No HOH Lead checklists yet. An admin can add them in Setup → Checklists.'}</div>}
+          </>
         )}
         {!loading && otherDays.length > 0 && (
           <p className="other-days">

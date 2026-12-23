@@ -3,15 +3,19 @@ import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { weekStart } from './dates';
 import { runsOn } from './days';
-import { useCleaning, type CleanItem } from './useCleaning';
-import type { ChecklistCheck, ChecklistItem, ChecklistTemplate } from './types';
+import { cleaningFor, tonight, useCleaning, type CleanItem } from './useCleaning';
+import { useApp } from './app';
+import { formatClock } from './dates';
+import type { AppSettings, ChecklistCheck, ChecklistItem, ChecklistTemplate } from './types';
 
 export interface ChecklistProgress {
   template: ChecklistTemplate;
   items: ChecklistItem[];
   checks: Map<string, ChecklistCheck>; // by item_id
-  /** Cleaning tasks due that day that sit on this checklist; they count in done and total. */
+  /** The cleaning on this checklist. Counts in done and total, unless a cleaning line stands for it. */
   cleaning: CleanItem[];
+  /** The task that stands for the cleaning (Setup → the task → "Opens the Cleaning Hub"); it checks itself off. */
+  cleaningLine?: ChecklistItem;
   done: number;
   total: number;
   /** The date check-offs are stored under: the day itself, or the Monday of the week for weekly lists. */
@@ -22,6 +26,12 @@ export function periodFor(frequency: string, date: string) {
   return frequency === 'weekly' ? weekStart(date) : date;
 }
 
+/** When a list starts, like "10:30 AM": its own time, or the time of its place on the page. */
+export function startOf(t: ChecklistTemplate, settings: Pick<AppSettings, 'day_parts'>): string | null {
+  const time = t.start_time ?? settings.day_parts.find((p) => p.key === t.part)?.start;
+  return time ? formatClock(time) : null;
+}
+
 /** Active checklists with their items and the checks made on `date`. */
 export function useChecklists(date: string) {
   const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
@@ -29,7 +39,8 @@ export function useChecklists(date: string) {
   const [checks, setChecks] = useState<ChecklistCheck[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const jobs = useCleaning(date, false, true);
+  const jobs = useCleaning(date);
+  const perNight = useApp().settings.cleaning_monthly_per_night;
 
   const load = useCallback(async () => {
     const [t, i, c] = await Promise.all([
@@ -58,13 +69,15 @@ export function useChecklists(date: string) {
     // Only what belongs on this day, plus anything already checked off then (days may have been changed since).
     const daily = template.frequency !== 'weekly';
     const its = daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all;
-    const cleaning = daily ? jobs.items.filter((j) => j.status !== 'later' && j.task.checklist_ids?.includes(template.id)) : [];
+    const cleaningLine = daily ? its.find((i) => i.opens === 'cleaning') : undefined;
+    const cleaning = daily ? cleaningFor(jobs.items, template, !!cleaningLine) : [];
+    const count = cleaningLine ? { done: 0, total: 0 } : tonight(cleaning, perNight);
     if (daily && ((!runsOn(template.days, date) && map.size === 0) || (all.length > 0 && its.length === 0 && cleaning.length === 0))) {
       otherDays.push(template);
       return [];
     }
-    const done = its.filter((i) => map.has(i.id)).length + cleaning.filter((j) => j.status === 'done').length;
-    return [{ template, items: its, checks: map, cleaning, done, total: its.length + cleaning.length, period }];
+    const done = its.filter((i) => map.has(i.id)).length + count.done;
+    return [{ template, items: its, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
   });
 
   return { progress, crew: jobs.crew, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };

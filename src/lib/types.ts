@@ -36,8 +36,42 @@ export interface ChecklistTemplate {
   frequency: 'daily' | 'weekly';
   /** Days of the week it shows (0 = Sunday); empty = every day. Weekly lists show all week. */
   days?: number[];
+  /** Its place on the Checklists page: a key in `day_parts`; empty = "Other checklists". */
+  part?: string | null;
+  /** When to start it; empty = its place's start time. */
+  start_time?: string | null;
   sort_order: number;
   active: boolean;
+}
+
+/** What HOH Leads read and acknowledge from Home (Setup → Closing expectations). */
+export interface LeadExpectations {
+  /** Off = only directors and admins see it. */
+  show: boolean;
+  /** Asked once, or every closing shift. */
+  repeat: 'once' | 'close';
+  /** Goes up when every lead should read it again. */
+  version: number;
+  title: string;
+  sections: { title: string; body: string }[];
+}
+
+export interface LeadAcknowledgment {
+  id: string;
+  version: number;
+  work_date: string;
+  acknowledged_at: string;
+  user_id: string | null;
+  lead_id: string | null;
+  performed_by_name: string;
+}
+
+/** A place on the Checklists page, like "Lunch transition". */
+export interface DayPart {
+  key: string;
+  name: string;
+  /** "10:30", or null until someone sets it. */
+  start: string | null;
 }
 
 export interface ChecklistItem {
@@ -218,6 +252,8 @@ export interface CleaningTask {
   shift: string;
   /** Certain days of the week (0 = Sunday); empty = every `every_days` days. */
   days?: number[];
+  /** Monthly cleaning: picked from a list, once per calendar month. `days` and `every_days` don't apply. */
+  monthly?: boolean;
   /** By area only: whose task it is; empty = shared by whoever is on that night. */
   crew_id?: string | null;
   /** 1 = the first part of the night, 2 = the second part, until close. */
@@ -384,6 +420,9 @@ export interface AppSettings {
   /** Name the HOH Lead on the rating card, or only the shift. */
   show_rated_lead: boolean;
   /** closing: all cleaning belongs to the closing lead. shifts: each job goes by its own shift. */
+  /** The places on the Checklists page, in order. */
+  day_parts: DayPart[];
+  lead_expectations: LeadExpectations;
   cleaning_owner: 'closing' | 'shifts';
   /** What the cleaning page is called everywhere. */
   cleaning_hub_name: string;
@@ -397,6 +436,8 @@ export interface AppSettings {
   cleaning_consequences: string;
   /** day: each person has their own day and that day's tasks. area: each area has its person. */
   cleaning_split: 'day' | 'area';
+  /** How many monthly cleanings each night needs. */
+  cleaning_monthly_per_night: number;
   /** While there is a cleaning crew, every finished job needs a picture. */
   cleaning_crew_photo: boolean;
   /** The Waste Log asks whether each entry is already entered on the back end. */
@@ -449,9 +490,29 @@ export const DEFAULT_SETTINGS: AppSettings = {
   waste_item_photo_at_close: true,
   closed_days: [0],
   show_rated_lead: true,
+  day_parts: [
+    { key: 'opening', name: 'Opening checklist', start: null },
+    { key: 'lunch', name: 'Lunch transition', start: null },
+    { key: 'shift-change', name: 'Shift change', start: null },
+    { key: 'dinner', name: 'Dinner prep', start: null },
+    { key: 'closing', name: 'Closing', start: null },
+  ],
+  lead_expectations: {
+    show: false,
+    repeat: 'once',
+    version: 1,
+    title: 'Closing expectations',
+    sections: [
+      { title: 'What you own', body: 'The closing lead checklist, from the first task to the last\nMaking sure the other closing lists get finished' },
+      { title: 'By what time', body: '' },
+      { title: 'What done looks like', body: '' },
+      { title: 'What happens when it’s missed', body: '' },
+    ],
+  },
   cleaning_owner: 'closing',
   cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',
+  cleaning_monthly_per_night: 1,
   waste_ask_back_end: true,
   cleaning_start: '18:00',
   cleaning_focus_start: '20:00',

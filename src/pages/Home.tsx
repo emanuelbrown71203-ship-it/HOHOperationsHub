@@ -4,7 +4,7 @@ import { useApp } from '../lib/app';
 import { supabase } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
 import { usePendingCount } from '../lib/usePendingCount';
-import { useChecklists } from '../lib/useChecklists';
+import { startOf, useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
 import { daysLabel } from '../lib/days';
 import { shiftTone } from '../lib/tone';
@@ -18,7 +18,8 @@ import { ScoreboardBody } from '../components/ScoreboardCard';
 import LeadOfMonthBanner from '../components/LeadOfMonth';
 import LeaderboardCard from '../components/Leaderboard';
 import { celebrate } from '../components/Celebrate';
-import { useCleaning } from '../lib/useCleaning';
+import { useExpectations } from '../lib/useExpectations';
+import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
 import { RequestCard, useKitchenRequests } from './Notes';
 import { NoteCard as CoachNoteCard, followUpDue, useCoachingNotes } from './Coaching';
@@ -87,6 +88,32 @@ interface Req {
   pts?: string;
 }
 
+/** Closing expectations: a card to read and acknowledge while it's due, then a slim line to read it again. */
+function ExpectationsCard() {
+  const { isKitchen, actorName } = useApp();
+  const { exp, loading, due, done, mine, visible } = useExpectations();
+  if (!visible || loading) return null;
+  if (due) {
+    return (
+      <Link to="/expectations" className="card card-link ack-card">
+        <span className="todo-icon" aria-hidden="true"><Icon name="megaphone" size={22} /></span>
+        <span className="grow">
+          <strong>{exp.title}</strong>
+          <small>What’s expected of every HOH Lead who closes. {isKitchen && !actorName ? 'Pick your name at the top, then read it and acknowledge it.' : 'Read it and acknowledge it.'}</small>
+        </span>
+        <span className="btn btn-primary btn-sm">Read and acknowledge</span>
+      </Link>
+    );
+  }
+  return (
+    <Link to="/expectations" className="card card-link ack-line">
+      <Icon name={done ? 'done' : 'megaphone'} size={18} />
+      <span className="grow"><strong>{exp.title}</strong> <span className="muted small">{!exp.show ? 'Only directors and admins see this until it’s turned on' : done && mine ? `${mine.performed_by_name} acknowledged ${formatDay(mine.work_date)}` : 'Read it, and see who has acknowledged'}</span></span>
+      <Icon name="chevron" size={18} />
+    </Link>
+  );
+}
+
 /** How many pictures of all the closing shift's waste together are in today. */
 function useNightWastePhotos(today: string, shift: string | undefined) {
   const [n, setN] = useState(0);
@@ -151,21 +178,20 @@ function ShiftView() {
         done: p.done === p.total,
         icon: 'check',
         title: p.template.name,
-        sub: p.done === p.total ? 'All tasks done' : `${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
+        sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `Starts ${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
         to: `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
-    const jobs = on.cleaning ? cleaning.filter((i) => i.task.shift === s && i.status !== 'later') : [];
-    if (jobs.length) {
-      const jobsDone = jobs.filter((i) => i.status === 'done').length;
-      const late = jobs.filter((i) => i.status === 'overdue').length;
+    const jobs = tonight(on.cleaning ? cleaning.filter((i) => i.task.shift === s) : [], settings.cleaning_monthly_per_night);
+    if (jobs.total) {
+      const late = jobs.daily.filter((i) => i.status === 'overdue').length;
       reqs.push({
         key: 'cleaning',
-        done: jobsDone === jobs.length,
+        done: jobs.left === 0,
         icon: 'broom',
         title: 'Cleaning',
-        sub: jobsDone === jobs.length ? 'All cleaning tasks done' : `${jobsDone} of ${jobs.length} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
+        sub: jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
         to: `/cleaning?shift=${encodeURIComponent(s)}`,
         pts: pts(pv.cleaning, true),
       });
@@ -196,8 +222,7 @@ function ShiftView() {
   });
 
   const anyShift = on.checklists ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
-  const anyJobs = on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift) && i.status !== 'later') : [];
-  const anyJobsDone = anyJobs.filter((i) => i.status === 'done').length;
+  const anyJobs = tonight(on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift)) : [], settings.cleaning_monthly_per_night);
 
   // Celebrate when the current shift's whole list gets cleared while the app is open.
   const now = cards.find((c) => c.status === 'now');
@@ -230,6 +255,8 @@ function ShiftView() {
           </span>
         </div>
       </section>
+
+      <ExpectationsCard />
 
       <section className="req-board" aria-label="Today's shift requirements">
         {cards.map((c) => (
@@ -271,12 +298,12 @@ function ShiftView() {
         ))}
       </section>
 
-      {(anyShift.length > 0 || anyJobs.length > 0) && (
+      {(anyShift.length > 0 || anyJobs.total > 0) && (
         <div className="any-shift">
           <span className="eyebrow">Any shift</span>
-          {anyJobs.length > 0 && (
-            <Link to="/cleaning?shift=all" className={`any-chip ${anyJobsDone === anyJobs.length ? 'done' : ''}`}>
-              <Icon name={anyJobsDone === anyJobs.length ? 'done' : 'broom'} size={14} /> Cleaning <b>{anyJobsDone}/{anyJobs.length}</b>
+          {anyJobs.total > 0 && (
+            <Link to="/cleaning?shift=all" className={`any-chip ${anyJobs.left === 0 ? 'done' : ''}`}>
+              <Icon name={anyJobs.left === 0 ? 'done' : 'broom'} size={14} /> Cleaning <b>{anyJobs.done}/{anyJobs.total}</b>
             </Link>
           )}
           {anyShift.map((p) => (

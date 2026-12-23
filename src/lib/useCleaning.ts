@@ -6,7 +6,8 @@ import { addDays, formatClock } from './dates';
 import { daysLabel, runsOn } from './days';
 import type { AppSettings, CleaningCrewMember, CleaningLog, CleaningTask } from './types';
 
-export type CleanStatus = 'overdue' | 'due' | 'done' | 'later';
+/** `choose`: a monthly task nobody has done this month, open to pick tonight. */
+export type CleanStatus = 'overdue' | 'due' | 'choose' | 'done' | 'later';
 
 export interface CleanItem {
   task: CleaningTask;
@@ -19,6 +20,11 @@ export interface CleanItem {
   dueOn: string;
   overdueDays: number;
 }
+
+const firstOfNextMonth = (date: string) => {
+  const [y, m] = date.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+};
 
 export const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / 864e5);
 
@@ -33,7 +39,7 @@ export function everyLabel(days: number) {
 }
 
 /** "Mondays" or "Every week". */
-export const whenLabel = (t: CleaningTask) => (!t.days?.length ? everyLabel(t.every_days) : t.every_days > 7 ? `${everyLabel(t.every_days)}, ${daysLabel(t.days)}` : daysLabel(t.days));
+export const whenLabel = (t: CleaningTask) => (t.monthly ? 'Once a month' : !t.days?.length ? everyLabel(t.every_days) : t.every_days > 7 ? `${everyLabel(t.every_days)}, ${daysLabel(t.days)}` : daysLabel(t.days));
 
 /** "6:00 PM to 8:00 PM" and "8:00 PM to close". */
 export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_focus_start'>, block: 1 | 2) =>
@@ -44,8 +50,8 @@ export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_hub_name'>) => s.
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
 export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || t.shift === 'Any';
 
-/** Cleaning tasks and what's due, kept live. `attachedOnly`: just the jobs that also show on a checklist. */
-export function useCleaning(today: string, includeHidden = false, attachedOnly = false) {
+/** Cleaning tasks and what's due, kept live. */
+export function useCleaning(today: string) {
   const { settings, shiftNames } = useApp();
   // While the Cleaning Hub is the closing lead's, every job counts for the closing shift (its own shift is kept for later).
   const owner = settings.cleaning_owner === 'closing' ? shiftNames[shiftNames.length - 1] : undefined;
@@ -54,28 +60,14 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   const [crew, setCrew] = useState<CleaningCrewMember[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
-    let q = supabase.from('cleaning_tasks').select('*');
-    if (!includeHidden) q = q.eq('active', true);
-    const getTasks = async () => ((await q.order('sort_order').order('name')).data as CleaningTask[] | null) ?? [];
-    const getLogs = async (ids?: string[]) => {
-      if (ids && !ids.length) return [];
-      let lq = supabase.from('cleaning_logs').select('*').gte('done_on', addDays(today, -400));
-      if (ids) lq = lq.in('task_id', ids);
-      return ((await lq.order('done_on', { ascending: false }).limit(4000)).data as CleaningLog[] | null) ?? [];
-    };
+    const getTasks = async () => ((await supabase.from('cleaning_tasks').select('*').eq('active', true).order('sort_order').order('name')).data as CleaningTask[] | null) ?? [];
+    const getLogs = async () => ((await supabase.from('cleaning_logs').select('*').gte('done_on', addDays(today, -400)).order('done_on', { ascending: false }).limit(4000)).data as CleaningLog[] | null) ?? [];
     const getCrew = async () => setCrew(((await supabase.from('cleaning_crew').select('*').eq('active', true).order('sort_order').order('name')).data as CleaningCrewMember[] | null) ?? []);
-    if (attachedOnly) {
-      const mine = (await getTasks()).filter((t) => t.checklist_ids?.length);
-      const [l] = await Promise.all([getLogs(mine.map((t) => t.id)), getCrew()]);
-      setTasks(mine);
-      setLogs(l);
-    } else {
-      const [t, l] = await Promise.all([getTasks(), getLogs(), getCrew()]);
-      setTasks(t);
-      setLogs(l);
-    }
+    const [t, l] = await Promise.all([getTasks(), getLogs(), getCrew()]);
+    setTasks(t);
+    setLogs(l);
     setLoading(false);
-  }, [today, includeHidden, attachedOnly]);
+  }, [today]);
   useEffect(() => {
     load();
   }, [load]);
@@ -92,6 +84,10 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
         const todayLog = mine.find((l) => l.done_on === today);
         const last = mine[0];
         if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0 };
+        if (task.monthly) {
+          const doneThisMonth = !!last && last.done_on.slice(0, 7) === today.slice(0, 7);
+          return { task, status: doneThisMonth ? 'later' : 'choose', last, dueOn: doneThisMonth ? firstOfNextMonth(today) : today, overdueDays: 0 };
+        }
         if (task.days?.length) {
           // Certain days of the week: due on those days only, or on the first of them once it has come around again.
           let next = today;
@@ -121,7 +117,23 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   return { tasks, logs, items, crew, loading, reload: load };
 }
 
-/** What's left today for a shift (or every shift when none given). */
-export function leftToday(items: CleanItem[], shift?: string) {
-  return items.filter((i) => (i.status === 'due' || i.status === 'overdue') && (!shift || onShift(i.task, shift)));
+/**
+ * The night's cleaning, the way the closing lead's list says it: today's cleaning, plus so many monthly ones (any of them).
+ * Every count on every screen comes from here.
+ */
+export function tonight(items: CleanItem[], perNight: number) {
+  const daily = items.filter((i) => !i.task.monthly && i.status !== 'later');
+  const monthly = items.filter((i) => i.task.monthly);
+  const monthlyDone = monthly.filter((i) => i.status === 'done');
+  const picks = monthly.filter((i) => i.status === 'choose');
+  const need = Math.min(perNight, monthlyDone.length + picks.length);
+  const dailyDone = daily.filter((i) => i.status === 'done').length;
+  const done = dailyDone + Math.min(monthlyDone.length, need);
+  const total = daily.length + need;
+  return { daily, dailyDone, monthly, monthlyDone, picks, need, stillToPick: Math.max(0, need - monthlyDone.length), done, total, left: total - done };
+}
+
+/** The cleaning a checklist shows: everything for its shift when it has a cleaning line, otherwise just what was put on it. */
+export function cleaningFor(items: CleanItem[], list: { id: string; shift: string }, hasLine: boolean) {
+  return items.filter((i) => (!i.task.monthly && i.status !== 'later' && i.task.checklist_ids?.includes(list.id)) || (hasLine && (list.shift === 'Any' || onShift(i.task, list.shift))));
 }

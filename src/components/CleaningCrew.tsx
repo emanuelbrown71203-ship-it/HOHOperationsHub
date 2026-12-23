@@ -66,7 +66,8 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
   useRealtime(['cleaning_plan'], load);
   const logFor = (r: PlanRow) => logs.find((l) => l.task_id === r.task_id && l.done_on === r.work_date);
   const wasDone = (r: PlanRow) => !!logFor(r);
-  const jobName = (r: PlanRow) => tasks.find((t) => t.id === r.task_id)?.name ?? 'A removed task';
+  // A night without its monthly cleaning: which one it would have been doesn't matter.
+  const jobName = (r: PlanRow) => { const t = tasks.find((x) => x.id === r.task_id); return !t ? 'A removed task' : t.monthly && !wasDone(r) ? 'Monthly cleaning' : t.name; };
   return (
     <section className="card">
       <div className="row-between wrap">

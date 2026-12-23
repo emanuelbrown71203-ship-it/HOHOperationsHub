@@ -15,7 +15,7 @@ import Celebrations from './Celebrate';
 import Modal from './Modal';
 import { MoreList } from '../pages/More';
 import { useKitchenRequests } from '../pages/Notes';
-import { cleaningHubName, leftToday, useCleaning } from '../lib/useCleaning';
+import { cleaningHubName, onShift, tonight, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { isKitchen, isGuest, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
@@ -23,7 +23,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
   const { items: cleaning } = useCleaning(today);
-  const cleaningLeft = leftToday(cleaning, shift).length;
+  const cleaningLeft = tonight(cleaning.filter((i) => onShift(i.task, shift)), settings.cleaning_monthly_per_night).left;
   const openRequests = sectionOn('issues') ? requests.length : 0;
   const badges: Record<string, number> = { '/cleaning': sectionOn('cleaning') ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests };
   const [pickerOpen, setPickerOpen] = useState(false);

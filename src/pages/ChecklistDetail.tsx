@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
-import { useChecklists } from '../lib/useChecklists';
+import { startOf, useChecklists } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock, formatDay, formatTime } from '../lib/dates';
 import type { ChecklistCheck, ChecklistItem } from '../lib/types';
 import { CleaningOnChecklist } from '../components/CleanJobs';
-import { cleaningHubName } from '../lib/useCleaning';
+import { cleaningHubName, tonight } from '../lib/useCleaning';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
@@ -128,9 +128,10 @@ export default function ChecklistDetail() {
   const dayTag = (it: ChecklistItem) => p.template.frequency !== 'weekly' && !!it.days?.length && <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(it.days)}</span>;
   // The day's cleaning shows right under the task that is about it (Setup → the task → "Opens the Cleaning Hub"), otherwise at the end.
   const here = { path: `/checklists/${p.template.id}`, name: p.template.name };
-  const cleaningCard = p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} reload={reload} from={here} />;
-  const cleaningUnder = p.items.find((i) => i.opens === 'cleaning')?.id;
-  const cleaningLeft = p.cleaning.filter((j) => j.status !== 'done').length;
+  const clean = tonight(p.cleaning, settings.cleaning_monthly_per_night);
+  const cleaningUnder = p.cleaningLine?.id;
+  const cleaningCard = clean.total > 0 && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} shift={p.template.shift} underLine={!!cleaningUnder} reload={reload} from={here} />;
+  const showCleaning = () => document.getElementById('checklist-cleaning')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const pageButton = (it: ChecklistItem) => {
     if (!it.opens || !sectionOn(it.opens) || date !== today) return null;
     if (it.opens === 'cleaning' && cleaningCard && it.id === cleaningUnder) return null; // the card below has the button
@@ -155,11 +156,12 @@ export default function ChecklistDetail() {
             {p.template.shift === 'Any' ? 'Any shift' : `${p.template.shift} shift`}
             {p.template.frequency === 'weekly' ? ` · Weekly (week of ${formatDay(p.period)})` : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}
           </span>
+          {startOf(p.template, settings) && <span className="list-start"><Icon name="clock" size={16} /> Starts {startOf(p.template, settings)}</span>}
           <strong className="summary-title">{complete ? 'All done!' : `${p.done} of ${p.total} complete`}</strong>
           <span className="muted small">{date !== today ? 'Viewing a past day' : complete ? 'Nice work, team.' : 'Tap a task when it’s done.'}</span>
-          {p.cleaning.length > 0 && (
-            <button type="button" className="link-btn jump-link" onClick={() => document.getElementById('checklist-cleaning')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-              <Icon name="broom" size={16} /> {cleaningLeft ? `Includes cleaning: ${cleaningLeft} of ${p.cleaning.length} left. See it` : 'Cleaning is all done. See it'}
+          {cleaningCard && (
+            <button type="button" className="link-btn jump-link" onClick={showCleaning}>
+              <Icon name="broom" size={16} /> {clean.left ? `Includes cleaning: ${clean.done} of ${clean.total} done. See it` : 'Cleaning is all done. See it'}
             </button>
           )}
         </div>
@@ -173,6 +175,8 @@ export default function ChecklistDetail() {
             const check = p.checks.get(item.id);
             const h = headingAt.get(i);
             const late = !!h?.time && h.left > 0 && nowMin >= minutes(h.time);
+            // The cleaning line checks itself off once the cleaning under it is done; until then a tap shows what's left.
+            const waits = item.id === cleaningUnder && !item.requires_photo && !check && clean.left > 0;
             const heading = h && (
               <li key={`h-${item.id}`} className={`check-group ${late ? 'late' : ''} ${h.time ? '' : 'anytime'}`}>
                 <Icon name="clock" size={15} />
@@ -195,7 +199,7 @@ export default function ChecklistDetail() {
                 ) : (
                 <button
                   className={`check-row ${check ? 'checked' : ''}`}
-                  onClick={() => toggle(item, check)}
+                  onClick={() => (waits ? showCleaning() : toggle(item, check))}
                   disabled={busyItem === item.id}
                   aria-pressed={!!check}
                 >
@@ -203,6 +207,7 @@ export default function ChecklistDetail() {
                   <span className="check-text">
                     <span className="check-label">{item.label} {dayTag(item)}</span>
                     {item.details && <span className="check-details">{item.details}</span>}
+                    {waits && <span className="check-details">Checks itself off when the cleaning below is done.</span>}
                     {check && (
                       <span className="check-meta">
                         {check.performed_by_name} · {formatTime(check.checked_at)}

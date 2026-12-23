@@ -2,59 +2,51 @@ import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { formatDay } from '../lib/dates';
-import { cleaningHubName, leftToday, onShift, useCleaning, type CleanItem } from '../lib/useCleaning';
+import { WEEKDAYS, dayOf } from '../lib/days';
+import { cleaningHubName, onShift, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
 import Icon from '../components/Icon';
 import Fold from '../components/Fold';
-import { CrewExpectations, CrewRecord, useCleaningPeople } from '../components/CleaningCrew';
-import { CleanRow, CleanSheet, useCleanActions } from '../components/CleanJobs';
+import Ring from '../components/Ring';
+import { CrewExpectations, CrewRecord } from '../components/CleaningCrew';
+import { CleanRow, CleanSheet, NightCleaning, useCleanActions } from '../components/CleanJobs';
 import { celebrate } from '../components/Celebrate';
 
 const ALL = 'all';
 
+/** The night's cleaning, laid out like the closing lead's checklist: 1 today's cleaning, 2 one monthly cleaning. */
 export default function Cleaning() {
   const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
-  // Came here from a checklist: a way back, and the job that was tapped.
+  // Came here from a checklist: a way back, and the task that was tapped.
   const from = (useLocation().state as { from?: { path: string; name: string } } | null)?.from;
-  const picked = params.get('job');
   const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
-  const personFor = useCleaningPeople(today, crew);
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
+  const label = closingOnly ? shiftNames[shiftNames.length - 1] : scope === ALL ? undefined : scope;
   const [open, setOpen] = useState<CleanItem | null>(null);
-  const { busy, markDone, undoDone, photoInput } = useCleanActions(today, reload, (item) => {
-    // The last job on this list: celebrate.
-    const stillLeft = leftToday(items, scope === ALL ? undefined : scope).filter((i) => i.task.id !== item.task.id);
-    if (stillLeft.length === 0) {
-      celebrate(scope === ALL ? 'All of today’s cleaning is done' : `${scope} cleaning is done`, 'Every cleaning task due today is checked off. Nice work, team.');
-    }
+  const inScope = (list: CleanItem[]) => list.filter((i) => scope === ALL || onShift(i.task, scope));
+  const actions = useCleanActions(today, items, reload, (after) => {
+    // The last one on this list: celebrate. Doing an extra monthly one later doesn't set it off again.
+    const now = tonight(inScope(after), settings.cleaning_monthly_per_night);
+    if (n.left > 0 && now.left === 0) celebrate(label ? `${label} cleaning is done` : 'All of today’s cleaning is done', 'Every cleaning task for today is checked off. Nice work, team.');
   });
 
-  const inScope = (i: CleanItem) => scope === ALL || onShift(i.task, scope);
-  const shown = items.filter(inScope);
-  const overdue = shown.filter((i) => i.status === 'overdue').sort((a, b) => b.overdueDays - a.overdueDays);
-  const due = shown.filter((i) => i.status === 'due');
-  const done = shown.filter((i) => i.status === 'done').sort((a, b) => (b.today?.done_at ?? '').localeCompare(a.today?.done_at ?? ''));
-  const later = shown.filter((i) => i.status === 'later').sort((a, b) => a.dueOn.localeCompare(b.dueOn));
-  const left = overdue.length + due.length;
-  const todayTotal = left + done.length;
-  // With a cleaning crew, tonight's jobs are grouped by person (their first part of the night first); without one, by area.
-  const groupOf = (i: CleanItem) => (crew.length ? personFor(i.task) ?? 'Nobody on tonight' : i.task.area);
-  const groups = [...new Set(due.map(groupOf))].sort((a, b) => (crew.length ? crew.findIndex((c) => c.name === a) - crew.findIndex((c) => c.name === b) : 0));
-  const inGroup = (g: string) => due.filter((i) => groupOf(i) === g).sort((a, b) => (crew.length ? (a.task.time_block ?? 3) - (b.task.time_block ?? 3) : 0));
+  const shown = inScope(items);
+  const n = tonight(shown, settings.cleaning_monthly_per_night);
+  const complete = n.total > 0 && n.left === 0;
+  const later = shown.filter((i) => i.status === 'later' && !i.task.monthly).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const earlier = shown.filter((i) => i.status === 'later' && i.task.monthly).sort((a, b) => (b.last?.done_on ?? '').localeCompare(a.last?.done_on ?? ''));
+  const day = WEEKDAYS[dayOf(today)];
 
   const setScope = (s: string) => {
     const next = new URLSearchParams(params);
     next.set('shift', s);
     setParams(next, { replace: true });
   };
-
-  const row = (i: CleanItem, underName = false) => (
-    <CleanRow key={i.task.id} item={i} picked={picked === i.task.id} person={underName ? undefined : personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
-  );
+  const plainRow = (i: CleanItem) => <CleanRow key={i.task.id} item={i} busy={false} onCheck={() => {}} onOpen={() => setOpen(i)} />;
 
   return (
-    <div className="page sec-cleaning">
+    <div className="page narrow sec-cleaning">
       {from && <Link to={from.path} className="back-link"><Icon name="back" /> Back to {from.name}</Link>}
       <div className="page-head">
         <div className="page-title">
@@ -63,17 +55,6 @@ export default function Cleaning() {
         </div>
         {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit tasks</Link>}
       </div>
-
-      <section className="clean-band">
-        <div>
-          <span className="clean-band-label">{closingOnly ? `Today · for the closing lead (${shiftNames[shiftNames.length - 1]})` : scope === ALL ? 'Today, all shifts' : `Today · ${scope} shift`}</span>
-          <strong className="clean-band-number">{loading ? '–' : left === 0 ? 'All clear' : `${left} left`}</strong>
-          <span className="clean-band-sub">
-            {loading ? '' : todayTotal === 0 ? 'Nothing due today.' : `${done.length} of ${todayTotal} done${overdue.length ? ` · ${overdue.length} overdue` : ''}`}
-          </span>
-        </div>
-        <div className="clean-band-bar" aria-hidden="true"><span style={{ width: `${todayTotal ? (done.length / todayTotal) * 100 : 100}%` }} /></div>
-      </section>
 
       {!closingOnly && <div className="segmented clean-scope" role="tablist" aria-label="Which shift">
         {[...shiftNames, ALL].map((s) => (
@@ -88,34 +69,30 @@ export default function Cleaning() {
         <div className="spinner" />
       ) : items.length === 0 ? (
         <div className="empty">
-          No cleaning tasks yet. {isAdmin ? <Link to="/setup?tab=cleaning">Add them in Setup → Cleaning tasks.</Link> : 'An admin adds them in Setup → Cleaning tasks.'}
+          <p>No cleaning tasks yet. {isAdmin ? 'Add each day’s cleaning and the monthly list, and they show here and on the closing lead’s checklist.' : 'An admin adds them in Setup → Cleaning tasks.'}</p>
+          {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-primary"><Icon name="plus" size={18} /> Add cleaning tasks</Link>}
         </div>
       ) : (
         <>
-          {overdue.length > 0 && (
-            <section className="card clean-group is-overdue">
-              <h2 className="clean-group-title"><span className="dot dot-danger" />Overdue</h2>
-              <ul className="clean-list">{overdue.map((i) => row(i))}</ul>
-            </section>
-          )}
+          <div className={`summary ${complete ? 'summary-done' : ''}`}>
+            <Ring done={n.done} total={n.total} size={72} stroke={8} />
+            <div>
+              <span className="shift-tag">{label ? `${label} shift` : 'All shifts'} · {day}</span>
+              <strong className="summary-title">{n.total === 0 ? 'Nothing due' : complete ? 'All done!' : `${n.done} of ${n.total} done`}</strong>
+              <span className="muted small">{complete ? 'Nice work, team.' : n.total === 0 ? 'No cleaning is set for today.' : 'Tap a task when it’s done.'}</span>
+            </div>
+          </div>
 
-          {groups.map((a) => (
-            <section key={a} className="card clean-group">
-              <h2 className="clean-group-title"><span className="dot" />{a}</h2>
-              <ul className="clean-list">{inGroup(a).map((i) => row(i, crew.length > 0))}</ul>
-            </section>
-          ))}
+          <NightCleaning items={shown} crew={crew} date={today} shiftLabel={label} picked={params.get('job')} actions={actions} onOpen={setOpen} />
 
-          {left === 0 && <div className="all-clear big"><Icon name="done" size={20} /> All clear. Everything due {scope === ALL ? 'today' : `for the ${scope} shift`} is done.</div>}
-
-          {done.length > 0 && (
-            <Fold title={`Done today (${done.length})`} summary={`Last: ${done[0].task.name}, ${done[0].today?.performed_by_name}`}>
-              <ul className="clean-list">{done.map((i) => row(i))}</ul>
-            </Fold>
-          )}
           {later.length > 0 && (
             <Fold title={`Coming up (${later.length})`} summary={`Next: ${later[0].task.name}, ${formatDay(later[0].dueOn)}`}>
-              <ul className="clean-list">{later.map((i) => row(i))}</ul>
+              <ul className="checklist">{later.map(plainRow)}</ul>
+            </Fold>
+          )}
+          {earlier.length > 0 && (
+            <Fold title={`Monthly, already done (${earlier.length})`} summary={`Last: ${earlier[0].task.name}`}>
+              <ul className="checklist">{earlier.map(plainRow)}</ul>
             </Fold>
           )}
         </>
@@ -124,15 +101,15 @@ export default function Cleaning() {
       {crew.length > 0 && <CrewExpectations crew={crew} />}
       {canSchedule && crew.length > 0 && !loading && <CrewRecord crew={crew} logs={logs} tasks={tasks} today={today} />}
 
-      {photoInput}
+      {actions.photoInput}
 
       {open && (
         <CleanSheet
           item={items.find((i) => i.task.id === open.task.id) ?? open}
           history={logs.filter((l) => l.task_id === open.task.id).slice(0, 6)}
-          busy={busy === open.task.id}
-          onDone={(i) => markDone(i)}
-          onUndo={(i) => undoDone(i)}
+          busy={actions.busy === open.task.id}
+          onDone={(i) => actions.markDone(i)}
+          onUndo={(i) => actions.undoDone(i)}
           onClose={() => setOpen(null)}
         />
       )}

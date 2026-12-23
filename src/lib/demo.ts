@@ -104,7 +104,7 @@ function seed(): Db {
   const items: Row[] = [];
   templateDefs.forEach(([name, shift, labels], ti) => {
     const id = `tpl-${ti + 1}`;
-    templates.push({ id, name, shift, frequency: shift === 'Any' ? 'weekly' : 'daily', sort_order: ti + 1, active: true, created_at: now });
+    templates.push({ id, name, shift, frequency: shift === 'Any' ? 'weekly' : 'daily', part: ({ 'AM Opening': 'opening', 'Shift Swap': 'shift-change', 'PM Close': 'closing' } as Record<string, string>)[name] ?? null, start_time: null, sort_order: ti + 1, active: true, created_at: now });
     labels.forEach((label, li) => items.push({ id: `${id}-item-${li + 1}`, template_id: id, label, sort_order: li + 1, active: true, created_at: now }));
   });
 
@@ -255,10 +255,13 @@ function seed(): Db {
   const cleaningTasks: Row[] = ([
     ['Sweep and mop the kitchen floor', 'Floors & drains', 1, [], 'PM'], ['Degrease the hood filters', 'Hoods', 7, [1], 'PM'],
     ['Scrub the floor drains', 'Floors & drains', 7, [2, 5], 'PM'], ['Wipe walk-in cooler shelves', 'Walk-in', 7, [], 'AM'],
+    ['Wash the walls behind the line', 'Kitchen', 30, [], 'PM'], ['Clean behind the fryers', 'Fryers', 30, [], 'PM'], ['Delime the dish machine', 'Dish', 30, [], 'PM'],
   ] as [string, string, number, number[], string][]).map(([name, area, every_days, days, shift], i) => ({
-    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: now,
+    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: now, monthly: i >= 4,
   }));
   const cleaningLogs: Row[] = [{ id: uid(), task_id: 'clean-1', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' }];
+  // One monthly task was done earlier this month (on the 1st there is no earlier).
+  if (yesterday.slice(0, 7) === today.slice(0, 7)) cleaningLogs.push({ id: uid(), task_id: 'clean-7', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
 
   const cleaningCrew: Row[] = ([['Riley', [1, 4]], ['Casey', [2]], ['Quinn', [3]], ['Drew', [5, 6]]] as [string, number[]][]).map(([name, days], i) => ({ id: `crew-${i + 1}`, name, days, sort_order: i + 1, active: true, created_at: now }));
   cleaningTasks[0].time_block = 2;
@@ -279,13 +282,13 @@ function seed(): Db {
   return {
     profiles, hoh_leads: leads, checklist_templates: templates, checklist_items: items, checklist_checks: checks,
     waste_items: wasteItems, waste_entries: waste, equipment, equipment_logs: logs,
-    app_settings: [{ id: 1, ...DEFAULT_SETTINGS, store_name: 'Demo Store #0000', updated_at: now }],
+    app_settings: [{ id: 1, ...DEFAULT_SETTINGS, lead_expectations: { ...DEFAULT_SETTINGS.lead_expectations, show: true, sections: DEFAULT_SETTINGS.lead_expectations.sections.map((x, i) => ({ ...x, body: x.body || ['', '9:00 PM: Fryers filtered and covered\n10:00 PM: Floors done', 'Floors: no standing water, nothing under the equipment\nPictures of every station are in the app', 'We talk about it the next shift'][i] })) }, day_parts: DEFAULT_SETTINGS.day_parts.map((p, i) => ({ ...p, start: ['05:00', null, '14:00', '16:00', '20:00'][i] })), store_name: 'Demo Store #0000', updated_at: now }],
     weekly_focus: [{ week_start: weekStart(today), focus: 'Hold times! Every pan gets a timer, every time. Let’s hit zero expired product this week.', created_by_name: 'Alex Rivera', updated_at: minutesAgo(60 * 30) }],
     shoutouts: [
       { id: uid(), lead_id: 'lead-4', lead_name: 'Avery', message: 'Ran a spotless PM close last night. Every station was stocked and ready for AM.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 9) },
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
-    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [],
+    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], lead_acknowledgments: [{ id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
     cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
   };
 }
@@ -422,16 +425,16 @@ const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'w
 const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
 const canChange = (t: string) => (ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
-const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs'];
+const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs', 'lead_acknowledgments'];
 const DEFAULTS: Record<string, Row> = {
   hoh_leads: { active: true, sort_order: 0 },
-  checklist_templates: { shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
+  checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
   checklist_items: { opens: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
   position_tasks: { active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
-  cleaning_tasks: { crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
+  cleaning_tasks: { monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
   positions: { description: null, active: true, sort_order: 0 },
 };
 
@@ -519,6 +522,7 @@ class Query implements PromiseLike<Result> {
               return fail('duplicate key value violates unique constraint "checklist_checks_item_id_check_date_key"', '23505');
             }
           }
+          if (t === 'lead_acknowledgments') row.acknowledged_at = new Date().toISOString();
           if (t === 'position_checks') {
             row.checked_at = new Date().toISOString();
             if (db.position_checks.some((c) => c.task_id === row.task_id && c.check_date === row.check_date && c.shift === row.shift)) return fail('duplicate key value', '23505');
@@ -581,6 +585,7 @@ class Query implements PromiseLike<Result> {
       // delete
       let removable = targets;
       if (CONFIG_TABLES.includes(t)) removable = canChange(t) ? targets : [];
+      else if (t === 'lead_acknowledgments') removable = [];
       else if (LOG_TABLES.includes(t) || t === 'handoff_photos') removable = targets.filter((r) => r.user_id === session!.user.id || isManager());
       else if (t === 'shift_handoffs' || t === 'app_settings' || VIEWS[t]) removable = [];
       else if (t === 'shift_ratings') removable = me()?.role === 'director' || isAdmin() ? targets : [];
@@ -658,12 +663,19 @@ export function createDemoClient() {
         const active = db.cleaning_crew.filter((c) => c.active).sort((a, b) => a.sort_order - b.sort_order);
         const onDuty = active.filter((c) => c.days.includes(dow));
         const owner = (t: Row) => {
-          const c = db.app_settings[0].cleaning_split === 'area' ? active.find((m) => m.id === t.crew_id) : undefined;
+          const c = db.app_settings[0].cleaning_split === 'area' && !t.monthly ? active.find((m) => m.id === t.crew_id) : undefined;
           return !c || c.days.includes(dow) ? c : t.days.length || t.every_days <= 1 ? undefined : c;
         };
-        const jobs = db.cleaning_tasks.filter((t) => t.active).sort((a, b) => a.sort_order - b.sort_order).filter((t) => {
+        const tasks = db.cleaning_tasks.filter((t) => t.active).sort((a, b) => Number(!!a.monthly) - Number(!!b.monthly) || a.sort_order - b.sort_order);
+        // Monthly: the ones done that day, and while the night is short, the next ones on the list.
+        const doneOn = (t: Row, ok: (d: string) => boolean) => shown('cleaning_logs').some((l) => l.task_id === t.id && ok(l.done_on));
+        const monthly = tasks.filter((t) => t.monthly);
+        const monthlyDone = monthly.filter((t) => doneOn(t, (d) => d === args.p_date)).length;
+        const nextMonthly = monthly.filter((t) => !doneOn(t, (d) => d <= args.p_date && d.slice(0, 7) === args.p_date.slice(0, 7))).slice(0, Math.max(0, (db.app_settings[0].cleaning_monthly_per_night ?? 1) - monthlyDone));
+        const jobs = tasks.filter((t) => {
           const dates = shown('cleaning_logs').filter((l) => l.task_id === t.id && l.done_on <= args.p_date).map((l) => l.done_on).sort();
           if (dates.includes(args.p_date)) return true;
+          if (t.monthly) return nextMonthly.includes(t);
           const last = dates[dates.length - 1];
           if (t.days.length) return t.days.includes(dow) && (t.every_days <= 7 || !last || addDays(last, t.every_days) <= args.p_date);
           const nights: number[] = owner(t)?.days ?? [];

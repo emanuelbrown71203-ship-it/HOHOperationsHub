@@ -11,6 +11,7 @@ import Notes from './pages/Notes';
 import Handoff from './pages/Handoff';
 import PositionDetail from './pages/PositionDetail';
 import More from './pages/More';
+import Expectations from './pages/Expectations';
 import Scores from './pages/Scores';
 import LeadScore from './pages/LeadScore';
 import Setup from './pages/Setup';
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/notes" element={<SectionGate section="issues"><Notes /></SectionGate>} />
         <Route path="/equipment" element={<Navigate to="/notes" replace />} />
         <Route path="/positions/:id" element={<SectionGate section="checklists"><PositionDetail /></SectionGate>} />
+        <Route path="/expectations" element={<Expectations />} />
         <Route path="/more" element={<More />} />
         <Route path="/schedule" element={<SectionGate section="schedule"><Schedule /></SectionGate>} />
         <Route path="/kitchen" element={<SectionGate section={['issues', 'waste']}><Kitchen /></SectionGate>} />
