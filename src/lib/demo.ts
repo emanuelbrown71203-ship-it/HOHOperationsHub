@@ -251,8 +251,16 @@ function seed(): Db {
     id: `ptask-${i + 1}`, position_id: 'pos-1', label, sort_order: i + 1, active: true, created_at: now,
   }));
 
+  const cleaningTasks: Row[] = ([
+    ['Sweep and mop the kitchen floor', 'Floors & drains', 1, [], 'PM'], ['Degrease the hood filters', 'Hoods', 7, [1], 'PM'],
+    ['Scrub the floor drains', 'Floors & drains', 7, [2, 5], 'PM'], ['Wipe walk-in cooler shelves', 'Walk-in', 7, [], 'AM'],
+  ] as [string, string, number, number[], string][]).map(([name, area, every_days, days, shift], i) => ({
+    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: now,
+  }));
+  const cleaningLogs: Row[] = [{ id: uid(), task_id: 'clean-1', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' }];
+
   // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
-  for (const list of [checks, waste, handoffs, ratings]) for (const r of list) r.is_test = true;
+  for (const list of [checks, waste, handoffs, ratings, cleaningLogs]) for (const r of list) r.is_test = true;
 
   return {
     profiles, hoh_leads: leads, checklist_templates: templates, checklist_items: items, checklist_checks: checks,
@@ -264,6 +272,7 @@ function seed(): Db {
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
     shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [],
+    cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs,
   };
 }
 
@@ -394,12 +403,12 @@ function actorName(leadId: string | null): string | Result {
   return p.full_name || 'Unknown';
 }
 
-const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks'];
+const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
-const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'app_settings'];
+const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'app_settings'];
 const canChange = (t: string) => (ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
-const LOG_TABLES = ['checklist_checks', 'position_checks', 'waste_entries', 'equipment_logs'];
+const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs'];
 const DEFAULTS: Record<string, Row> = {
   hoh_leads: { active: true, sort_order: 0 },
   checklist_templates: { shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
@@ -407,6 +416,7 @@ const DEFAULTS: Record<string, Row> = {
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
   position_tasks: { active: true, sort_order: 0 },
+  cleaning_tasks: { area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
   positions: { description: null, active: true, sort_order: 0 },
 };
 
@@ -497,6 +507,10 @@ class Query implements PromiseLike<Result> {
           if (t === 'position_checks') {
             row.checked_at = new Date().toISOString();
             if (db.position_checks.some((c) => c.task_id === row.task_id && c.check_date === row.check_date && c.shift === row.shift)) return fail('duplicate key value', '23505');
+          }
+          if (t === 'cleaning_logs') {
+            row.done_at = new Date().toISOString();
+            if ((db.cleaning_logs ?? []).some((c) => c.task_id === row.task_id && c.done_on === row.done_on)) return fail('duplicate key value', '23505');
           }
           if (t === 'waste_entries') row.logged_at = new Date().toISOString();
           if (CREATED_BY_TABLES.includes(t)) row.created_by_name = me()?.full_name || 'Unknown';

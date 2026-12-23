@@ -1497,7 +1497,7 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .clean-history .thumb { width: 64px; flex: none; }
 .clean-area-title { margin: 0 0 6px; }
 .clean-edit-list li { flex-wrap: wrap; }
-.clean-edit-list .inline-input { flex: 1 1 220px; min-width: 0; }
+.clean-edit-list .inline-input { flex: 1 1 100%; min-width: 0; }
 .clean-edit-list select { width: auto; min-height: 40px; padding: 6px 30px 6px 10px; }
 
 /* ================= Lead points ================= */
@@ -1669,3 +1669,10 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 @media (min-width: 860px) { .position-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .list-card-top { flex-wrap: wrap; }
 .list-card-top .pill { margin-left: 0; }
+
+/* Waste Log: is this entry already entered on the back end? */
+.back-end { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 36px; margin-top: 4px; padding: 5px 12px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 0.82rem; font-weight: 750; text-align: left; }
+.back-end.in { border: 1px solid transparent; background: var(--ok-soft); color: var(--ok); }
+.back-end.out { border: 1px solid transparent; background: var(--warn-soft); color: var(--warn); }
+.back-end:disabled { opacity: 1; cursor: default; }
+.back-end-left { margin-bottom: 8px; padding: 10px 12px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); }

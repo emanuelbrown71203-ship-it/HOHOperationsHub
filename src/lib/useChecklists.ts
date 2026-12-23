@@ -3,12 +3,15 @@ import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { weekStart } from './dates';
 import { runsOn } from './days';
+import { useCleaning, type CleanItem } from './useCleaning';
 import type { ChecklistCheck, ChecklistItem, ChecklistTemplate } from './types';
 
 export interface ChecklistProgress {
   template: ChecklistTemplate;
   items: ChecklistItem[];
   checks: Map<string, ChecklistCheck>; // by item_id
+  /** Cleaning jobs due that day that sit on this checklist; they count in done and total. */
+  cleaning: CleanItem[];
   done: number;
   total: number;
   /** The date check-offs are stored under: the day itself, or the Monday of the week for weekly lists. */
@@ -25,6 +28,8 @@ export function useChecklists(date: string) {
   const [items, setItems] = useState<ChecklistItem[]>([]);
   const [checks, setChecks] = useState<ChecklistCheck[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const jobs = useCleaning(date, false, true);
 
   const load = useCallback(async () => {
     const [t, i, c] = await Promise.all([
@@ -53,13 +58,14 @@ export function useChecklists(date: string) {
     // Only what belongs on this day, plus anything already checked off then (days may have been changed since).
     const daily = template.frequency !== 'weekly';
     const its = daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all;
-    if (daily && ((!runsOn(template.days, date) && map.size === 0) || (all.length > 0 && its.length === 0))) {
+    const cleaning = daily ? jobs.items.filter((j) => j.status !== 'later' && j.task.checklist_ids?.includes(template.id)) : [];
+    if (daily && ((!runsOn(template.days, date) && map.size === 0) || (all.length > 0 && its.length === 0 && cleaning.length === 0))) {
       otherDays.push(template);
       return [];
     }
-    const done = its.filter((i) => map.has(i.id)).length;
-    return [{ template, items: its, checks: map, done, total: its.length, period }];
+    const done = its.filter((i) => map.has(i.id)).length + cleaning.filter((j) => j.status === 'done').length;
+    return [{ template, items: its, checks: map, cleaning, done, total: its.length + cleaning.length, period }];
   });
 
-  return { progress, otherDays, loading, reload: load };
+  return { progress, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };
 }

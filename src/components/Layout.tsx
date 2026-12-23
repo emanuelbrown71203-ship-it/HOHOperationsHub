@@ -15,7 +15,7 @@ import Celebrations from './Celebrate';
 import Modal from './Modal';
 import { MoreList } from '../pages/More';
 import { useKitchenRequests } from '../pages/Notes';
-import { leftToday, useCleaning } from '../lib/useCleaning';
+import { cleaningHubName, leftToday, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { isKitchen, isGuest, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
@@ -29,7 +29,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const needsLead = isKitchen && !actorName;
 
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, cleaningName: cleaningHubName(settings) };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
   const { pathname } = useLocation();

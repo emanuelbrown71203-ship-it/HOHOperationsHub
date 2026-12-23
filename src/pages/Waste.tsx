@@ -38,6 +38,9 @@ export default function Waste() {
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  // Stays on the last answer, so several items in a row don't need it tapped each time.
+  const [backEnd, setBackEnd] = useState<boolean | null>(null);
+  const ask = settings.waste_ask_back_end;
 
   useEffect(() => {
     supabase
@@ -62,6 +65,7 @@ export default function Waste() {
     if (!(qty > 0)) return toast('Enter a quantity greater than 0', 'error');
     if (!reason) return toast('Choose a reason', 'error');
     if (itemPhotoDue && !photo) return toast(`Take a photo of this item first (needed on the ${closing} shift)`, 'error');
+    if (ask && backEnd === null) return toast('Answer “Already entered on the back end?”', 'error');
     setSaving(true);
     let photo_path: string | null = null;
     try {
@@ -76,6 +80,7 @@ export default function Waste() {
         log_date: today,
         lead_id: actorLeadId,
         photo_path,
+        in_back_end: ask ? backEnd : null,
       });
       if (error) throw error;
     } catch (err) {
@@ -169,11 +174,29 @@ export default function Waste() {
     load();
   }
 
+  const canChange = (e: WasteEntry) => e.user_id === session?.user.id || isManager;
+  const notIn = ask ? entries.filter((e) => e.in_back_end === false) : [];
+  const canMark = notIn.filter(canChange);
+
+  async function setIn(list: WasteEntry[], value: boolean) {
+    const ids = list.map((e) => e.id);
+    const { error } = await supabase.from('waste_entries').update({ in_back_end: value }).in('id', ids);
+    if (error) return toast(errorMessage(error), 'error');
+    toast(`${list.length === 1 ? list[0].item_name : `${list.length} entries`}: ${value ? 'entered on the back end' : 'not on the back end yet'}`, 'ok', {
+      undo: async () => {
+        const { error: e } = await supabase.from('waste_entries').update({ in_back_end: !value }).in('id', ids);
+        if (e) toast(errorMessage(e), 'error');
+        load();
+      },
+    });
+    load();
+  }
+
   function exportCsv() {
     downloadCsv(
       `waste-${from}${from !== to ? `-to-${to}` : ''}.csv`,
-      ['Date', 'Time', 'Shift', 'Item', 'Quantity', 'Unit', 'Reason', 'Notes', 'Logged by'],
-      entries.map((e) => [e.log_date, formatTime(e.logged_at), e.shift, e.item_name, e.quantity, e.unit, e.reason, e.notes, e.performed_by_name]),
+      ['Date', 'Time', 'Shift', 'Item', 'Quantity', 'Unit', 'Reason', 'Notes', 'Logged by', 'Entered on the back end'],
+      entries.map((e) => [e.log_date, formatTime(e.logged_at), e.shift, e.item_name, e.quantity, e.unit, e.reason, e.notes, e.performed_by_name, e.in_back_end == null ? '' : e.in_back_end ? 'Yes' : 'No']),
     );
   }
 
@@ -267,6 +290,16 @@ export default function Waste() {
             </div>
           </div>
 
+          {ask && (
+            <div className="field">
+              <span>Already entered on the back end?</span>
+              <div className="chips" role="group" aria-label="Already entered on the back end?">
+                <button type="button" className={`chip ${backEnd === true ? 'on' : ''}`} aria-pressed={backEnd === true} onClick={() => setBackEnd(true)}>Yes, it’s in</button>
+                <button type="button" className={`chip ${backEnd === false ? 'on' : ''}`} aria-pressed={backEnd === false} onClick={() => setBackEnd(false)}>Not yet</button>
+              </div>
+            </div>
+          )}
+
           <button className="btn btn-primary btn-block" disabled={saving}>
             {saving ? 'Saving…' : 'Log waste'}
           </button>
@@ -348,6 +381,12 @@ export default function Waste() {
 
           <section className="card">
             <h2>Entries</h2>
+            {notIn.length > 0 && (
+              <div className="row-between wrap back-end-left">
+                <strong>{notIn.length} not on the back end yet</strong>
+                {canMark.length > 1 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setIn(canMark, true)}>Mark {canMark.length === notIn.length ? 'all' : canMark.length} as entered</button>}
+              </div>
+            )}
             {loading ? (
               <div className="spinner" />
             ) : entries.length === 0 ? (
@@ -367,6 +406,12 @@ export default function Waste() {
                         <span className="muted small">
                           {range.key === 'today' ? formatTime(e.logged_at) : formatDateTime(e.logged_at)} · {e.shift} · {e.performed_by_name}
                         </span>
+                        {ask && (e.in_back_end != null || canChange(e)) && (
+                          <button type="button" className={`back-end ${e.in_back_end ? 'in' : e.in_back_end === false ? 'out' : ''}`} disabled={!canChange(e)} aria-pressed={!!e.in_back_end} onClick={() => setIn([e], !e.in_back_end)}>
+                            <Icon name={e.in_back_end ? 'done' : 'alert'} size={14} />
+                            {e.in_back_end ? 'On the back end' : e.in_back_end == null ? 'Back end: not marked · tap when entered' : canChange(e) ? 'Not on the back end yet · tap when entered' : 'Not on the back end yet'}
+                          </button>
+                        )}
                       </div>
                       {canDelete && (
                         <div className="entry-actions">

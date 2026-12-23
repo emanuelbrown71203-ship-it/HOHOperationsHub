@@ -6,6 +6,7 @@ import { daysLabel } from '../lib/days';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock, formatDay, formatTime } from '../lib/dates';
 import type { ChecklistCheck, ChecklistItem } from '../lib/types';
+import { CleaningOnChecklist } from '../components/CleanJobs';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
@@ -146,7 +147,7 @@ export default function ChecklistDetail() {
         </div>
       </div>
 
-      {p.items.length === 0 ? (
+      {p.items.length === 0 ? p.cleaning.length === 0 && (
         <div className="empty">This checklist has no items yet.</div>
       ) : (
         <ul className="checklist">
@@ -198,6 +199,7 @@ export default function ChecklistDetail() {
           })}
         </ul>
       )}
+      {p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} date={date} reload={reload} />}
     </div>
   );
 }

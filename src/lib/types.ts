@@ -91,6 +91,8 @@ export interface WasteEntry {
   photo_path: string | null;
   /** One picture of all of a night's waste together (not an item; left out of totals). */
   is_count_photo?: boolean;
+  /** Already entered on the back end? null/undefined = never asked. */
+  in_back_end?: boolean | null;
 }
 
 export interface Equipment {
@@ -210,6 +212,10 @@ export interface CleaningTask {
   every_days: number;
   /** A shift name, or 'Any'. */
   shift: string;
+  /** Certain days of the week (0 = Sunday); empty = every `every_days` days. */
+  days?: number[];
+  /** The HOH Lead checklists it also shows on. */
+  checklist_ids?: string[];
   requires_photo: boolean;
   instructions: string | null;
   sort_order: number;
@@ -360,6 +366,10 @@ export interface AppSettings {
   closed_days: number[];
   /** Name the HOH Lead on the rating card, or only the shift. */
   show_rated_lead: boolean;
+  /** closing: all cleaning belongs to the closing lead. shifts: each job goes by its own shift. */
+  cleaning_owner: 'closing' | 'shifts';
+  /** The Waste Log asks whether each entry is already entered on the back end. */
+  waste_ask_back_end: boolean;
   /** Points a HOH Lead earns for each thing their shift gets done. */
   point_values: PointValues;
   /** Sections turned off for the team (Setup → Sections on or off); directors and admins still see them. */
@@ -408,6 +418,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   waste_item_photo_at_close: true,
   closed_days: [0],
   show_rated_lead: true,
+  cleaning_owner: 'closing',
+  waste_ask_back_end: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],
