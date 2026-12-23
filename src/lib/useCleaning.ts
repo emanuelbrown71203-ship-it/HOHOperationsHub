@@ -33,7 +33,7 @@ export function everyLabel(days: number) {
 }
 
 /** "Mondays" or "Every week". */
-export const whenLabel = (t: CleaningTask) => (t.days?.length ? daysLabel(t.days) : everyLabel(t.every_days));
+export const whenLabel = (t: CleaningTask) => (!t.days?.length ? everyLabel(t.every_days) : t.every_days > 7 ? `${everyLabel(t.every_days)}, ${daysLabel(t.days)}` : daysLabel(t.days));
 
 /** "6:00 PM to 8:00 PM" and "8:00 PM to close". */
 export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_focus_start'>, block: 1 | 2) =>
@@ -44,7 +44,7 @@ export const cleaningHubName = (s: Pick<AppSettings, 'cleaning_owner'>) => (s.cl
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
 export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || t.shift === 'Any';
 
-/** Cleaning jobs and what's due, kept live. `attachedOnly`: just the jobs that also show on a checklist. */
+/** Cleaning tasks and what's due, kept live. `attachedOnly`: just the jobs that also show on a checklist. */
 export function useCleaning(today: string, includeHidden = false, attachedOnly = false) {
   const { settings, shiftNames } = useApp();
   // While the Cleaning Hub is the closing lead's, every job counts for the closing shift (its own shift is kept for later).
@@ -82,6 +82,7 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   useRealtime(['cleaning_tasks', 'cleaning_logs', 'cleaning_crew'], load);
 
   // With a cleaning crew, every finished job needs a picture (Setup → Cleaning crew).
+  const byArea = settings.cleaning_split === 'area';
   const crewPhoto = settings.cleaning_crew_photo && crew.length > 0;
   const items = useMemo<CleanItem[]>(
     () =>
@@ -92,13 +93,14 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
         const last = mine[0];
         if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0 };
         if (task.days?.length) {
-          // Certain days of the week: due on those days only.
+          // Certain days of the week: due on those days only, or on the first of them once it has come around again.
           let next = today;
+          if (last && task.every_days > 7) next = [today, addDays(last.done_on, task.every_days)].sort()[1];
           while (!runsOn(task.days, next)) next = addDays(next, 1);
           return { task, status: next === today ? 'due' : 'later', last, dueOn: next, overdueDays: 0 };
         }
-        // Someone's own job waits for their first night on or after the day it's due.
-        const nights = crew.find((c) => c.id === task.crew_id)?.days;
+        // By area, a task waits for its person's first night on or after the day it's due (an every-day task can't wait).
+        const nights = byArea && task.every_days > 1 ? crew.find((c) => c.id === task.crew_id)?.days : undefined;
         const onTheirNight = (d: string) => {
           while (!runsOn(nights, d)) d = addDays(d, 1);
           return d;
@@ -113,7 +115,7 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
         // A daily job is simply due today; missing yesterday isn't something to act on now.
         return { task, status: late > 0 && task.every_days > 1 ? 'overdue' : 'due', last, dueOn: today, overdueDays: task.every_days > 1 ? late : 0 };
       }),
-    [tasks, logs, today, owner, crew, crewPhoto],
+    [tasks, logs, today, owner, crew, crewPhoto, byArea],
   );
 
   return { tasks, logs, items, crew, loading, reload: load };

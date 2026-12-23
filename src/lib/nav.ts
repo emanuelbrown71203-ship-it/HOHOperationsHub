@@ -13,7 +13,7 @@ export interface NavCtx {
   canViewScores: boolean;
   /** Whether this person sees a section that can be turned off for the team (Setup → Sections on or off). */
   sectionOn?: (key: SectionKey) => boolean;
-  /** The Cleaning Hub's name (it can be the closing lead's: Setup → Cleaning jobs). */
+  /** The Cleaning Hub's name (it can be the closing lead's: Setup → Cleaning tasks). */
   cleaningName?: string;
 }
 
@@ -43,7 +43,7 @@ export const NAV_ITEMS = {
   home: { to: '/', label: 'Home', hint: 'Today at a glance', icon: 'home', section: 'home' },
   checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists', sectionKey: 'checklists' },
   handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
-  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning jobs: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
+  cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'Cleaning tasks: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
   kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
   waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
@@ -52,7 +52,7 @@ export const NAV_ITEMS = {
   scores: { to: '/scores', label: 'Lead Scores', short: 'Scores', hint: 'Star ratings and performance for each HOH Lead', icon: 'trophy', section: 'scores', show: (c) => c.canViewScores },
   coaching: { to: '/coaching', label: 'Coaching Notes', short: 'Coaching', hint: 'What you talked about with each lead, praise, and follow-ups', icon: 'edit', section: 'scores', show: (c) => c.canSchedule },
   report: { to: '/report', label: 'Monthly Report', hint: 'One printable page: scores, coaching, handoffs, waste, equipment and supplies', icon: 'file', section: 'scores', show: (c) => c.canSchedule },
-  setup: { to: '/setup', label: 'Setup', hint: 'Store and shift times, what the team sees, team accounts, checklists, cleaning jobs, points', icon: 'gear', section: 'setup', show: (c) => c.isAdmin },
+  setup: { to: '/setup', label: 'Setup', hint: 'Store and shift times, what the team sees, team accounts, checklists, cleaning tasks, points', icon: 'gear', section: 'setup', show: (c) => c.isAdmin },
 } satisfies Record<string, NavItem>;
 
 const N = NAV_ITEMS;

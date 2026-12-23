@@ -7,6 +7,7 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { formatClock, formatDay, formatTime } from '../lib/dates';
 import type { ChecklistCheck, ChecklistItem } from '../lib/types';
 import { CleaningOnChecklist } from '../components/CleanJobs';
+import { cleaningHubName } from '../lib/useCleaning';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
@@ -17,7 +18,7 @@ import { removeFiles, uploadFile } from '../lib/files';
 export default function ChecklistDetail() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const { today, ensureActor, actorLeadId, toast, session, isManager } = useApp();
+  const { today, ensureActor, actorLeadId, toast, session, isManager, settings, sectionOn, shiftNames } = useApp();
   const date = params.get('date') || today;
   const { progress, crew, otherDays, loading, reload } = useChecklists(date);
   const [busyItem, setBusyItem] = useState<string | null>(null);
@@ -125,6 +126,18 @@ export default function ChecklistDetail() {
     headingAt.set(i, { time: t, count, left });
   });
   const dayTag = (it: ChecklistItem) => p.template.frequency !== 'weekly' && !!it.days?.length && <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(it.days)}</span>;
+  // The day's cleaning shows right under the task that is about it (Setup → the task → "Opens the Cleaning Hub"), otherwise at the end.
+  const here = { path: `/checklists/${p.template.id}`, name: p.template.name };
+  const cleaningCard = p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} reload={reload} from={here} />;
+  const cleaningUnder = p.items.find((i) => i.opens === 'cleaning')?.id;
+  const cleaningLeft = p.cleaning.filter((j) => j.status !== 'done').length;
+  const pageButton = (it: ChecklistItem) => {
+    if (!it.opens || !sectionOn(it.opens) || date !== today) return null;
+    if (it.opens === 'cleaning' && cleaningCard && it.id === cleaningUnder) return null; // the card below has the button
+    const at = shiftNames.includes(p.template.shift) ? `?shift=${encodeURIComponent(p.template.shift)}&part=leave` : '';
+    const [to, icon, name] = ({ cleaning: ['/cleaning', 'broom', `the ${cleaningHubName(settings)}`], waste: ['/waste', 'trash', 'the Waste Log'], handoff: [`/handoff${at}`, 'swap', 'Shift Handoff'] } as const)[it.opens];
+    return <Link className="btn btn-ghost btn-sm task-page" to={to} state={{ from: here }}><Icon name={icon} size={16} /> Open {name}</Link>;
+  };
   const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
   return (
@@ -144,6 +157,11 @@ export default function ChecklistDetail() {
           </span>
           <strong className="summary-title">{complete ? 'All done!' : `${p.done} of ${p.total} complete`}</strong>
           <span className="muted small">{date !== today ? 'Viewing a past day' : complete ? 'Nice work, team.' : 'Tap a task when it’s done.'}</span>
+          {p.cleaning.length > 0 && (
+            <button type="button" className="link-btn jump-link" onClick={() => document.getElementById('checklist-cleaning')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              <Icon name="broom" size={16} /> {cleaningLeft ? `Includes cleaning: ${cleaningLeft} of ${p.cleaning.length} left. See it` : 'Cleaning is all done. See it'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -194,12 +212,14 @@ export default function ChecklistDetail() {
                 </button>
                 )}
                 {check?.photo_path && <div className="check-photo"><PhotoThumb path={check.photo_path} label={item.label} /></div>}
+                {pageButton(item)}
+                {item.id === cleaningUnder && cleaningCard}
               </li>
             )];
           })}
         </ul>
       )}
-      {p.cleaning.length > 0 && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} reload={reload} />}
+      {!cleaningUnder && cleaningCard}
     </div>
   );
 }

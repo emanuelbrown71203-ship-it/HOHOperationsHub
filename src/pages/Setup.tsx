@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { addDays, formatClock } from '../lib/dates';
-import type { CleaningCrewMember, PositionTask } from '../lib/types';
+import type { TaskPage, CleaningCrewMember, PositionTask } from '../lib/types';
 import {
   ROLE_LABELS,
   GUEST_ACCESS_LABELS,
@@ -113,8 +113,8 @@ export default function Setup() {
       pages: [
         { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, do-by times, how-to notes, photo tasks', icon: 'check' },
         { key: 'positions', label: 'Position checklists', hint: 'A to-do list and photo for each position', icon: 'file' },
-        { key: 'cleaning', label: 'Cleaning jobs', hint: 'Jobs for the Cleaning Hub: area, how often, which shift, photo or not', icon: 'broom' },
-        { key: 'crew', label: 'Cleaning crew', hint: 'Who cleans on which nights, sharing the jobs evenly, expectations and the goal', icon: 'users' },
+        { key: 'cleaning', label: 'Cleaning tasks', hint: 'What gets cleaned: area, how often, which shift, photo or not', icon: 'broom' },
+        { key: 'crew', label: 'Cleaning crew', hint: 'Who cleans which day, each day’s tasks (or by area), pictures, expectations and the goal', icon: 'users' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
     },
@@ -436,7 +436,7 @@ function SectionsEditor() {
 /* ------------------------------------------------------------------ */
 const TEST_DATA_KINDS: [string, string, string][] = [
   ['checklist_checks', 'checklist task checked off', 'checklist tasks checked off'],
-  ['cleaning_logs', 'cleaning job marked done', 'cleaning jobs marked done'],
+  ['cleaning_logs', 'cleaning task marked done', 'cleaning tasks marked done'],
   ['shift_handoffs', 'shift handoff', 'shift handoffs'],
   ['shift_ratings', 'shift rating', 'shift ratings'],
   ['waste_entries', 'waste entry', 'waste entries'],
@@ -497,7 +497,7 @@ function TestDataEditor() {
       <p className="muted small">
         Anything logged from now on is real and always shows. Practice sign-ins (accounts with “Test” in the name) are accounts, not entries,
         so they stay listed in <Link to="/setup?tab=team">Setup → Team accounts</Link> until you delete them there.
-        {!on && ' With the test data hidden, cleaning jobs that only test people had done go back to “due”.'}
+        {!on && ' With the test data hidden, cleaning tasks that only test people had done go back to “due”.'}
       </p>
     </section>
   );
@@ -1145,12 +1145,12 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
               <span className="task-chips">
                 <button
                   type="button"
-                  className={`photo-chip ${it.due_time || it.details ? 'on' : ''}`}
-                  title="Set a do-by time or a how-to note"
+                  className={`photo-chip ${it.due_time || it.details || it.opens ? 'on' : ''}`}
+                  title="Set a do-by time, a how-to note or a button to another page"
                   onClick={() => setEditing(it)}
                 >
                   <Icon name="clock" size={16} />
-                  {it.due_time ? `By ${formatClock(it.due_time)}${it.details ? ' · note' : ''}` : it.details ? 'Has a note' : 'Time & note'}
+                  {[it.due_time && `By ${formatClock(it.due_time)}`, it.details && (it.due_time ? 'note' : 'Has a note'), it.opens && 'button'].filter(Boolean).join(' · ') || 'Time, note & button'}
                 </button>
                 {!weekly && (
                   <button type="button" className={`photo-chip ${it.days?.length ? 'on' : ''} ${neverShows(it) ? 'chip-never' : ''}`} title="Choose which days this task shows" onClick={() => setEditing(it)}>
@@ -1233,8 +1233,8 @@ function TemplateCleaning({ template }: { template: ChecklistTemplate }) {
   const never = (t: CleaningTask) => !!t.days?.length && !!template.days?.length && !t.days.some((d) => template.days!.includes(d));
   return (
     <div className="stack-sm">
-      <h3>Cleaning jobs on this checklist {on.length > 0 && <span className="muted small">({on.length})</span>}</h3>
-      <p className="muted small">Jobs from the Cleaning Hub show here on the days they’re due. Tap the days to change them.</p>
+      <h3>Cleaning tasks on this checklist {on.length > 0 && <span className="muted small">({on.length})</span>}</h3>
+      <p className="muted small">Tasks from the Cleaning Hub show here on the days they’re due. Tap the days to change them. To show them right under one of the tasks above, tap that task’s clock and pick “Opens the Cleaning Hub”.</p>
       {on.length > 0 && (
         <ul className="edit-list clean-edit-list">
           {on.map((t) => (
@@ -1248,12 +1248,12 @@ function TemplateCleaning({ template }: { template: ChecklistTemplate }) {
           ))}
         </ul>
       )}
-      <div><button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(true)}><Icon name="broom" size={16} /> Add cleaning jobs</button></div>
+      <div><button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(true)}><Icon name="broom" size={16} /> Add cleaning tasks</button></div>
       {adding && (
         <Modal title={`Cleaning on “${template.name}”`} onClose={() => setAdding(false)}>
           <div className="stack">
-            <p className="muted small">Turn on each job that belongs on this checklist. Set its days afterward by tapping them on the list.</p>
-            {jobs.length === 0 && <p className="empty">No cleaning jobs yet. Add them in Setup → Cleaning jobs.</p>}
+            <p className="muted small">Turn on each one that belongs on this checklist. Set its days afterward by tapping them on the list.</p>
+            {jobs.length === 0 && <p className="empty">No cleaning tasks yet. Add them in Setup → Cleaning tasks.</p>}
             {jobs.map((t) => {
               const checked = !!t.checklist_ids?.includes(template.id);
               return (
@@ -1303,14 +1303,14 @@ function CopySheet({ template, items, onClose, onCopied }: { template: Checklist
     // Tasks kept for other days stay behind; on a one-day copy the day is already the checklist's.
     const mine = items.filter((i) => !days.length || !i.days?.length || i.days.some((d) => days.includes(d)));
     const { error: e2 } = mine.length
-      ? await supabase.from('checklist_items').insert(mine.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, days: days.length === 1 ? [] : i.days ?? [], sort_order: i.sort_order })))
+      ? await supabase.from('checklist_items').insert(mine.map((i) => ({ template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, opens: i.opens ?? null, days: days.length === 1 ? [] : i.days ?? [], sort_order: i.sort_order })))
       : { error: null };
     if (e2) {
       setSaving(false);
       toast(errorMessage(e2), 'error');
       return onCopied(id); // the original is left alone, so no day loses its tasks
     }
-    // The copy keeps the cleaning jobs too (each still shows only on the days it's due).
+    // The copy keeps the cleaning tasks too (each still shows only on the days it's due).
     const { data: cj } = await supabase.from('cleaning_tasks').select('*');
     const attached = ((cj as CleaningTask[]) ?? []).filter((t) => t.checklist_ids?.includes(template.id) && (!days.length || !t.days?.length || t.days.some((d) => days.includes(d))));
     const moved = await Promise.all(attached.map((t) => supabase.from('cleaning_tasks').update({ checklist_ids: [...(t.checklist_ids ?? []), id] }).eq('id', t.id)));
@@ -1388,11 +1388,12 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
   const [time, setTime] = useState(item.due_time?.slice(0, 5) ?? '');
   const [note, setNote] = useState(item.details ?? '');
   const [days, setDays] = useState<number[]>(item.days ?? []);
+  const [opens, setOpens] = useState<TaskPage | ''>(item.opens ?? '');
   const listDays = template.days ?? [];
   const [saving, setSaving] = useState(false);
   async function save() {
     setSaving(true);
-    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null, days }).eq('id', item.id);
+    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null, days, opens: opens || null }).eq('id', item.id);
     setSaving(false);
     if (error) return toast(errorMessage(error), 'error');
     toast('Saved');
@@ -1423,6 +1424,18 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
           <span>How-to note (optional)</span>
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Pick up all the trash in the vicinity." />
         </label>
+        <label className="field">
+          <span>Button on this task (optional)</span>
+          <select value={opens} onChange={(e) => setOpens(e.target.value as TaskPage | '')}>
+            <option value="">No button</option>
+            <option value="cleaning">Opens the Cleaning Hub</option>
+            <option value="waste">Opens the Waste Log</option>
+            <option value="handoff">Opens Shift Handoff</option>
+          </select>
+          <small className="muted">
+            {opens === 'cleaning' ? 'This checklist’s cleaning tasks also show right under this task.' : 'For a task that is logged on another page, so nobody has to look for it.'}
+          </small>
+        </label>
         <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
     </Modal>
@@ -1434,8 +1447,8 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
 /* ------------------------------------------------------------------ */
 const EVERY: [number, string][] = [[1, 'Every day'], [2, 'Every other day'], [7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every month'], [90, 'Every 3 months']];
 
-function EverySelect({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
-  const options = EVERY.some(([d]) => d === value) ? EVERY : [...EVERY, [value, everyLabel(value)] as [number, string]];
+function EverySelect({ value, onChange, label, from = 1 }: { value: number; onChange: (n: number) => void; label: string; from?: number }) {
+  const options = EVERY.some(([d]) => d === value) ? EVERY.filter(([d]) => d >= from) : [...EVERY, [value, everyLabel(value)] as [number, string]];
   return (
     <select value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label}>
       {options.map(([d, l]) => <option key={d} value={d}>{l}</option>)}
@@ -1446,7 +1459,6 @@ function EverySelect({ value, onChange, label }: { value: number; onChange: (n: 
 /** The people who clean: their nights, a fair share of the jobs, the night's two parts, and what's expected. */
 function CrewEditor() {
   const { settings, toast } = useApp();
-  const confirm = useConfirm();
   const save = useSaveSettings();
   const { rows, run, load } = useTable<CleaningCrewMember>('cleaning_crew');
   const { rows: tasks, load: loadTasks } = useTable<CleaningTask>('cleaning_tasks');
@@ -1455,27 +1467,6 @@ function CrewEditor() {
   const own = (c: CleaningCrewMember) => jobs.filter((t) => t.crew_id === c.id);
   const openDays = WEEK.filter((d) => !settings.closed_days.includes(d));
   const empty = openDays.filter((d) => !crew.some((c) => c.days.includes(d)));
-  // Jobs that aren't every day or on set days can be handed to one person each. The rest go with the night.
-  const splittable = jobs.filter((t) => !t.days?.length && t.every_days > 1);
-  const ready = crew.filter((c) => c.days.length > 0);
-
-  async function split() {
-    if (!(await confirm({ title: 'Share the jobs evenly?', body: `${splittable.length} jobs that come around less often are given to ${ready.map((c) => c.name).join(', ')}, about the same amount of work each. This replaces who has them now. Every-day jobs always go to whoever is on that night.`, confirmLabel: 'Share them evenly' }))) return;
-    const load = new Map(ready.map((c) => [c.id, 0]));
-    const picks: { id: string; crew_id: string }[] = [];
-    // A weekly job is one share, an every-2-weeks job half of one, and so on. Biggest first, always to whoever has least.
-    for (const t of [...splittable].sort((a, b) => a.every_days - b.every_days)) {
-      const [who, has] = [...load.entries()].reduce((min, e) => (e[1] < min[1] - 1e-9 ? e : min));
-      load.set(who, has + 7 / t.every_days);
-      picks.push({ id: t.id, crew_id: who });
-    }
-    const results = await Promise.all(picks.map((p) => supabase.from('cleaning_tasks').update({ crew_id: p.crew_id }).eq('id', p.id)));
-    const bad = results.find((r) => r.error);
-    if (bad) toast(errorMessage(bad.error), 'error');
-    else toast('Shared evenly');
-    loadTasks();
-  }
-
   async function remove(c: CleaningCrewMember) {
     const mine = own(c);
     const results = await Promise.all([supabase.from('cleaning_crew').update({ active: false }).eq('id', c.id), ...mine.map((t) => supabase.from('cleaning_tasks').update({ crew_id: null }).eq('id', t.id))]);
@@ -1495,8 +1486,8 @@ function CrewEditor() {
   return (
     <div className="stack">
       <section className="card">
-        <SectionIntro title="Who’s on the cleaning crew">Add each person and tap the nights they clean. Once someone is on the crew, the Cleaning Hub shows each night’s jobs by person.</SectionIntro>
-        <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their nights.`)} />
+        <SectionIntro title="Who’s on the cleaning crew">Add each person and tap their day. Once someone is on the crew, the Cleaning Hub shows each day’s cleaning under their name.</SectionIntro>
+        <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their day.`)} />
         <ul className="crew-edit">
           {crew.map((c) => (
             <li key={c.id}>
@@ -1504,10 +1495,10 @@ function CrewEditor() {
                 <InlineText label="Name" value={c.name} onSave={(name) => run(supabase.from('cleaning_crew').update({ name }).eq('id', c.id))} />
                 <button type="button" className="icon-btn" aria-label={`Take ${c.name} off the crew`} onClick={() => remove(c)}><Icon name="x" size={18} /></button>
               </div>
-              <DayPicker label={`Nights ${c.name} cleans`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
+              <DayPicker label={`Days ${c.name} cleans`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
               <small className={c.days.length ? 'muted' : 'text-warn'}>
-                {c.days.length ? `Cleans ${daysLabel(c.days)}. ` : 'Tap at least one night. '}
-                {own(c).length > 0 && `Own jobs: ${own(c).map((t) => t.name).join(', ')}.`}
+                {c.days.length ? `Cleans ${daysLabel(c.days)}. ` : 'Tap their day. '}
+                {settings.cleaning_split === 'area' && own(c).length > 0 && `Areas: ${[...new Set(own(c).map((t) => t.area))].join(', ')}.`}
               </small>
             </li>
           ))}
@@ -1516,26 +1507,35 @@ function CrewEditor() {
       </section>
 
       <section className="card">
-        <SectionIntro title="Share the jobs evenly">
-          Every-day jobs go to whoever is on that night (split between them if there’s more than one). Jobs that come around less often can each have their own person. You can change any job by hand in Setup → Cleaning jobs.
+        <SectionIntro title="How the cleaning is given out">
+          {settings.cleaning_split === 'day'
+            ? 'Each person has their own day, and does that day’s cleaning tasks.'
+            : 'Each area has its own person, and they do that area’s tasks on their days. Every-day tasks go to whoever is on when that person is off.'}
         </SectionIntro>
-        <button type="button" className="btn btn-primary" onClick={split} disabled={ready.length === 0 || splittable.length === 0}>Share {splittable.length} {splittable.length === 1 ? 'job' : 'jobs'} evenly</button>
-        {ready.length === 0 && <p className="muted small">Add people and their nights first.</p>}
+        <Segmented
+          label="Give it out"
+          value={settings.cleaning_split}
+          options={[['day', 'By day'], ['area', 'By area']]}
+          onChange={(cleaning_split) => save({ cleaning_split }, cleaning_split === 'day' ? 'Cleaning is now given out by day' : 'Cleaning is now given out by area')}
+        />
       </section>
+      {settings.cleaning_split === 'day'
+        ? <CleaningByDay tasks={jobs} crew={crew} openDays={openDays} reload={loadTasks} />
+        : <CleaningByArea tasks={jobs} crew={crew} reload={loadTasks} />}
 
       <section className="card">
-        <SectionIntro title="A picture of every finished job">
-          When this is on, a cleaning job can’t be checked off without a picture of the finished work, so you can see it was done. It starts once someone is on the crew.
+        <SectionIntro title="A picture of every finished task">
+          When this is on, a cleaning task can’t be checked off without a picture of the finished work, so you can see it was done. It starts once someone is on the crew.
         </SectionIntro>
         <label className={`toggle ${settings.cleaning_crew_photo ? 'toggle-on' : ''}`}>
-          <input type="checkbox" checked={settings.cleaning_crew_photo} onChange={(e) => save({ cleaning_crew_photo: e.target.checked }, e.target.checked ? 'Every cleaning job needs a picture' : 'Only jobs marked “Photo required” need a picture')} />
+          <input type="checkbox" checked={settings.cleaning_crew_photo} onChange={(e) => save({ cleaning_crew_photo: e.target.checked }, e.target.checked ? 'Every cleaning task needs a picture' : 'Only tasks marked “Photo required” need a picture')} />
           <span className="toggle-track" aria-hidden="true"><span /></span>
-          <span>{settings.cleaning_crew_photo ? 'Needed for every job' : 'Only for jobs marked “Photo required”'}</span>
+          <span>{settings.cleaning_crew_photo ? 'Needed for every cleaning task' : 'Only for tasks marked “Photo required”'}</span>
         </label>
       </section>
 
       <section className="card">
-        <SectionIntro title="The night’s two parts">Each job can go in the first part or the second part (Setup → Cleaning jobs, then the pencil).</SectionIntro>
+        <SectionIntro title="The night’s two parts">Each task can go in the first part or the second part (Setup → Cleaning tasks, then the pencil).</SectionIntro>
         <div className="field-row">
           <label className="field"><span>Cleaning starts</span><input type="time" value={settings.cleaning_start} onChange={(e) => e.target.value && save({ cleaning_start: e.target.value })} /></label>
           <label className="field"><span>Main focus until close starts</span><input type="time" value={settings.cleaning_focus_start} onChange={(e) => e.target.value && save({ cleaning_focus_start: e.target.value })} /></label>
@@ -1548,11 +1548,142 @@ function CrewEditor() {
         <SettingText label="What’s expected" value={settings.cleaning_expectations} onSave={(cleaning_expectations) => save({ cleaning_expectations })} />
         <SettingText label="If it doesn’t get done" value={settings.cleaning_consequences} onSave={(cleaning_consequences) => save({ cleaning_consequences })} />
         <div className="row-between wrap">
-          <span><strong>Goal: % of their jobs done</strong><br /><small className="muted">Below this, the crew record marks them. Only directors and admins see the record.</small></span>
-          <PointInput value={settings.cleaning_goal} unit="%" label="Goal, percent of jobs done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
+          <span><strong>Goal: % of their cleaning done</strong><br /><small className="muted">Below this, the crew record marks them. Only directors and admins see the record.</small></span>
+          <PointInput value={settings.cleaning_goal} unit="%" label="Goal, percent of cleaning done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
         </div>
       </section>
     </div>
+  );
+}
+
+/** Each day's person and cleaning tasks. */
+function CleaningByDay({ tasks, crew, openDays, reload }: { tasks: CleaningTask[]; crew: CleaningCrewMember[]; openDays: number[]; reload: () => void }) {
+  const { toast } = useApp();
+  const [picking, setPicking] = useState<number | null>(null);
+  const everyDay = tasks.filter((t) => !t.days?.length && t.every_days <= 1);
+  const noDay = tasks.filter((t) => !t.days?.length && t.every_days > 1);
+  const on = (d: number) => tasks.filter((t) => t.days?.includes(d));
+  const who = (d: number) => crew.filter((c) => c.days.includes(d));
+
+  async function patch(changes: { id: string; days: number[]; every_days: number }[], message?: string) {
+    const before = changes.map((c) => tasks.find((t) => t.id === c.id)!).map((t) => ({ id: t.id, days: t.days ?? [], every_days: t.every_days }));
+    const write = (list: typeof changes) => Promise.all(list.map(({ id, ...v }) => supabase.from('cleaning_tasks').update(v).eq('id', id)));
+    const bad = (await write(changes)).find((x) => x.error);
+    reload();
+    if (bad) return toast(errorMessage(bad.error), 'error');
+    if (message) toast(message, 'ok', { undo: async () => { await write(before); reload(); } });
+  }
+  /** Put a task on a day or take it off. An every-day task keeps its other days. */
+  function change(t: CleaningTask, d: number, add: boolean) {
+    const now = t.days?.length ? t.days : t.every_days <= 1 ? openDays : [];
+    const next = inWeekOrder(add ? [...now, d] : now.filter((x) => x !== d));
+    const all = t.every_days <= 1 && openDays.every((x) => next.includes(x));
+    return { id: t.id, days: all ? [] : next, every_days: next.length || t.every_days > 1 ? t.every_days : 7 };
+  }
+  /** Tasks with no day go to the person with the least to do, on their lightest day. */
+  function spread() {
+    const share = (t: { every_days: number }) => (t.every_days > 7 ? 7 / t.every_days : 1);
+    const covered = openDays.filter((d) => who(d).length);
+    const days = covered.length ? covered : openDays;
+    const load = new Map(days.map((d) => [d, on(d).reduce((sum, t) => sum + share(t), 0)]));
+    const personLoad = (d: number) => {
+      const people = who(d);
+      return people.length ? Math.min(...people.map((c) => c.days.reduce((sum, x) => sum + (load.get(x) ?? 0) / Math.max(1, who(x).length), 0))) : load.get(d)!;
+    };
+    const changes = [...noDay].sort((a, b) => a.every_days - b.every_days).map((t) => {
+      const best = days.reduce((m, d) => (personLoad(d) - personLoad(m) || load.get(d)! - load.get(m)!) < -1e-9 ? d : m);
+      load.set(best, load.get(best)! + share(t));
+      return { id: t.id, days: [best], every_days: Math.max(7, t.every_days) };
+    });
+    patch(changes, `Gave ${changes.length} cleaning ${changes.length === 1 ? 'task' : 'tasks'} a day`);
+  }
+
+  return (
+    <section className="card">
+      <SectionIntro title="Each day’s cleaning">Tap a day’s button to pick what gets cleaned that day. Whoever has that day gets those tasks.</SectionIntro>
+      {everyDay.length > 0 && <p className="small"><strong>Every day, for whoever is on:</strong> {everyDay.map((t) => t.name).join(' · ')}</p>}
+      {noDay.length > 0 && (
+        <div className="note-box stack-sm">
+          <span className="small"><strong>No day yet:</strong> {noDay.map((t) => t.name).join(' · ')}. Until they have a day, they show as soon as they’re due.</span>
+          <div><button type="button" className="btn btn-primary btn-sm" onClick={spread}>Spread {noDay.length === 1 ? 'it' : `these ${noDay.length}`} over the week</button></div>
+        </div>
+      )}
+      <ul className="crew-edit day-plan">
+        {openDays.map((d) => (
+          <li key={d}>
+            <div className="row-between wrap">
+              <strong>{WEEKDAYS[d]} <span className={who(d).length ? 'person-tag' : 'text-warn small'}>{who(d).length ? who(d).map((c) => c.name).join(', ') : 'Nobody yet'}</span></strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicking(d)}>Pick {WEEKDAYS[d]}’s tasks</button>
+            </div>
+            {on(d).length === 0 ? <span className="muted small">{everyDay.length ? 'Only the every-day tasks.' : 'Nothing picked.'}</span> : (
+              <ul className="day-plan-tasks">
+                {on(d).map((t) => (
+                  <li key={t.id}>
+                    <span className="grow">{t.name} <span className="muted small">· {t.area}{t.every_days > 7 ? ` · ${everyLabel(t.every_days).toLowerCase()}` : ''}</span></span>
+                    <button type="button" className="icon-btn" aria-label={`Take ${t.name} off ${WEEKDAYS[d]}`} onClick={() => patch([change(t, d, false)], `Took “${t.name}” off ${WEEKDAYS[d]}`)}><Icon name="x" size={18} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      {picking !== null && (
+        <Modal title={`${WEEKDAYS[picking]}’s cleaning`} onClose={() => setPicking(null)}>
+          <div className="stack">
+            <p className="muted small">{who(picking).length ? `For ${who(picking).map((c) => c.name).join(' and ')}. ` : ''}Turn on what gets cleaned on {WEEKDAYS[picking]}s.</p>
+            {tasks.length === 0 && <p className="empty">No cleaning tasks yet. Add them in Setup → Cleaning tasks.</p>}
+            {tasks.map((t) => {
+              const checked = t.days?.length ? t.days.includes(picking) : t.every_days <= 1;
+              return (
+                <label key={t.id} className={`toggle ${checked ? 'toggle-on' : ''}`}>
+                  <input type="checkbox" checked={checked} onChange={(e) => patch([change(t, picking, e.target.checked)])} />
+                  <span className="toggle-track" aria-hidden="true"><span /></span>
+                  <span>{t.name} <span className="muted small">· {t.area} · {whenLabel(t)}</span></span>
+                </label>
+              );
+            })}
+            <button type="button" className="btn btn-primary btn-block" onClick={() => setPicking(null)}>Done</button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
+
+/** Each area's person. */
+function CleaningByArea({ tasks, crew, reload }: { tasks: CleaningTask[]; crew: CleaningCrewMember[]; reload: () => void }) {
+  const { toast } = useApp();
+  const areas = [...new Set(tasks.map((t) => t.area))];
+  const inArea = (a: string) => tasks.filter((t) => t.area === a);
+  async function give(a: string, crew_id: string) {
+    const { error } = await supabase.from('cleaning_tasks').update({ crew_id: crew_id || null }).eq('area', a);
+    reload();
+    toast(error ? errorMessage(error) : `${a}: ${crew.find((c) => c.id === crew_id)?.name ?? 'whoever is on'}`, error ? 'error' : 'ok');
+  }
+  return (
+    <section className="card">
+      <SectionIntro title="Each area’s person">Pick who takes care of each area. To move one task to another area, or add an area, go to Setup → Cleaning tasks.</SectionIntro>
+      {crew.length === 0 && <p className="muted small">Add people to the crew first.</p>}
+      <ul className="crew-edit">
+        {areas.map((a) => {
+          const owners = [...new Set(inArea(a).map((t) => t.crew_id ?? ''))];
+          return (
+            <li key={a}>
+              <label className="field">
+                <span>{a} ({inArea(a).length})</span>
+                <select value={owners.length === 1 ? owners[0] : 'mixed'} onChange={(e) => give(a, e.target.value)} disabled={crew.length === 0}>
+                  {owners.length > 1 && <option value="mixed" disabled>More than one person</option>}
+                  <option value="">Whoever is on that day</option>
+                  {crew.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <small className="muted">{inArea(a).map((t) => t.name).join(' · ')}</small>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -1575,14 +1706,14 @@ function CleaningOwnerSetting() {
     <section className="card">
       <SectionIntro title="Who does the cleaning">
         {settings.cleaning_owner === 'closing'
-          ? `All cleaning jobs belong to the closing lead (${closing} shift), and the page is called “Closing Lead Cleaning Hub”. Each job’s own shift is remembered in case you switch back.`
-          : 'Each job belongs to the shift picked for it, and the page is called “Cleaning Hub”.'}
+          ? `All cleaning tasks belong to the closing lead (${closing} shift), and the page is called “Closing Lead Cleaning Hub”. Each task’s own shift is remembered in case you switch back.`
+          : 'Each task belongs to the shift picked for it, and the page is called “Cleaning Hub”.'}
       </SectionIntro>
       <Segmented
         label="Cleaning belongs to"
         value={settings.cleaning_owner}
-        options={[['closing', 'The closing lead'], ['shifts', 'Each job’s shift']]}
-        onChange={(cleaning_owner) => save({ cleaning_owner }, cleaning_owner === 'closing' ? 'Cleaning now belongs to the closing lead' : 'Cleaning now goes by each job’s own shift')}
+        options={[['closing', 'The closing lead'], ['shifts', 'Each task’s shift']]}
+        onChange={(cleaning_owner) => save({ cleaning_owner }, cleaning_owner === 'closing' ? 'Cleaning now belongs to the closing lead' : 'Cleaning now goes by each task’s own shift')}
       />
     </section>
   );
@@ -1613,7 +1744,7 @@ function CleaningEditor() {
     const start = nextOrder(rows);
     const ok = await run(
       supabase.from('cleaning_tasks').insert(names.map((name, i) => ({ name, area: area.trim() || 'Kitchen', every_days: every, shift, requires_photo: photo, sort_order: start + i }))),
-      `Added ${names.length} cleaning job${names.length === 1 ? '' : 's'}`,
+      `Added ${names.length} cleaning task${names.length === 1 ? '' : 's'}`,
     );
     if (ok) setText('');
   }
@@ -1633,8 +1764,8 @@ function CleaningEditor() {
     <div className="stack">
       <CleaningOwnerSetting />
       <section className="card builder">
-        <SectionIntro title="Add cleaning jobs">
-          Type one job per line (or paste a list). Pick the area and how often it needs doing. After adding a job, you can give it certain days of the week and put it on a checklist.
+        <SectionIntro title="Add cleaning tasks">
+          Type one per line (or paste a list). Pick the area and how often it needs doing. After adding one, you can give it certain days of the week and put it on a checklist.
         </SectionIntro>
         <form className="task-add" onSubmit={add}>
           <textarea
@@ -1642,7 +1773,7 @@ function CleaningEditor() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={'e.g. Degrease the hood filters\nScrub the floor drains'}
-            aria-label="New cleaning jobs, one per line"
+            aria-label="New cleaning tasks, one per line"
           />
           <div className="field-row">
             <label className="field">
@@ -1661,7 +1792,7 @@ function CleaningEditor() {
               <span className="toggle-track" aria-hidden="true"><span /></span>
               <span>Ask for a photo</span>
             </label>
-            <button className="btn btn-primary" disabled={!text.trim()}><Icon name="plus" size={18} /> Add {text.includes('\n') ? 'jobs' : 'job'}</button>
+            <button className="btn btn-primary" disabled={!text.trim()}><Icon name="plus" size={18} /> Add {text.includes('\n') ? 'tasks' : 'task'}</button>
           </div>
         </form>
         <datalist id="clean-areas">{areas.map((a) => <option key={a} value={a} />)}</datalist>
@@ -1673,13 +1804,13 @@ function CleaningEditor() {
           <ul className="edit-list clean-edit-list">
             {active.filter((t) => t.area === a).map((t) => (
               <li key={t.id}>
-                <InlineText label="Job" value={t.name} onSave={(name) => run(supabase.from('cleaning_tasks').update({ name }).eq('id', t.id))} />
+                <InlineText label="Cleaning task" value={t.name} onSave={(name) => run(supabase.from('cleaning_tasks').update({ name }).eq('id', t.id))} />
                 {!t.days?.length && <EverySelect value={t.every_days} label={`How often: ${t.name}`} onChange={(every_days) => run(supabase.from('cleaning_tasks').update({ every_days }).eq('id', t.id), `${t.name}: ${everyLabel(every_days).toLowerCase()}`)} />}
                 {byShift && <select value={t.shift} aria-label={`Shift for ${t.name}`} onChange={(e) => run(supabase.from('cleaning_tasks').update({ shift: e.target.value }).eq('id', t.id))}>
                   {[...new Set([...shiftOptions, t.shift])].map((s) => <option key={s} value={s}>{s === 'Any' ? 'Any shift' : `${s} shift`}</option>)}
                 </select>}
                 <button type="button" className={`photo-chip ${t.days?.length ? 'on' : ''}`} onClick={() => setEditing(t)}>
-                  <Icon name="calendar" size={16} /> {t.days?.length ? daysLabel(t.days) : 'Pick days'}
+                  <Icon name="calendar" size={16} /> {t.days?.length ? whenLabel(t) : 'Pick days'}
                 </button>
                 <button type="button" className={`photo-chip ${listNames(t).length ? 'on' : ''}`} onClick={() => setEditing(t)}>
                   <Icon name="check" size={16} /> {listNames(t).length ? `On ${listNames(t).join(', ')}` : 'Put on a checklist'}
@@ -1701,7 +1832,7 @@ function CleaningEditor() {
       ))}
 
       {hidden.length > 0 && (
-        <Fold title={`Removed jobs (${hidden.length})`} summary="Bring one back">
+        <Fold title={`Removed cleaning tasks (${hidden.length})`} summary="Bring one back">
           <ul className="edit-list">
             {hidden.map((t) => (
               <li key={t.id} className="inactive">
@@ -1737,7 +1868,7 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
   async function save() {
     if (when === 'days' && !days.length) return toast('Pick at least one day', 'error');
     setSaving(true);
-    const { error } = await supabase.from('cleaning_tasks').update({ area: area.trim() || task.area, instructions: instructions.trim() || null, every_days: every, days: when === 'days' ? days : [], checklist_ids: onLists, crew_id: crewId || null, time_block: block === '0' ? null : Number(block) }).eq('id', task.id);
+    const { error } = await supabase.from('cleaning_tasks').update({ area: area.trim() || task.area, instructions: instructions.trim() || null, every_days: when === 'days' ? Math.max(7, every) : every, days: when === 'days' ? days : [], checklist_ids: onLists, crew_id: crewId || null, time_block: block === '0' ? null : Number(block) }).eq('id', task.id);
     setSaving(false);
     if (error) return toast(errorMessage(error), 'error');
     toast('Saved');
@@ -1749,28 +1880,29 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
         <Segmented label="When it’s due" value={when} options={[['every', 'Every so often'], ['days', 'Certain days']]} onChange={setWhen} />
         {when === 'every' ? <EverySelect value={every} onChange={setEvery} label="How often" /> : (
           <div className="field">
-            <DayPicker label="Days this job is due" value={days} onChange={setDays} />
+            <DayPicker label="Days this is due" value={days} onChange={setDays} />
             <small className="muted">{days.length ? `Due on: ${daysLabel(days)}.` : 'Tap the days it needs doing.'}</small>
+            <EverySelect value={Math.max(7, every)} onChange={setEvery} label="How often on those days" from={7} />
           </div>
         )}
-        <label className="field">
-          <span>Whose job is it</span>
+        {settings.cleaning_split === 'area' && <label className="field">
+          <span>Who does it</span>
           <select value={crewId} onChange={(e) => setCrewId(e.target.value)}>
-            <option value="">Whoever is on that night</option>
+            <option value="">Whoever is on that day</option>
             {people.filter((c) => c.active || c.id === crewId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-        </label>
+        </label>}
         <Segmented label="Part of the night" value={block} options={[['0', 'Any time'], ['1', blockLabel(settings, 1)], ['2', blockLabel(settings, 2)]]} onChange={setBlock} />
         <div className="field">
           <span>Show it on these checklists</span>
-          <div className="chips" role="group" aria-label="Checklists this job shows on">
+          <div className="chips" role="group" aria-label="Checklists this shows on">
             {lists.map((l) => {
               const on = onLists.includes(l.id);
               return <button key={l.id} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setOnLists(on ? onLists.filter((x) => x !== l.id) : [...onLists, l.id])}>{l.name}</button>;
             })}
           </div>
           <small className={never.length ? 'text-warn' : 'muted'}>
-            {never.length ? `${never.map((l) => l.name).join(', ')} doesn’t show on ${daysLabel(days)}, so the job won’t show there.` : 'It shows there on the days it’s due. Checking it off in one place checks it off in the other.'}
+            {never.length ? `${never.map((l) => l.name).join(', ')} doesn’t show on ${daysLabel(days)}, so it won’t show there.` : 'It shows there on the days it’s due. Checking it off in one place checks it off in the other.'}
           </small>
         </div>
         <label className="field">
@@ -2219,7 +2351,7 @@ function TeamEditor() {
     if (on) {
       const ok = await confirm({
         title: `Make ${name} an admin?`,
-        body: 'Admins can open Setup and change the app for everyone: store settings, what the team sees, team accounts and roles, HOH Leads, checklists, cleaning jobs, points, and who sees lead scores.',
+        body: 'Admins can open Setup and change the app for everyone: store settings, what the team sees, team accounts and roles, HOH Leads, checklists, cleaning tasks, points, and who sees lead scores.',
         confirmLabel: 'Make admin',
       });
       if (ok) update(p, { is_admin: true }, `${name} is now an admin`);

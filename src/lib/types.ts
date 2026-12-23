@@ -54,7 +54,11 @@ export interface ChecklistItem {
   days?: number[];
   /** Optional short how-to note shown under the task. */
   details?: string | null;
+  /** The page where this task's work is logged; the task gets a button to it. */
+  opens?: TaskPage | null;
 }
+
+export type TaskPage = 'cleaning' | 'waste' | 'handoff';
 
 export interface ChecklistCheck {
   id: string;
@@ -204,7 +208,7 @@ export interface LeadOfMonth {
   avg: number | null;
 }
 
-/** A cleaning job in the Cleaning Hub, repeating every `every_days` days. */
+/** A cleaning task in the Cleaning Hub, repeating every `every_days` days. */
 export interface CleaningTask {
   id: string;
   name: string;
@@ -214,7 +218,7 @@ export interface CleaningTask {
   shift: string;
   /** Certain days of the week (0 = Sunday); empty = every `every_days` days. */
   days?: number[];
-  /** Whose job it is; empty = shared by whoever is on that night. */
+  /** By area only: whose task it is; empty = shared by whoever is on that night. */
   crew_id?: string | null;
   /** 1 = the first part of the night, 2 = the second part, until close. */
   time_block?: 1 | 2 | null;
@@ -389,6 +393,8 @@ export interface AppSettings {
   cleaning_goal: number;
   cleaning_expectations: string;
   cleaning_consequences: string;
+  /** day: each person has their own day and that day's tasks. area: each area has its person. */
+  cleaning_split: 'day' | 'area';
   /** While there is a cleaning crew, every finished job needs a picture. */
   cleaning_crew_photo: boolean;
   /** The Waste Log asks whether each entry is already entered on the back end. */
@@ -442,12 +448,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   closed_days: [0],
   show_rated_lead: true,
   cleaning_owner: 'closing',
+  cleaning_split: 'day',
   waste_ask_back_end: true,
   cleaning_start: '18:00',
   cleaning_focus_start: '20:00',
   cleaning_goal: 90,
-  cleaning_expectations: 'Finish every job on your list on your nights, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.',
-  cleaning_consequences: 'If the jobs aren’t done consistently or aren’t done well, you’ll be taken off the cleaning crew.',
+  cleaning_expectations: 'Finish every cleaning task on your day, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.',
+  cleaning_consequences: 'If the cleaning isn’t done consistently or isn’t done well, you’ll be taken off the cleaning crew.',
   cleaning_crew_photo: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },

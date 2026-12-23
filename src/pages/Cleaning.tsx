@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { formatDay } from '../lib/dates';
 import { cleaningHubName, leftToday, onShift, useCleaning, type CleanItem } from '../lib/useCleaning';
@@ -14,6 +14,9 @@ const ALL = 'all';
 export default function Cleaning() {
   const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
+  // Came here from a checklist: a way back, and the job that was tapped.
+  const from = (useLocation().state as { from?: { path: string; name: string } } | null)?.from;
+  const picked = params.get('job');
   const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
   const personFor = useCleaningPeople(today, crew);
   const closingOnly = settings.cleaning_owner === 'closing';
@@ -23,7 +26,7 @@ export default function Cleaning() {
     // The last job on this list: celebrate.
     const stillLeft = leftToday(items, scope === ALL ? undefined : scope).filter((i) => i.task.id !== item.task.id);
     if (stillLeft.length === 0) {
-      celebrate(scope === ALL ? 'All of today’s cleaning is done' : `${scope} cleaning is done`, 'Every cleaning job due today is checked off. Nice work, team.');
+      celebrate(scope === ALL ? 'All of today’s cleaning is done' : `${scope} cleaning is done`, 'Every cleaning task due today is checked off. Nice work, team.');
     }
   });
 
@@ -47,17 +50,18 @@ export default function Cleaning() {
   };
 
   const row = (i: CleanItem, underName = false) => (
-    <CleanRow key={i.task.id} item={i} person={underName ? undefined : personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
+    <CleanRow key={i.task.id} item={i} picked={picked === i.task.id} person={underName ? undefined : personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
   );
 
   return (
     <div className="page sec-cleaning">
+      {from && <Link to={from.path} className="back-link"><Icon name="back" /> Back to {from.name}</Link>}
       <div className="page-head">
         <div className="page-title">
           <span className="page-icon"><Icon name="broom" size={22} /></span>
           <h1>{cleaningHubName(settings)}</h1>
         </div>
-        {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit jobs</Link>}
+        {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit tasks</Link>}
       </div>
 
       <section className="clean-band">
@@ -84,7 +88,7 @@ export default function Cleaning() {
         <div className="spinner" />
       ) : items.length === 0 ? (
         <div className="empty">
-          No cleaning jobs yet. {isAdmin ? <Link to="/setup?tab=cleaning">Add them in Setup → Cleaning jobs.</Link> : 'An admin adds them in Setup → Cleaning jobs.'}
+          No cleaning tasks yet. {isAdmin ? <Link to="/setup?tab=cleaning">Add them in Setup → Cleaning tasks.</Link> : 'An admin adds them in Setup → Cleaning tasks.'}
         </div>
       ) : (
         <>
@@ -117,7 +121,7 @@ export default function Cleaning() {
         </>
       )}
 
-      {crew.length > 0 && <CrewExpectations />}
+      {crew.length > 0 && <CrewExpectations crew={crew} />}
       {canSchedule && crew.length > 0 && !loading && <CrewRecord crew={crew} logs={logs} tasks={tasks} today={today} />}
 
       {photoInput}

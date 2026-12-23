@@ -10,7 +10,7 @@ export interface ChecklistProgress {
   template: ChecklistTemplate;
   items: ChecklistItem[];
   checks: Map<string, ChecklistCheck>; // by item_id
-  /** Cleaning jobs due that day that sit on this checklist; they count in done and total. */
+  /** Cleaning tasks due that day that sit on this checklist; they count in done and total. */
   cleaning: CleanItem[];
   done: number;
   total: number;

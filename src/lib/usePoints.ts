@@ -29,7 +29,7 @@ export const POINT_LABELS: Record<keyof PointValues, { label: string; each: stri
   checklist: { label: 'Checklists', each: 'each daily HOH Lead checklist finished' },
   handoff: { label: 'Handoffs', each: 'handoff submitted' },
   star: { label: 'Stars', each: 'each star the next shift gives the setup' },
-  cleaning: { label: 'Cleaning', each: 'each cleaning job checked off' },
+  cleaning: { label: 'Cleaning', each: 'each cleaning task checked off' },
   waste_photo: { label: 'Waste photos', each: 'photo of the night’s waste' },
 };
 

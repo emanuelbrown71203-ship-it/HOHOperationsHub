@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { formatDay, formatTime, timeAgo } from '../lib/dates';
 import { removeFiles, uploadFile } from '../lib/files';
-import { blockLabel, whenLabel, type CleanItem } from '../lib/useCleaning';
+import { blockLabel, cleaningHubName, whenLabel, type CleanItem } from '../lib/useCleaning';
 import type { CleaningCrewMember } from '../lib/types';
 import { PersonTag, useCleaningPeople } from './CleaningCrew';
 import Icon from './Icon';
@@ -11,7 +12,7 @@ import Modal from './Modal';
 import { PhotoThumb } from './Photo';
 import { useConfirm } from './Confirm';
 
-/** Checking cleaning jobs off and on, the same way in the Cleaning Hub and on a checklist. Render `photoInput` once. */
+/** Checking cleaning tasks off and on, the same way in the Cleaning Hub and on a checklist. Render `photoInput` once. */
 export function useCleanActions(date: string, reload: () => void, onDone?: (item: CleanItem) => void) {
   const { shift, isManager, session, ensureActor, actorLeadId, toast } = useApp();
   const confirm = useConfirm();
@@ -55,7 +56,7 @@ export function useCleanActions(date: string, reload: () => void, onDone?: (item
     if (!log || busy) return;
     const mine = log.user_id === session?.user.id;
     if (!mine && !isManager) return toast(`Only ${log.performed_by_name}'s account or a lead can uncheck this.`, 'error');
-    if (!mine && !(await confirm({ title: 'Uncheck this job?', body: `“${item.task.name}” was checked off by ${log.performed_by_name}.`, confirmLabel: 'Uncheck' }))) return;
+    if (!mine && !(await confirm({ title: 'Uncheck this cleaning task?', body: `“${item.task.name}” was checked off by ${log.performed_by_name}.`, confirmLabel: 'Uncheck' }))) return;
     setBusy(item.task.id);
     const { error } = await supabase.from('cleaning_logs').delete().eq('id', log.id);
     setBusy(null);
@@ -91,22 +92,30 @@ export function useCleanActions(date: string, reload: () => void, onDone?: (item
   return { busy, markDone, undoDone, photoInput };
 }
 
-/** The cleaning jobs that sit on a checklist. Checking one off here checks it off in the Cleaning Hub too. */
-export function CleaningOnChecklist({ items, crew, date, reload }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; reload: () => void }) {
+/** The cleaning tasks that sit on a checklist. Checking one off here checks it off in the Cleaning Hub too. */
+export function CleaningOnChecklist({ items, crew, date, reload, from }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; reload: () => void; from: { path: string; name: string } }) {
+  const { settings, sectionOn, today } = useApp();
+  // The hub only shows today, so there's nothing to jump to from a past day.
+  const hub = sectionOn('cleaning') && date === today;
+  const left = items.filter((i) => i.status !== 'done').length;
   const { busy, markDone, undoDone, photoInput } = useCleanActions(date, reload);
   const personFor = useCleaningPeople(date, crew);
   const [open, setOpen] = useState<CleanItem | null>(null);
   return (
-    <section className="card clean-group sec-cleaning">
-      <h2 className="clean-group-title"><span className="dot" />Cleaning</h2>
-      <p className="muted small">From the Cleaning Hub. Checked off here, it’s checked off there too.</p>
+    <section id="checklist-cleaning" className="card clean-group sec-cleaning">
+      <div className="row-between wrap">
+        <h2 className="clean-group-title"><span className="dot" />{date === today ? 'Cleaning for today' : 'Cleaning'}</h2>
+        <span className={`pill ${left ? '' : 'pill-ok'}`}>{left ? `${left} of ${items.length} left` : 'All done'}</span>
+      </div>
+      <p className="muted small">Check each one off here or in the {cleaningHubName(settings)}. It counts in both places.</p>
       <ul className="clean-list">
         {items.map((i) => (
           <CleanRow key={i.task.id} item={i} person={personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
         ))}
       </ul>
+      {hub && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> Open the {cleaningHubName(settings)}</Link>}
       {photoInput}
-      {open && <CleanSheet item={items.find((i) => i.task.id === open.task.id) ?? open} busy={busy === open.task.id} onDone={markDone} onUndo={undoDone} onClose={() => setOpen(null)} />}
+      {open && <CleanSheet hub={hub ? { job: open.task.id, from } : undefined} item={items.find((i) => i.task.id === open.task.id) ?? open} busy={busy === open.task.id} onDone={markDone} onUndo={undoDone} onClose={() => setOpen(null)} />}
     </section>
   );
 }
@@ -118,11 +127,16 @@ function statusLine(i: CleanItem) {
   return i.last ? <>Last done {formatDay(i.last.done_on)} by {i.last.performed_by_name}</> : <>Not done yet</>;
 }
 
-export function CleanRow({ item: i, person, busy, onCheck, onOpen }: { item: CleanItem; person?: string; busy: boolean; onCheck: () => void; onOpen: () => void }) {
+export function CleanRow({ item: i, person, picked, busy, onCheck, onOpen }: { item: CleanItem; person?: string; picked?: boolean; busy: boolean; onCheck: () => void; onOpen: () => void }) {
   const done = i.status === 'done';
   const { settings } = useApp();
+  // The job someone tapped on a checklist: bring it into view when the page opens.
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (picked) row.current?.scrollIntoView({ block: 'center' });
+  }, [picked]);
   return (
-    <li className={`clean-row clean-${i.status}`}>
+    <li className={`clean-row clean-${i.status} ${picked ? 'clean-picked' : ''}`} ref={row}>
       <button
         className={`clean-check ${done ? 'on' : ''}`}
         onClick={onCheck}
@@ -145,7 +159,7 @@ export function CleanRow({ item: i, person, busy, onCheck, onOpen }: { item: Cle
   );
 }
 
-export function CleanSheet({ item: i, history, busy, onDone, onUndo, onClose }: { item: CleanItem; history?: CleanItem['last'][]; busy: boolean; onDone: (i: CleanItem) => void; onUndo: (i: CleanItem) => void; onClose: () => void }) {
+export function CleanSheet({ item: i, history, hub, busy, onDone, onUndo, onClose }: { item: CleanItem; hub?: { job: string; from: { path: string; name: string } }; history?: CleanItem['last'][]; busy: boolean; onDone: (i: CleanItem) => void; onUndo: (i: CleanItem) => void; onClose: () => void }) {
   return (
     <Modal title={i.task.name} onClose={onClose}>
       <div className="stack">
@@ -162,6 +176,7 @@ export function CleanSheet({ item: i, history, busy, onDone, onUndo, onClose }: 
             <Icon name={i.task.requires_photo ? 'camera' : 'done'} size={18} /> {i.task.requires_photo ? 'Take a photo and mark done' : 'Mark done'}
           </button>
         ) : null}
+        {hub && <Link className="btn btn-ghost btn-block" to={`/cleaning?job=${hub.job}`} state={{ from: hub.from }}><Icon name="broom" size={18} /> See it in the Cleaning Hub</Link>}
         {history && <h3>Recent</h3>}
         {!history ? null : history.length === 0 ? (
           <p className="muted small">Not done in the last year.</p>

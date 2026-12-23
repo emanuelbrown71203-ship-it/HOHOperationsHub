@@ -229,8 +229,8 @@ function Body({ d, today, shift, month, through, cats, overdueNow, pv, closedDay
       </div>
 
       <section className="card">
-        <div className="card-head"><h2><span className="dot" />Cleaning</h2><span className="muted small">{d.cleaningLogs.length} job{d.cleaningLogs.length === 1 ? '' : 's'} checked off</span></div>
-        {d.cleaningLogs.length === 0 && overdueNow.length === 0 ? <p className="muted">No cleaning jobs checked off this month.</p> : (
+        <div className="card-head"><h2><span className="dot" />Cleaning</h2><span className="muted small">{d.cleaningLogs.length} cleaning task{d.cleaningLogs.length === 1 ? '' : 's'} checked off</span></div>
+        {d.cleaningLogs.length === 0 && overdueNow.length === 0 ? <p className="muted">No cleaning tasks checked off this month.</p> : (
           <div className="report-cols">
             <div>
               <h3>By area</h3>

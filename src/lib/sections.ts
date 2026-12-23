@@ -17,7 +17,7 @@ export interface SectionDef {
 
 export const SECTIONS: SectionDef[] = [
   { key: 'checklists', label: 'Checklists', hint: 'The Checklists page, position checklists, and the checklist rows on Home', icon: 'check' },
-  { key: 'cleaning', label: 'Cleaning Hub', hint: 'Cleaning jobs, and the Cleaning row on Home', icon: 'broom' },
+  { key: 'cleaning', label: 'Cleaning Hub', hint: 'Cleaning tasks, and the Cleaning row on Home', icon: 'broom' },
   { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift, and their rows on Home', icon: 'swap' },
   { key: 'issues', label: 'Equipment & Supplies', hint: 'Posting something broken or needed, and its card on Home', icon: 'wrench' },
   { key: 'waste', label: 'Waste Log', hint: 'Logging waste, and the night waste photo row on Home', icon: 'trash' },

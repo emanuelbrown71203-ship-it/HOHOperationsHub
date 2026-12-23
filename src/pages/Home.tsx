@@ -165,7 +165,7 @@ function ShiftView() {
         done: jobsDone === jobs.length,
         icon: 'broom',
         title: 'Cleaning',
-        sub: jobsDone === jobs.length ? 'All cleaning jobs done' : `${jobsDone} of ${jobs.length} jobs done${late ? ` · ${late} overdue` : ''}`,
+        sub: jobsDone === jobs.length ? 'All cleaning tasks done' : `${jobsDone} of ${jobs.length} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
         to: `/cleaning?shift=${encodeURIComponent(s)}`,
         pts: pts(pv.cleaning, true),
       });
@@ -437,7 +437,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   }
   const overdueJobs = cleaning.filter((i) => i.status === 'overdue');
   if (overdueJobs.length && !offForTeam('cleaning')) {
-    items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning job${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: '/cleaning?shift=all' });
+    items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning task${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: '/cleaning?shift=all' });
   }
   const followUps = coaching.filter((n) => followUpDue(n, today));
   if (followUps.length) {

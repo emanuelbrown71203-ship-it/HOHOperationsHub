@@ -426,7 +426,7 @@ const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'was
 const DEFAULTS: Record<string, Row> = {
   hoh_leads: { active: true, sort_order: 0 },
   checklist_templates: { shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
-  checklist_items: { days: [], active: true, sort_order: 0 },
+  checklist_items: { opens: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
   position_tasks: { active: true, sort_order: 0 },
@@ -657,18 +657,22 @@ export function createDemoClient() {
         const dow = dayOf(args.p_date);
         const active = db.cleaning_crew.filter((c) => c.active).sort((a, b) => a.sort_order - b.sort_order);
         const onDuty = active.filter((c) => c.days.includes(dow));
+        const owner = (t: Row) => {
+          const c = db.app_settings[0].cleaning_split === 'area' ? active.find((m) => m.id === t.crew_id) : undefined;
+          return !c || c.days.includes(dow) ? c : t.days.length || t.every_days <= 1 ? undefined : c;
+        };
         const jobs = db.cleaning_tasks.filter((t) => t.active).sort((a, b) => a.sort_order - b.sort_order).filter((t) => {
           const dates = shown('cleaning_logs').filter((l) => l.task_id === t.id && l.done_on <= args.p_date).map((l) => l.done_on).sort();
           if (dates.includes(args.p_date)) return true;
-          if (t.days.length) return t.days.includes(dow);
-          const nights: number[] = active.find((c) => c.id === t.crew_id)?.days ?? [];
           const last = dates[dates.length - 1];
+          if (t.days.length) return t.days.includes(dow) && (t.every_days <= 7 || !last || addDays(last, t.every_days) <= args.p_date);
+          const nights: number[] = owner(t)?.days ?? [];
           return (!last || addDays(last, t.every_days) <= args.p_date) && (!nights.length || nights.includes(dow));
         });
         let n = 0;
         const out: Row[] = [];
         for (const t of jobs) {
-          const c = active.find((m) => m.id === t.crew_id) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
+          const c = owner(t) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
           if (c) out.push({ task_id: t.id, crew_id: c.id, crew_name: c.name });
         }
         // The live database saves tonight's plan with a timer; here it is saved whenever someone looks.
