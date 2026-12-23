@@ -81,10 +81,12 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
   }, [load]);
   useRealtime(['cleaning_tasks', 'cleaning_logs', 'cleaning_crew'], load);
 
+  // With a cleaning crew, every finished job needs a picture (Setup → Cleaning crew).
+  const crewPhoto = settings.cleaning_crew_photo && crew.length > 0;
   const items = useMemo<CleanItem[]>(
     () =>
       tasks.filter((t) => t.active).map((raw) => {
-        const task = owner ? { ...raw, shift: owner } : raw;
+        const task = { ...raw, shift: owner ?? raw.shift, requires_photo: raw.requires_photo || crewPhoto };
         const mine = logs.filter((l) => l.task_id === task.id && l.done_on <= today);
         const todayLog = mine.find((l) => l.done_on === today);
         const last = mine[0];
@@ -111,7 +113,7 @@ export function useCleaning(today: string, includeHidden = false, attachedOnly =
         // A daily job is simply due today; missing yesterday isn't something to act on now.
         return { task, status: late > 0 && task.every_days > 1 ? 'overdue' : 'due', last, dueOn: today, overdueDays: task.every_days > 1 ? late : 0 };
       }),
-    [tasks, logs, today, owner, crew],
+    [tasks, logs, today, owner, crew, crewPhoto],
   );
 
   return { tasks, logs, items, crew, loading, reload: load };

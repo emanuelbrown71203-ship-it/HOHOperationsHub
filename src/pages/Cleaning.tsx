@@ -46,8 +46,8 @@ export default function Cleaning() {
     setParams(next, { replace: true });
   };
 
-  const row = (i: CleanItem) => (
-    <CleanRow key={i.task.id} item={i} person={personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
+  const row = (i: CleanItem, underName = false) => (
+    <CleanRow key={i.task.id} item={i} person={underName ? undefined : personFor(i.task)} busy={busy === i.task.id} onCheck={() => (i.status === 'done' ? undoDone(i) : markDone(i))} onOpen={() => setOpen(i)} />
   );
 
   return (
@@ -91,14 +91,14 @@ export default function Cleaning() {
           {overdue.length > 0 && (
             <section className="card clean-group is-overdue">
               <h2 className="clean-group-title"><span className="dot dot-danger" />Overdue</h2>
-              <ul className="clean-list">{overdue.map(row)}</ul>
+              <ul className="clean-list">{overdue.map((i) => row(i))}</ul>
             </section>
           )}
 
           {groups.map((a) => (
             <section key={a} className="card clean-group">
               <h2 className="clean-group-title"><span className="dot" />{a}</h2>
-              <ul className="clean-list">{inGroup(a).map(row)}</ul>
+              <ul className="clean-list">{inGroup(a).map((i) => row(i, crew.length > 0))}</ul>
             </section>
           ))}
 
@@ -106,12 +106,12 @@ export default function Cleaning() {
 
           {done.length > 0 && (
             <Fold title={`Done today (${done.length})`} summary={`Last: ${done[0].task.name}, ${done[0].today?.performed_by_name}`}>
-              <ul className="clean-list">{done.map(row)}</ul>
+              <ul className="clean-list">{done.map((i) => row(i))}</ul>
             </Fold>
           )}
           {later.length > 0 && (
             <Fold title={`Coming up (${later.length})`} summary={`Next: ${later[0].task.name}, ${formatDay(later[0].dueOn)}`}>
-              <ul className="clean-list">{later.map(row)}</ul>
+              <ul className="clean-list">{later.map((i) => row(i))}</ul>
             </Fold>
           )}
         </>

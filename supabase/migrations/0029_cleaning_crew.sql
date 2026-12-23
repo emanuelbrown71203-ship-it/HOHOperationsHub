@@ -28,6 +28,20 @@ alter table public.app_settings add column if not exists cleaning_goal int not n
 alter table public.app_settings add column if not exists cleaning_expectations text not null default 'Finish every job on your list on your nights, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.';
 alter table public.app_settings add column if not exists cleaning_consequences text not null default 'If the jobs aren’t done consistently or aren’t done well, you’ll be taken off the cleaning crew.';
 
+alter table public.app_settings add column if not exists cleaning_crew_photo boolean not null default true;
+
+-- While there is a cleaning crew, every finished job needs a picture (switch: Setup → Cleaning crew).
+create or replace function public.require_cleaning_photo() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and new.photo_path is null
+     and ((select requires_photo from public.cleaning_tasks where id = new.task_id)
+       or ((select cleaning_crew_photo from public.app_settings where id = 1) and exists (select 1 from public.cleaning_crew where active))) then
+    raise exception 'This cleaning job needs a photo';
+  end if;
+  return new;
+end $$;
+
 alter table public.cleaning_crew enable row level security;
 alter table public.cleaning_plan enable row level security;
 revoke all on public.cleaning_crew, public.cleaning_plan from anon, authenticated;

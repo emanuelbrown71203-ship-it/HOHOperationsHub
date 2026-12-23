@@ -1684,3 +1684,7 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .crew-record li, .crew-edit li { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
 .crew-edit .row-gap { flex-wrap: nowrap; }
 .crew-edit .inline-input { flex: 1; min-width: 0; }
+.crew-record .pill { margin-left: 0; }
+.crew-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 110px)); gap: 8px; }
+.clean-edit-list .inline-input { flex-basis: 100%; }
+.navlink .icon { flex: none; }

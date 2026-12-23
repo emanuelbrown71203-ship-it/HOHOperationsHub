@@ -503,7 +503,7 @@ function TestDataEditor() {
   );
 }
 
-function PointInput({ value, onSave, label }: { value: number; onSave: (n: number) => void; label: string }) {
+function PointInput({ value, onSave, label, unit = 'pts' }: { value: number; onSave: (n: number) => void; label: string; unit?: string }) {
   const [v, setV] = useState(String(value));
   useEffect(() => setV(String(value)), [value]);
   return (
@@ -523,7 +523,7 @@ function PointInput({ value, onSave, label }: { value: number; onSave: (n: numbe
         }}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      pts
+      {unit}
     </span>
   );
 }
@@ -1519,8 +1519,19 @@ function CrewEditor() {
         <SectionIntro title="Share the jobs evenly">
           Every-day jobs go to whoever is on that night (split between them if there’s more than one). Jobs that come around less often can each have their own person. You can change any job by hand in Setup → Cleaning jobs.
         </SectionIntro>
-        <button type="button" className="btn btn-primary" onClick={split} disabled={ready.length === 0 || splittable.length === 0}>Share {splittable.length} jobs evenly</button>
+        <button type="button" className="btn btn-primary" onClick={split} disabled={ready.length === 0 || splittable.length === 0}>Share {splittable.length} {splittable.length === 1 ? 'job' : 'jobs'} evenly</button>
         {ready.length === 0 && <p className="muted small">Add people and their nights first.</p>}
+      </section>
+
+      <section className="card">
+        <SectionIntro title="A picture of every finished job">
+          When this is on, a cleaning job can’t be checked off without a picture of the finished work, so you can see it was done. It starts once someone is on the crew.
+        </SectionIntro>
+        <label className={`toggle ${settings.cleaning_crew_photo ? 'toggle-on' : ''}`}>
+          <input type="checkbox" checked={settings.cleaning_crew_photo} onChange={(e) => save({ cleaning_crew_photo: e.target.checked }, e.target.checked ? 'Every cleaning job needs a picture' : 'Only jobs marked “Photo required” need a picture')} />
+          <span className="toggle-track" aria-hidden="true"><span /></span>
+          <span>{settings.cleaning_crew_photo ? 'Needed for every job' : 'Only for jobs marked “Photo required”'}</span>
+        </label>
       </section>
 
       <section className="card">
@@ -1538,7 +1549,7 @@ function CrewEditor() {
         <SettingText label="If it doesn’t get done" value={settings.cleaning_consequences} onSave={(cleaning_consequences) => save({ cleaning_consequences })} />
         <div className="row-between wrap">
           <span><strong>Goal: % of their jobs done</strong><br /><small className="muted">Below this, the crew record marks them. Only directors and admins see the record.</small></span>
-          <PointInput value={settings.cleaning_goal} label="Goal, percent of jobs done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
+          <PointInput value={settings.cleaning_goal} unit="%" label="Goal, percent of jobs done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
         </div>
       </section>
     </div>
@@ -1570,7 +1581,7 @@ function CleaningOwnerSetting() {
       <Segmented
         label="Cleaning belongs to"
         value={settings.cleaning_owner}
-        options={[['closing', 'The closing lead'], ['shifts', 'Each job’s own shift']]}
+        options={[['closing', 'The closing lead'], ['shifts', 'Each job’s shift']]}
         onChange={(cleaning_owner) => save({ cleaning_owner }, cleaning_owner === 'closing' ? 'Cleaning now belongs to the closing lead' : 'Cleaning now goes by each job’s own shift')}
       />
     </section>

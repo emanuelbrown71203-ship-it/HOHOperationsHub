@@ -5,6 +5,7 @@
  * role permissions, one check per item per day, open/resolved issues.
  */
 import { addDays, localDate, weekStart } from './dates';
+import { dayOf } from './days';
 import { DEFAULT_SETTINGS } from './types';
 
 type Row = Record<string, any>;
@@ -669,6 +670,15 @@ export function createDemoClient() {
         for (const t of jobs) {
           const c = active.find((m) => m.id === t.crew_id) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
           if (c) out.push({ task_id: t.id, crew_id: c.id, crew_name: c.name });
+        }
+        // The live database saves tonight's plan with a timer; here it is saved whenever someone looks.
+        if (args.p_date === localDate()) {
+          const plan = out.map((r) => ({ ...r, work_date: args.p_date }) as Row);
+          const key = (rows: Row[]) => rows.map((r) => `${r.task_id}:${r.crew_id}`).sort().join();
+          if (key(plan) !== key(db.cleaning_plan.filter((r) => r.work_date === args.p_date))) {
+            db.cleaning_plan = [...db.cleaning_plan.filter((r) => r.work_date !== args.p_date), ...plan.map((r) => ({ id: uid(), ...r }) as Row)];
+            emit('cleaning_plan');
+          }
         }
         return { data: out, error: null };
       }

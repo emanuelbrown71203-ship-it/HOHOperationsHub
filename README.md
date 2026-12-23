@@ -8,6 +8,9 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 
 - **Home**: for anyone allowed to see lead scores, the **lead score record comes first** (store average, each HOH Lead's last-30-day score, the latest rating). Then the current shift (AM or PM), the **focus of the week**, **shoutouts** for HOH Leads, the shift handoff status, and pinned kitchen notes.
 - **Shift handoff**: each shift rates the one before it. A strip at the top shows who rates whom (Mon PM ← Tue AM ← Tue PM), then two numbered steps: **1. When you come in**, rate how the shift before left the kitchen (1 to 5 stars, credited to the HOH Lead who ran that shift); **2. Before you leave**, take pictures (required) and leave notes for the next shift. Shifts are always named by day and shift. Closed days are skipped (Setup → Store name & shift times), and the lead's name can be left off the rating card (Setup → Shift ratings).
+- **Cleaning on checklists**: a cleaning job can repeat on certain days of the week and show on HOH Lead checklists; checking it off in one place checks it off in the other (Setup → Checklists or Cleaning jobs).
+- **Cleaning crew**: 4 to 5 people with their own nights, jobs shared evenly, two parts of the night (6 to 8, 8 to close), a picture of every finished job, written expectations and consequences, and a done/missed record that only directors and admins see (Setup → Cleaning crew).
+- **Back-end question**: the Waste Log asks if each item is already entered on the back end, and each entry can be marked later (switch in Setup → Waste Log).
 - **Position to-do lists**: each position has a typed to-do list next to the photo or PDF of its paper checklist (Setup → Position checklists). It starts fresh every shift.
 - **Checklists by day**: a whole checklist (Monday Closing) or a single task can show only on certain days (Setup → Checklists). "Make a copy" builds a version for chosen days and can take over from the original on those days; pasting "Monday: Clean the hoods" sets a task's day; "What shows on each day" previews any day.
 - **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
@@ -130,6 +133,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0014_cleaning_hub.sql`: Cleaning Hub jobs and check-offs, with starter jobs
 - `0015_points_and_waste_photos.sql`: lead points per shift, point values, and photos on waste entries (required at close)
 - `0023_waste_count_photo_and_note.sql`: the "not Shared Table" notice and one picture of all the night's waste 
+- `0029_cleaning_crew.sql`: the cleaning crew, who had which job each night, and the picture rule
+- `0028_cleaning_on_checklists_and_waste_back_end.sql`: cleaning jobs on checklists and certain days, the closing lead's Cleaning Hub, and the back-end question in the Waste Log
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead

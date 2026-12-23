@@ -389,6 +389,8 @@ export interface AppSettings {
   cleaning_goal: number;
   cleaning_expectations: string;
   cleaning_consequences: string;
+  /** While there is a cleaning crew, every finished job needs a picture. */
+  cleaning_crew_photo: boolean;
   /** The Waste Log asks whether each entry is already entered on the back end. */
   waste_ask_back_end: boolean;
   /** Points a HOH Lead earns for each thing their shift gets done. */
@@ -446,6 +448,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cleaning_goal: 90,
   cleaning_expectations: 'Finish every job on your list on your nights, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.',
   cleaning_consequences: 'If the jobs aren’t done consistently or aren’t done well, you’ll be taken off the cleaning crew.',
+  cleaning_crew_photo: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },
   hidden_sections: [],

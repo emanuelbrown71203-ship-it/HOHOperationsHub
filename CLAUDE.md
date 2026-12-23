@@ -80,6 +80,17 @@ every task that shows that day is checked. Never save an empty `days` when the m
 **Position checklists** have a typed to-do list (`position_tasks`, admins write it) next to the attached photo/PDF (1.11.0, the owner
 wants both side by side "for the time being" while they sort out which task belongs where). Check-offs go to `position_checks` per date **and
 shift**, so every shift starts fresh; they earn no lead points and aren't in the Monthly Report.
+**Cleaning** (1.12.0-1.13.0): `cleaning_tasks.days` (certain weekdays instead of `every_days`) and `checklist_ids` (the HOH Lead checklists a
+job also shows on, when due; one `cleaning_logs` row serves both places; cleaning counts in the list's ring but not in the "finished
+checklist" points). `app_settings.cleaning_owner` = `closing` (default, the owner: "till I change it, it'll be closing lead Cleaning hub")
+makes every job the closing shift's and names the page "Closing Lead Cleaning Hub"; each job's own `shift` is kept.
+The **cleaning crew** (`cleaning_crew`, Setup → Cleaning crew): 4-5 people, each with their own nights, 6-8 and 8-close (`time_block`), a
+picture of every finished job (`cleaning_crew_photo`, enforced by `require_cleaning_photo()`), expectations and consequences. A job with a
+`crew_id` is that person's, on their nights; the others rotate over whoever is on (`private.cleaning_people(date)`, mirrored in
+`demo.ts`). A cron job saves each night to `cleaning_plan`, so later changes never rewrite who missed what. The record is for
+directors and admins only (RLS on `cleaning_plan`): keep it off team screens. A job counts for the person it was given to, whoever tapped it.
+**Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste
+in another system too and must not enter it twice.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
 `src/lib/sections.ts`): `sectionOn(key)` / `offForTeam(key)` in `app.tsx`. Off means hidden from leads, team members
 and the tablet (menu, tabs, Home rows, routes via `SectionGate`, notifications in `notify`); directors and admins
@@ -135,7 +146,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0027). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0029). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

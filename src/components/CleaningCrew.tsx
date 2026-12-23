@@ -9,6 +9,7 @@ import { blockLabel } from '../lib/useCleaning';
 import Icon from './Icon';
 import Fold from './Fold';
 import { Meter } from './ScoreCharts';
+import { PhotoThumb } from './Photo';
 
 /** Who is on which cleaning job that day (task id → name). Worked out by the database so every screen agrees. */
 export function useCleaningPeople(date: string, crew: CleaningCrewMember[]) {
@@ -58,7 +59,9 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
     load();
   }, [load]);
   useRealtime(['cleaning_plan'], load);
-  const wasDone = (r: PlanRow) => logs.some((l) => l.task_id === r.task_id && l.done_on === r.work_date);
+  const logFor = (r: PlanRow) => logs.find((l) => l.task_id === r.task_id && l.done_on === r.work_date);
+  const wasDone = (r: PlanRow) => !!logFor(r);
+  const jobName = (r: PlanRow) => tasks.find((t) => t.id === r.task_id)?.name ?? 'A removed job';
   return (
     <section className="card">
       <div className="row-between wrap">
@@ -69,12 +72,13 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
           ))}
         </div>
       </div>
-      <p className="muted small">Only directors and admins see this. Tonight’s jobs count once they’re done or the night is over.</p>
+      <p className="muted small">Only directors and admins see this. Tonight’s jobs count once they’re done or the night is over. A job counts for the person it was given to that night, whoever tapped it done.</p>
       <ul className="crew-record">
         {crew.map((c) => {
           const mine = plan.filter((r) => r.crew_id === c.id && (r.work_date < today || wasDone(r)));
           const missed = mine.filter((r) => !wasDone(r));
           const done = mine.length - missed.length;
+          const photos = mine.map((r) => ({ r, path: logFor(r)?.photo_path })).filter((x) => x.path).slice(0, 4);
           const pct = mine.length ? Math.round((done / mine.length) * 100) : null;
           const ok = pct !== null && pct >= settings.cleaning_goal;
           return (
@@ -88,7 +92,10 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
                   <Meter value={pct} max={100} label={`${c.name}: ${done} of ${mine.length} jobs done`} />
                   <span className="muted small">{done} of {mine.length} jobs done</span>
                   {missed.length > 0 && (
-                    <span className="small"><strong>Missed:</strong> {missed.slice(0, 6).map((r) => `${tasks.find((t) => t.id === r.task_id)?.name ?? 'A removed job'} (${formatDay(r.work_date)})`).join(' · ')}{missed.length > 6 ? ` · and ${missed.length - 6} more` : ''}</span>
+                    <span className="small"><strong>Missed:</strong> {missed.slice(0, 6).map((r) => `${jobName(r)} (${formatDay(r.work_date)})`).join(' · ')}{missed.length > 6 ? ` · and ${missed.length - 6} more` : ''}</span>
+                  )}
+                  {photos.length > 0 && (
+                    <div className="crew-photos">{photos.map(({ r, path }) => <PhotoThumb key={`${r.work_date}${r.task_id}`} path={path!} label={`${jobName(r)}, ${formatDay(r.work_date)}`} />)}</div>
                   )}
                 </>
               )}

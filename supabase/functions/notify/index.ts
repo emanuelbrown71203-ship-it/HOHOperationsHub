@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
           if (!first) continue;
           const reached = await sendTo([lead.profile_id], {
             title: `${s.name} handoff not submitted`,
-            body: `Upload your ${i === shifts.length - 1 ? 'close-out' : 'shift swap'} photos and notes so the next shift knows what you left them.`,
+            body: 'Add your pictures and notes to show the next shift how you’re leaving the kitchen.',
             url: '/#/handoff', tag: `handoff-${date}-${s.name}`,
           });
           sent += reached.size;
