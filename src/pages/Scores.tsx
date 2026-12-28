@@ -72,7 +72,7 @@ export default function Scores() {
       <div className="page-head">
         <div className="page-title">
           <span className="page-icon"><Icon name="trophy" size={22} /></span>
-          <h1>Lead Scores</h1>
+          <h1>HOH Lead Scores</h1>
         </div>
         {(isDirector || isAdmin) && (
           <Link to="/report" className="btn btn-ghost"><Icon name="file" size={18} /> Monthly report</Link>

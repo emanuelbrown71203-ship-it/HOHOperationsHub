@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
-import { formatClock, formatTime } from '../lib/dates';
+import { formatTime } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
 import type { PositionCheck, PositionTask } from '../lib/types';
 import { byPart } from '../lib/usePositions';
 import Icon from './Icon';
+import PartTimes from './PartTimes';
 import SubTasks from './SubTasks';
 import { useConfirm } from './Confirm';
 
@@ -97,7 +98,7 @@ export default function PositionTodo({ tasks, subtasks, closing = false }: { tas
             {placed && (
               <div className="day-part-head">
                 <h3>{g.part?.name ?? `Any time this shift (${shift})`}</h3>
-                {g.part?.start && <span className="list-start"><Icon name="clock" size={16} /> {formatClock(g.part.start)}</span>}
+                {g.part && <PartTimes part={g.part} />}
                 <small className="muted">{left === 0 ? 'Done' : `${g.tasks.length - left} of ${g.tasks.length}`}</small>
               </div>
             )}

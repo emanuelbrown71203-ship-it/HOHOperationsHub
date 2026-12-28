@@ -90,6 +90,8 @@ export interface DayPart {
   name: string;
   /** "10:30", or null until someone sets it. */
   start: string | null;
+  /** When to start prepping for it, like "13:00" for a 2:00 PM shift change; empty = no prep time shown. */
+  prep?: string | null;
 }
 
 export interface ChecklistItem {
@@ -548,7 +550,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       { title: 'What happens when it’s missed', body: '' },
     ],
   },
-  closing_page: { name: 'Closing Lead', list_id: null, hide: [] },
+  closing_page: { name: 'Closing Lead', list_id: null, hide: ['handoff'] },
   cleaning_owner: 'closing',
   cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',

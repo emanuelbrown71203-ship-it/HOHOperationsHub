@@ -36,7 +36,7 @@ export function ScoreboardBody({ records, shifts, leads, loading }: ScoreData) {
     <section className="card scoreboard sec-scores" aria-labelledby="scoreboard-title">
       <div className="card-head">
         <h2 id="scoreboard-title">
-          <span className="dot" />Lead scores <span className="scoreboard-period">Last 30 days</span>
+          <span className="dot" />HOH Lead scores <span className="scoreboard-period">Last 30 days</span>
         </h2>
         <Link to="/scores" className="link-more">Full record <Icon name="chevron" size={16} /></Link>
       </div>

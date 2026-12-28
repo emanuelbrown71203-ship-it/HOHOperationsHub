@@ -599,6 +599,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .time-input { width: 140px; flex: none; }
 .time-field { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
 .time-field input { width: 130px; min-height: 44px; }
+/* A part of the day: its name on one line, its two times under it. */
+.part-edit li { flex-wrap: wrap; }
+.part-edit .grow { flex: 1 1 calc(100% - 120px); }
+.part-edit li > .icon-btn { order: 1; }
+.part-edit .time-field { order: 2; }
+.part-edit .grow + .time-field { margin-left: 40px; }
 .shift-list li { flex-wrap: wrap; }
 .shift-list .inline-input { min-width: 70px; }
 .shift-list .time-field input { width: 140px; }
@@ -1729,7 +1735,9 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
   .part-edit li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; }
   .part-edit .grow { grid-column: 2; min-width: 0; }
   .part-edit .grow .inline-input { width: 100%; }
-  .part-edit .time-field { grid-column: 2; grid-row: 2; }
+  .part-edit .time-field, .part-edit .grow + .time-field { grid-column: 2; grid-row: 2; margin-left: 0; }
+  .part-edit .time-field ~ .time-field { grid-row: 3; }
+  .part-edit .time-field input { margin-left: auto; }
   .part-edit .time-field > span { display: inline; }
   .part-edit li > .icon-btn { grid-column: 3; grid-row: 1; }
   .expect-edit .inline-input { padding-left: 6px; padding-right: 0; }

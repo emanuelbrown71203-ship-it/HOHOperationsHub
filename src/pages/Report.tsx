@@ -91,7 +91,7 @@ export default function Report() {
 
   return (
     <div className="page sec-scores report">
-      <Link to="/scores" className="back-link no-print"><Icon name="back" /> Lead Scores</Link>
+      <Link to="/scores" className="back-link no-print"><Icon name="back" /> HOH Lead Scores</Link>
       <div className="page-head">
         <div>
           <span className="shift-tag">{settings.store_name} · HOH monthly report</span>

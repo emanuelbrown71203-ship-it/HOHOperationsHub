@@ -127,6 +127,9 @@ put an early task under a later one.
 **Closing position checklists** (1.18.0): `positions.closing`, their own area on Checklists and their own Setup page; done once a night, no parts of the day, shown on the closing page
 under "Keep an eye on". Migration 0041 typed in the store's paper lists for every position (closing parts there, the rest by part of the day).
 **iPad link** (1.18.0): `/tablet` (admins; menu "iPad link", Setup → HOH Kitchen Tablet) shows the team link as a QR code made on the device, never through an outside service.
+**Closing leads and HOH Leads are two different things** (1.18.1, the owner's words): the schedule, the ratings and the handoff are the HOH Lead's; say "HOH Lead Schedule" and "HOH Lead
+Scores" on screen. The Closing Lead page leaves the handoff out (`closing_page.hide` starts with `handoff`; switch in Setup → Closing Lead page).
+**Prep time** (1.18.1, "shift change is at 2 but you start prepping at 1"): `day_parts[].prep`, set next to the start time in Setup → Checklists, shown first by `PartTimes`.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
@@ -190,7 +193,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0041). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0042). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -263,7 +266,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   isn't known which app that is. In the first admin run one check failed once (a phone on a replaced link wasn't sent
   to the sign-in screen after a synthetic "page shown" event); it passed on every later run and in a separate idle
   test, and the cause was never found. Claude doesn't know the current team link; the owner copies it from Setup.
-- The closing leads list is empty on the live app until the owner adds names (Setup → Closing leads). The paper lists start the shift change at 1:30 PM, the app says 2:00 PM.
+- The closing leads list is empty on the live app until the owner adds names (Setup → Closing leads).
 - Closing expectations are written on the live app but off for leads: "What done looks like" and "What happens when it's missed" are Claude's draft
   until the owner confirms them. The owner has set every part's start time; most of the real cleaning tasks and position to-dos are still to come.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).

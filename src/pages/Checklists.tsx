@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { startOf, useChecklists, type ChecklistProgress } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
-import { formatClock } from '../lib/dates';
 import { positionSummary, usePositionDone, usePositions } from '../lib/usePositions';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
+import PartTimes from '../components/PartTimes';
 
 export default function Checklists() {
   const { today, shift, settings, isAdmin } = useApp();
@@ -91,7 +91,7 @@ export default function Checklists() {
               <section key={part.key} className="day-part" aria-label={part.name}>
                 <div className="day-part-head">
                   <h3>{part.name}</h3>
-                  {part.start && <span className="list-start"><Icon name="clock" size={16} /> {formatClock(part.start)}</span>}
+                  <PartTimes part={part} />
                 </div>
                 {lists.length ? <div className="card-list">{lists.map(card)}</div> : (
                   <p className="day-part-empty">{otherDays.some((t) => t.part === part.key) ? 'No checklist here on this day.' : isAdmin ? <>No checklist here yet. <Link to="/setup?tab=checklists">Put one here in Setup → Checklists.</Link></> : 'No checklist here yet.'}</p>

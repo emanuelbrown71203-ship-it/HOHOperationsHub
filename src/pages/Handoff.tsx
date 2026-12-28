@@ -381,7 +381,7 @@ function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }
   async function save(submit: boolean) {
     if (!ensureActor()) return;
     if (submit && photos.length === 0) return toast('Take at least one picture of the kitchen first', 'error');
-    if (submit && isKitchen && !handoffLeadId) return toast(`Nobody is down as HOH Lead for ${me}. Add them in the Lead Schedule first.`, 'error');
+    if (submit && isKitchen && !handoffLeadId) return toast(`Nobody is down as HOH Lead for ${me}. Add them in the HOH Lead Schedule first.`, 'error');
     setSaving(true);
     const { error } = await supabase.rpc('save_handoff', { p_date: date, p_shift: shift, p_notes: notes.trim() || null, p_lead_id: handoffLeadId ?? actorLeadId, p_submit: submit });
     setSaving(false);

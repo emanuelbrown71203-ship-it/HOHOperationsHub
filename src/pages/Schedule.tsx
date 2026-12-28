@@ -62,7 +62,7 @@ export default function Schedule() {
       </div>
       <p className="muted lede">
         {canSchedule
-          ? 'Pick who leads each shift. The store tablet selects that lead by itself, and ratings of the shift count for them. Pick “Add a name” for someone who isn’t on the list yet; they don’t need an account.'
+          ? 'Pick who leads each shift. The store tablet selects that lead by itself, and ratings of the shift count for them. Pick “Add a name” for someone who isn’t on the list yet; they don’t need an account. This is for HOH Leads only: closing leads and their nights are in Setup → Closing leads.'
           : 'Who is leading each shift. Directors and admins set this.'}
       </p>
 

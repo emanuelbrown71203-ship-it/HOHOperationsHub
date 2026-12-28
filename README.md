@@ -17,7 +17,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **iPad link**: a page for admins with the kitchen tablet's link and a QR code to scan.
 - **Subtasks**: a checklist task or position to-do can have smaller tasks tucked inside it. The team sees only the big task and opens the rest if they want; only the big task counts.
 - **Checklists by day**: a whole checklist (Monday Closing) or a single task can show only on certain days (Setup → Checklists). "Make a copy" builds a version for chosen days and can take over from the original on those days; pasting "Monday: Clean the hoods" sets a task's day; "What shows on each day" previews any day.
-- **Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
+- **HOH Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
 - **Kitchen notes**: notes on any equipment (or the kitchen in general), with an optional photo, pinned on Home until someone marks them fixed.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
 - **Waste log**: quick-pick items, reasons and units, with summaries and CSV export.
@@ -147,6 +147,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0036_closing_lead_page.sql`, `0037_subtasks.sql`, `0038_position_parts_and_subtasks.sql`: the Closing Lead page's settings, subtasks (never counted), and parts of the day on position to-dos
 - `0028_cleaning_on_checklists_and_waste_back_end.sql`: cleaning jobs on checklists and certain days, the closing lead's Cleaning Hub, and the back-end question in the Waste Log
 - `0039_closing_leads.sql`, `0040_closing_positions.sql`, `0041_position_lists_from_paper.sql`: closing leads who aren't HOH Leads, closing position checklists, and the store's paper lists
+- `0042_leads_apart_prep_time.sql`: a prep time for each part of the day, the handoff off the closing lead's page, and the owner's corrections to the paper lists
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead

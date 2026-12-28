@@ -558,7 +558,7 @@ function PointsEditor() {
   return (
     <section className="card setup-single">
       <SectionIntro title="What each thing is worth">
-        Every shift earns points for its HOH Lead, and they add up on Lead Scores. Set what each thing is worth (0 turns it off). Changing a number recounts every shift.
+        Every shift earns points for its HOH Lead, and they add up on HOH Lead Scores. Set what each thing is worth (0 turns it off). Changing a number recounts every shift.
       </SectionIntro>
       <ul className="points-edit">
         {keys.map((k) => (
@@ -704,14 +704,14 @@ function ScoresVisibilityEditor() {
   const { settings, isAdmin } = useApp();
   const save = useSaveSettings();
   const options: [ScoresVisibility, string][] = [
-    ['directors', 'Only admins and directors can see ratings and lead scores.'],
+    ['directors', 'Only admins and directors can see ratings and HOH Lead scores.'],
     ['managers', 'Admins, directors and HOH Leads (accounts with the HOH Lead role) can see them.'],
     ['everyone', 'Everyone with an approved account can see them, including the shared kitchen device.'],
   ];
   return (
     <section className="card">
-      <SectionIntro title="Who can see lead scores">
-        Anyone can rate the shift before theirs. This controls who can see the stars, comments and the Lead Scores page.
+      <SectionIntro title="Who can see HOH Lead scores">
+        Anyone can rate the shift before theirs. This controls who can see the stars, comments and the HOH Lead Scores page.
         {!isAdmin && ' Only admins can change it.'}
       </SectionIntro>
       <div className="radio-list" role="radiogroup" aria-label="Who can see lead scores">
@@ -722,7 +722,7 @@ function ScoresVisibilityEditor() {
             aria-checked={settings.scores_visibility === key}
             className={`radio-option ${settings.scores_visibility === key ? 'on' : ''}`}
             disabled={!isAdmin}
-            onClick={() => save({ scores_visibility: key }, `Lead scores: ${SCORES_VISIBILITY_LABELS[key]}`)}
+            onClick={() => save({ scores_visibility: key }, `HOH Lead scores: ${SCORES_VISIBILITY_LABELS[key]}`)}
           >
             <span className="radio-dot" aria-hidden="true" />
             <span><strong>{SCORES_VISIBILITY_LABELS[key]}</strong><small>{hint}</small></span>
@@ -1044,7 +1044,7 @@ function DayPartsEditor({ templates }: { templates: ChecklistTemplate[] }) {
   }
   return (
     <section className="card">
-      <SectionIntro title="Parts of the day">The places on the Checklists page, in order. The start time shows on the front of every checklist in that place. To move a checklist to another place, pick it below.</SectionIntro>
+      <SectionIntro title="Parts of the day">The places on the Checklists page, in order. The start time shows on the front of every checklist in that place. If the work begins earlier, like prepping at 1:00 for a 2:00 shift change, set “Start prepping” too; leave it empty if not. To move a checklist to another place, pick it below.</SectionIntro>
       <ul className="edit-list shift-list part-edit">
         {parts.map((p, i) => (
           <li key={p.key}>
@@ -1053,6 +1053,10 @@ function DayPartsEditor({ templates }: { templates: ChecklistTemplate[] }) {
               <InlineText label="Part of the day" value={p.name} onSave={(name) => patch(p.key, { name }, `Renamed to ${name}`)} />
               <small className="muted">{inPart(p.key).map((t) => t.name).join(', ') || 'No checklists here yet'}</small>
             </span>
+            <label className="time-field">
+              <span>Start prepping</span>
+              <input type="time" value={p.prep ?? ''} aria-label={`Start prepping for ${p.name} at`} onChange={(e) => patch(p.key, { prep: e.target.value || null }, e.target.value ? `Start prepping for ${p.name} at ${formatClock(e.target.value)}` : `No prep time for ${p.name}`)} />
+            </label>
             <label className="time-field">
               <span>Starts</span>
               <input type="time" value={p.start ?? ''} aria-label={`${p.name} starts at`} onChange={(e) => patch(p.key, { start: e.target.value || null }, e.target.value ? `${p.name} starts at ${formatClock(e.target.value)}` : `${p.name} has no start time`)} />
@@ -1964,7 +1968,7 @@ const CLOSING_PARTS: [ClosingPart, string, string][] = [
   ['expectations', 'Closing expectations', 'What you wrote in Setup → Closing expectations, to open and read'],
   ['lists', 'The other closing checklists', 'Each one with how far along it is'],
   ['waste', 'Waste Log and tonight’s waste picture', 'A way over to log waste, and whether the picture is in'],
-  ['handoff', 'Shift Handoff', 'Pictures and notes for the next shift'],
+  ['handoff', 'Shift Handoff', 'The HOH Lead’s job, not the closing lead’s. Turn it on only if the closing lead should see whether it’s in'],
   ['positions', 'Closing position checklists', 'Each closing position with how far along it is'],
   ['crew', 'Closing leads', 'Who closes which night and what’s expected with the cleaning (once someone is on the list)'],
 ];

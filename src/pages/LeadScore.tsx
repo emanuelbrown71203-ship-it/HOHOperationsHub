@@ -34,7 +34,7 @@ export default function LeadScore() {
   if (!lead) {
     return (
       <div className="page">
-        <Link to="/scores" className="back-link"><Icon name="back" /> Lead Scores</Link>
+        <Link to="/scores" className="back-link"><Icon name="back" /> HOH Lead Scores</Link>
         <div className="empty">This HOH Lead was not found.</div>
       </div>
     );
@@ -57,7 +57,7 @@ export default function LeadScore() {
 
   return (
     <div className="page sec-scores">
-      <Link to={`/scores?range=${range}`} className="back-link"><Icon name="back" /> Lead Scores</Link>
+      <Link to={`/scores?range=${range}`} className="back-link"><Icon name="back" /> HOH Lead Scores</Link>
       <div className="lead-head">
         <span className="avatar avatar-lg" aria-hidden="true">{lead.name.slice(0, 1).toUpperCase()}</span>
         <div>
