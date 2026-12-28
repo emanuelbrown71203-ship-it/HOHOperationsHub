@@ -3,6 +3,7 @@ import { useApp } from '../lib/app';
 import { usePositions } from '../lib/usePositions';
 import { isPdf, useFileUrl } from '../lib/files';
 import type { PositionFile } from '../lib/types';
+import BackLink from '../components/BackLink';
 import Icon from '../components/Icon';
 import PositionTodo from '../components/PositionTodo';
 
@@ -18,7 +19,7 @@ export default function PositionDetail() {
 
   return (
     <div className={`page sec-positions ${both ? '' : 'narrow'}`}>
-      <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
+      <BackLink to="/checklists" name="Checklists" />
       {loading ? (
         <div className="spinner" />
       ) : !position ? (
@@ -28,7 +29,7 @@ export default function PositionDetail() {
           <div className="page-title">
             <span className="page-icon position-icon">{position.name.slice(0, 1)}</span>
             <div>
-              <span className="shift-tag">Position checklist</span>
+              <span className="shift-tag">{position.closing ? 'Closing position checklist' : 'Position checklist'}</span>
               <h1>{position.name}</h1>
             </div>
           </div>
@@ -40,7 +41,7 @@ export default function PositionDetail() {
             </div>
           ) : (
             <div className={both ? 'position-split' : undefined}>
-              {tasks.length > 0 && <PositionTodo tasks={tasks} subtasks={subtasksFor(position.id)} />}
+              {tasks.length > 0 && <PositionTodo tasks={tasks} subtasks={subtasksFor(position.id)} closing={position.closing} />}
               {files.length > 0 && (
                 <section className="stack">
                   {both && <h2 className="section-title"><Icon name="file" size={16} /> Printed checklist</h2>}

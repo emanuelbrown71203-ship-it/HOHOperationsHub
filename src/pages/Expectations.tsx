@@ -8,9 +8,9 @@ import Icon from '../components/Icon';
 
 export default function Expectations() {
   const { isAdmin, canSchedule, actorName, isKitchen } = useApp();
-  const { exp, everyClose, loading, busy, acks, mine, done, forLeads, visible, acknowledge } = useExpectations();
+  const { exp, everyClose, loading, busy, acks, mine, done, people, forClosers, forLeads, visible, acknowledge } = useExpectations();
   const sections = exp.sections.filter((s) => s.body.trim());
-  const { signed, total } = useAckCount()(acks);
+  const { signed, total } = useAckCount(people)(acks);
   if (!visible) return <div className="page narrow"><Link to="/" className="back-link"><Icon name="back" /> Home</Link><div className="empty">Nothing to read here right now.</div></div>;
   return (
     <div className="page narrow sec-checklists">
@@ -20,7 +20,7 @@ export default function Expectations() {
         {isAdmin && <Link to="/setup?tab=expectations" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit</Link>}
       </div>
       {!exp.show && <p className="note-box small"><strong>Only directors and admins see this.</strong> Read it over first. {isAdmin ? <>When it’s right, turn it on in <Link to="/setup?tab=expectations">Setup → Closing expectations</Link>.</> : 'An admin turns it on in Setup → Closing expectations.'}</p>}
-      <p className="muted">For every HOH Lead who closes. Read it all, then acknowledge it at the bottom.</p>
+      <p className="muted">{forClosers ? 'For every closing lead.' : 'For every HOH Lead who closes.'} Read it all, then acknowledge it at the bottom.</p>
       {sections.length === 0 && <div className="empty">Nothing written yet.</div>}
       {sections.map((s, i) => (
         <section key={i} className="card expect-part">
@@ -43,8 +43,8 @@ export default function Expectations() {
       {canSchedule && (
         <section className="card">
           <div className="row-between wrap"><h2>Who has acknowledged</h2><span className={`pill ${total && signed === total ? 'pill-ok' : ''}`}>{signed} of {total}</span></div>
-          <p className="muted small">Only directors and admins see this list.{everyClose ? ' Leads are asked every time they close; this shows their latest.' : ''}</p>
-          <AckList acks={acks} />
+          <p className="muted small">Only directors and admins see this list.{everyClose ? ' They’re asked every time they close; this shows their latest.' : ''}</p>
+          <AckList acks={acks} people={people} />
         </section>
       )}
     </div>

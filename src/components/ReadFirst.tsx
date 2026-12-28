@@ -29,7 +29,7 @@ export default function ReadFirst({ reads, onNeedName }: { reads: ReturnType<typ
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const seen = useRef('');
-  const later = useRef(false);
+  const later = useRef(new Set<string>()); // the closing lead and the HOH Lead share the device, so each one's Later is their own
   const total = useRef(0);
   const person = actorName ? `${isKitchen ? actorLeadId : profile?.id}|${today}|${shift}` : '';
 
@@ -38,10 +38,9 @@ export default function ReadFirst({ reads, onNeedName }: { reads: ReturnType<typ
     if (open && items.length === 0) setOpen(false);
     if (seen.current !== person) {
       seen.current = person;
-      later.current = false;
       total.current = items.length;
-      setOpen(items.length > 0);
-    } else if (pathname === '/' && items.length > 0 && !open && !later.current && !document.querySelector('.modal')) {
+      setOpen(items.length > 0 && !later.current.has(person) && pathname !== '/expectations');
+    } else if (pathname === '/' && items.length > 0 && !open && !later.current.has(person) && !document.querySelector('.modal')) {
       total.current = items.length; // something new came in while they're on Home and not in the middle of something
       setOpen(true);
     }
@@ -61,7 +60,7 @@ export default function ReadFirst({ reads, onNeedName }: { reads: ReturnType<typ
   if (!open || !item || !person) return null;
   const n = Math.max(total.current, items.length);
   const close = () => {
-    later.current = true;
+    later.current.add(person);
     setOpen(false);
   };
   return (

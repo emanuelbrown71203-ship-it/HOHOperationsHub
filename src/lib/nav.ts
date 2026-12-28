@@ -54,6 +54,7 @@ export const NAV_ITEMS = {
   scores: { to: '/scores', label: 'Lead Scores', short: 'Scores', hint: 'Star ratings and performance for each HOH Lead', icon: 'trophy', section: 'scores', show: (c) => c.canViewScores },
   coaching: { to: '/coaching', label: 'Coaching Notes', short: 'Coaching', hint: 'What you talked about with each lead, praise, and follow-ups', icon: 'edit', section: 'scores', show: (c) => c.canSchedule },
   report: { to: '/report', label: 'Monthly Report', hint: 'One printable page: scores, coaching, handoffs, waste, equipment and supplies', icon: 'file', section: 'scores', show: (c) => c.canSchedule },
+  tablet: { to: '/tablet', label: 'iPad link', hint: 'The link and QR code that open the app on the HOH Kitchen Tablet', icon: 'grid', section: 'setup', show: (c) => c.isAdmin },
   setup: { to: '/setup', label: 'Setup', hint: 'Store and shift times, what the team sees, team accounts, checklists, cleaning tasks, points', icon: 'gear', section: 'setup', show: (c) => c.isAdmin },
 } satisfies Record<string, NavItem>;
 
@@ -68,7 +69,7 @@ export function navGroups(c: NavCtx): NavGroup[] {
   const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.waste] };
   const team: NavGroup = { key: 'team', title: 'Team', items: [N.announcements, N.schedule] };
   const perf: NavGroup = { key: 'perf', title: 'Performance', items: [N.leaderboard, N.scores, N.coaching, N.report] };
-  const admin: NavGroup = { key: 'admin', title: 'Admin', items: [N.setup] };
+  const admin: NavGroup = { key: 'admin', title: 'Admin', items: [N.setup, N.tablet] };
   const order = c.canSchedule ? [perf, team, shift, kitchen, admin] : [shift, kitchen, team, perf, admin];
   return order.map((g) => ({ ...g, items: g.items.filter(visible(c)).map(named(c)) })).filter((g) => g.items.length > 0);
 }

@@ -28,6 +28,20 @@ export function usePositions(includeHidden = false) {
   return { positions, files, loading, reload: load, filesFor: (id: string) => files.filter((f) => f.position_id === id), tasksFor: (id: string) => tasks.filter((t) => t.position_id === id && !t.parent_id), subtasksFor: (id: string) => tasks.filter((t) => t.position_id === id && !!t.parent_id) };
 }
 
+/** The position to-dos checked off that day, on any shift. */
+export function usePositionDone(date: string): Set<string> {
+  const [ids, setIds] = useState<Set<string>>(new Set());
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('position_checks').select('task_id').eq('check_date', date);
+    setIds(new Set(((data as { task_id: string }[] | null) ?? []).map((r) => r.task_id)));
+  }, [date]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useRealtime(['position_checks'], load);
+  return ids;
+}
+
 /** To-dos in the parts of the day they belong to, in the day's order; what has no part (or one that was removed) comes last. */
 export function byPart(tasks: PositionTask[], parts: DayPart[]): { part: DayPart | null; tasks: PositionTask[] }[] {
   const known = new Set(parts.map((p) => p.key));

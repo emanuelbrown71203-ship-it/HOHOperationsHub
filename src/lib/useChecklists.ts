@@ -34,6 +34,32 @@ export function startOf(t: ChecklistTemplate, settings: Pick<AppSettings, 'day_p
   return time ? formatClock(time) : null;
 }
 
+/**
+ * When each task happens: its do-by time, or for a task without one, the time of the task it was put after (or before, at the top of the list).
+ * `cleaningAt` is when the closing lead's cleaning starts, for the task that stands for it.
+ */
+export function taskTimes(items: ChecklistItem[], cleaningAt?: string | null): Map<string, string | null> {
+  const own = (i: ChecklistItem) => i.due_time?.slice(0, 5) ?? null;
+  const first = items.map(own).find(Boolean) ?? null;
+  const times = new Map<string, string | null>();
+  let at = first;
+  for (const i of items) {
+    if (!own(i) && i.opens === 'cleaning' && cleaningAt) times.set(i.id, cleaningAt);
+    else times.set(i.id, (at = own(i) ?? at));
+  }
+  return times;
+}
+
+/** For comparing times of a working day: 12:30 AM comes after 11:00 PM. */
+export const clockKey = (hhmm: string) => (hhmm < '04:00' ? `${Number(hhmm.slice(0, 2)) + 24}${hhmm.slice(2)}` : hhmm);
+
+/** Earliest first, so nothing early sits at the bottom of the screen. Tasks at the same time keep the order they were given. */
+export function inTimeOrder(items: ChecklistItem[], cleaningAt?: string | null): ChecklistItem[] {
+  const times = taskTimes(items, cleaningAt);
+  if (![...times.values()].some(Boolean)) return items;
+  return [...items].sort((a, b) => clockKey(times.get(a.id) ?? '04:00').localeCompare(clockKey(times.get(b.id) ?? '04:00')));
+}
+
 /** Active checklists with their items and the checks made on `date`. */
 export function useChecklists(date: string) {
   const [templates, setTemplates] = useState<ChecklistTemplate[]>([]);
@@ -42,7 +68,9 @@ export function useChecklists(date: string) {
   const [loading, setLoading] = useState(true);
 
   const jobs = useCleaning(date);
-  const perNight = useApp().settings.cleaning_monthly_per_night;
+  const { settings } = useApp();
+  const perNight = settings.cleaning_monthly_per_night;
+  const cleaningAt = settings.cleaning_owner === 'closing' ? settings.cleaning_start : null;
 
   const load = useCallback(async () => {
     const [t, i, c] = await Promise.all([
@@ -72,7 +100,7 @@ export function useChecklists(date: string) {
     for (const c of checks) if (c.template_id === template.id && c.check_date === period) map.set(c.item_id, c);
     // Only what belongs on this day, plus anything already checked off then (days may have been changed since).
     const daily = template.frequency !== 'weekly';
-    const its = daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all;
+    const its = inTimeOrder(daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all, cleaningAt);
     const cleaningLine = daily ? its.find((i) => i.opens === 'cleaning') : undefined;
     const cleaning = daily ? cleaningFor(jobs.items, template, !!cleaningLine) : [];
     const count = cleaningLine ? { done: 0, total: 0 } : tonight(cleaning, perNight);

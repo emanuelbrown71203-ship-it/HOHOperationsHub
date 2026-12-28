@@ -27,6 +27,8 @@ export interface HohLead {
   sort_order: number;
   /** The person's own account, if an admin linked one (their handoffs are then credited to them). */
   profile_id: string | null;
+  /** A closing lead who isn't an HOH Lead: only there so their work is credited to them. Left out of every HOH Lead list. */
+  closing_only?: boolean;
 }
 
 export interface ChecklistTemplate {
@@ -284,13 +286,15 @@ export interface CleaningTask {
   active: boolean;
 }
 
-/** Someone on the cleaning crew, and the nights they clean. */
+/** A closing lead (hand-picked; an HOH Lead or not) and the nights they close. The table keeps its first name, cleaning_crew. */
 export interface CleaningCrewMember {
   id: string;
   name: string;
   days: number[];
   sort_order: number;
   active: boolean;
+  /** The hoh_leads row their work is credited to (filled in by the database). */
+  lead_id: string | null;
 }
 
 export interface CleaningLog {
@@ -375,6 +379,8 @@ export interface Position {
   description: string | null;
   sort_order: number;
   active: boolean;
+  /** A closing position checklist: in its own area, and every to-do is done once a night. */
+  closing: boolean;
 }
 
 /** One line of a position's typed to-do list. */
@@ -416,7 +422,7 @@ export interface ShiftDef {
 }
 
 /** Parts of the Closing Lead page that can be left off; the checklist and the cleaning are always there. */
-export type ClosingPart = 'expectations' | 'lists' | 'waste' | 'handoff' | 'crew';
+export type ClosingPart = 'expectations' | 'lists' | 'waste' | 'handoff' | 'crew' | 'positions';
 
 export interface ClosingPage {
   name: string;
@@ -552,7 +558,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cleaning_focus_start: '20:00',
   cleaning_goal: 90,
   cleaning_expectations: 'Finish every cleaning task on your day, and check each one off when it’s done. This is a chance to step out of operations and do self-paced work that helps the whole team.',
-  cleaning_consequences: 'If the cleaning isn’t done consistently or isn’t done well, you’ll be taken off the cleaning crew.',
+  cleaning_consequences: 'If the cleaning isn’t done consistently or isn’t done well, you’ll be taken off closing.',
   cleaning_crew_photo: true,
   waste_note: 'The Waste Log is not Shared Table. Food going to Shared Table is not waste, so don’t log it here. Only log food that is being thrown away.',
   point_values: { checklist: 10, handoff: 5, star: 2, cleaning: 1, waste_photo: 5 },

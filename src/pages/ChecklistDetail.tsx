@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { startOf, useChecklists } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
@@ -7,6 +7,7 @@ import ChecklistTasks, { showCleaning } from '../components/ChecklistTasks';
 import { tonight } from '../lib/useCleaning';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
+import BackLink from '../components/BackLink';
 import Icon from '../components/Icon';
 
 export default function ChecklistDetail() {
@@ -24,7 +25,7 @@ export default function ChecklistDetail() {
     if (other) {
       return (
         <div className="page narrow sec-checklists">
-          <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
+          <BackLink to="/checklists" name="Checklists" />
           <div className="page-head">
             <h1>{other.name}</h1>
             <DateNav date={date} today={today} onChange={(d) => setParams({ date: d }, { replace: true })} />
@@ -35,7 +36,7 @@ export default function ChecklistDetail() {
     }
     return (
       <div className="page sec-checklists">
-        <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
+        <BackLink to="/checklists" name="Checklists" />
         <div className="empty">This checklist was not found.</div>
       </div>
     );
@@ -48,7 +49,7 @@ export default function ChecklistDetail() {
 
   return (
     <div className="page narrow sec-checklists">
-      <Link to="/checklists" className="back-link"><Icon name="back" /> Checklists</Link>
+      <BackLink to="/checklists" name="Checklists" />
       <div className="page-head">
         <h1>{p.template.name}</h1>
         <DateNav date={date} today={today} onChange={(d) => setParams({ date: d }, { replace: true })} />

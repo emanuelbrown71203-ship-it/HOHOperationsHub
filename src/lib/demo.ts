@@ -12,7 +12,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v9';
+const DB_KEY = 'hoh.demo.db.v10';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -82,7 +82,7 @@ function seed(): Db {
   ];
 
   const leads: Row[] = ['Jordan', 'Taylor', 'Morgan', 'Avery'].map((name, i) => ({
-    id: `lead-${i + 1}`, name, active: true, sort_order: i + 1, created_at: now, profile_id: i === 0 ? 'u-lead' : null,
+    id: `lead-${i + 1}`, name, active: true, sort_order: i + 1, created_at: now, profile_id: i === 0 ? 'u-lead' : null, closing_only: false,
   }));
 
   const templateDefs: [string, string, string[]][] = [
@@ -241,6 +241,8 @@ function seed(): Db {
   const positions: Row[] = ['Breading', 'Fries', 'Machines', 'Prep', 'Grill', 'Dish'].map((name, i) => ({
     id: `pos-${i + 1}`, name, description: null, sort_order: i + 1, active: true, created_at: now,
   }));
+  // The closing checklists of the positions, in their own area.
+  positions.push(...['Breading', 'Fries', 'Dish'].map((name, i) => ({ id: `cpos-${i + 1}`, name, description: null, sort_order: i + 1, active: true, closing: true, created_at: now })));
   positions[0].description = 'Laminated copy hangs above the breading table.';
   const positionFiles: Row[] = [];
   const attach = (pos: number, name: string, tasks: string[]) => {
@@ -256,6 +258,8 @@ function seed(): Db {
   }));
   ['Table top and legs', 'Bins and lids'].forEach((label, i) => positionTasks.push({ id: `ptask-sub-${i + 1}`, position_id: 'pos-1', part: 'opening', parent_id: 'ptask-1', label, sort_order: 20 + i, active: true, created_at: now }));
 
+  ['Empty and wash the breading bins', 'Wrap the filets and date them', 'Sanitize the table'].forEach((label, i) => positionTasks.push({ id: `cptask-${i + 1}`, position_id: 'cpos-1', part: null, parent_id: null, label, sort_order: i + 1, active: true, created_at: now }));
+
   const cleaningTasks: Row[] = ([
     ['Sweep and mop the kitchen floor', 'Floors & drains', 1, [], 'PM'], ['Degrease the hood filters', 'Hoods', 7, [1], 'PM'],
     ['Scrub the floor drains', 'Floors & drains', 7, [2, 5], 'PM'], ['Wipe walk-in cooler shelves', 'Walk-in', 7, [], 'AM'],
@@ -267,7 +271,10 @@ function seed(): Db {
   // One monthly task was done earlier this month (on the 1st there is no earlier).
   if (yesterday.slice(0, 7) === today.slice(0, 7)) cleaningLogs.push({ id: uid(), task_id: 'clean-7', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
 
-  const cleaningCrew: Row[] = ([['Riley', [1, 4]], ['Casey', [2]], ['Quinn', [3]], ['Drew', [5, 6]]] as [string, number[]][]).map(([name, days], i) => ({ id: `crew-${i + 1}`, name, days, sort_order: i + 1, active: true, created_at: now }));
+  const cleaningCrew: Row[] = ([['Riley', [1, 4]], ['Casey', [2]], ['Quinn', [3]], ['Drew', [5, 6]]] as [string, number[]][]).map(([name, days], i) => ({ id: `crew-${i + 1}`, name, days, lead_id: name === 'Casey' ? 'lead-2' : `closer-${i + 1}`, sort_order: i + 1, active: true, created_at: now }));
+  // Casey's stand-in is Taylor, an HOH Lead; the others only close.
+  cleaningCrew[1].name = 'Taylor';
+  for (const c of cleaningCrew) if (c.lead_id !== 'lead-2') leads.push({ id: c.lead_id, name: c.name, active: true, sort_order: 20, created_at: now, profile_id: null, closing_only: true });
   cleaningTasks[0].time_block = 2;
   cleaningTasks[1].time_block = 1;
   // Two weeks of who was on the nightly job; Casey missed theirs.
@@ -277,7 +284,7 @@ function seed(): Db {
     const c = cleaningCrew.find((m) => m.days.includes(dayOf(day)));
     if (!c) continue;
     cleaningPlan.push({ id: uid(), work_date: day, task_id: 'clean-1', crew_id: c.id, crew_name: c.name });
-    if (c.name !== 'Casey' && day !== yesterday) cleaningLogs.push({ id: uid(), task_id: 'clean-1', done_on: day, done_at: minutesAgo(60 * 24 * i), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
+    if (c.name !== 'Taylor' && day !== yesterday) cleaningLogs.push({ id: uid(), task_id: 'clean-1', done_on: day, done_at: minutesAgo(60 * 24 * i), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
   }
 
   // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
@@ -381,7 +388,7 @@ const canViewScores = () => {
 };
 /** Mirrors public.actor_lead_id(): the chosen HOH Lead on the shared device, or the lead linked to this account. */
 const actorLeadId = (leadId: string | null): string | null => {
-  if (me()?.role === 'kitchen') return db.hoh_leads.find((l) => l.id === leadId && l.active)?.id ?? null;
+  if (me()?.role === 'kitchen') return db.hoh_leads.find((l) => l.id === leadId && l.active && !l.closing_only)?.id ?? null;
   return db.hoh_leads.find((l) => l.profile_id && l.profile_id === session?.user.id && l.active)?.id ?? null;
 };
 
@@ -412,13 +419,27 @@ const keyOf = (r: Row) => r.id ?? r.handoff_id ?? r.week_start;
 const rls = (table: string): Result => ({ data: null, error: { message: `new row violates row-level security policy for table "${table}"` } });
 const fail = (message: string, code?: string): Result => ({ data: null, error: { message, code } });
 
+/** The database's link_closing_lead(): every closing lead points at the hoh_leads row their work is credited to. */
+function linkCloser(c: Row) {
+  const same = (l: Row) => l.name.trim().toLowerCase() === c.name.trim().toLowerCase();
+  const now = db.hoh_leads.find((l) => l.id === c.lead_id);
+  if (now && !now.closing_only) return;
+  const match = db.hoh_leads.find((l) => same(l) && !l.closing_only) ?? db.hoh_leads.find(same);
+  if (match) c.lead_id = match.id;
+  else if (now) now.name = c.name.trim();
+  else {
+    c.lead_id = uid();
+    db.hoh_leads.push({ id: c.lead_id, name: c.name.trim(), active: true, sort_order: 99, profile_id: null, closing_only: true, created_at: new Date().toISOString() });
+  }
+}
+
 function actorName(leadId: string | null): string | Result {
   const p = me();
   if (!p || p.role === 'pending') return fail('Your account is not approved yet');
   if (p.role === 'kitchen') {
-    if (!leadId) return fail('Select the HOH Lead before logging');
-    const lead = db.hoh_leads.find((l) => l.id === leadId && l.active);
-    if (!lead) return fail('That HOH Lead is not on the active HOH Leads list');
+    if (!leadId) return fail('Pick a name before logging');
+    const lead = db.hoh_leads.find((l) => l.id === leadId && ((l.active && !l.closing_only) || db.cleaning_crew.some((c) => c.active && c.lead_id === l.id)));
+    if (!lead) return fail('That name is not on the HOH Leads or Closing leads list anymore');
     return lead.name;
   }
   return p.full_name || 'Unknown';
@@ -435,7 +456,7 @@ const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'was
 const DEFAULTS: Record<string, Row> = {
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
-  hoh_leads: { active: true, sort_order: 0 },
+  hoh_leads: { active: true, sort_order: 0, closing_only: false, profile_id: null },
   checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
   checklist_items: { parent_id: null, opens: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
@@ -443,7 +464,7 @@ const DEFAULTS: Record<string, Row> = {
   position_tasks: { part: null, parent_id: null, active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
   cleaning_tasks: { monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
-  positions: { description: null, active: true, sort_order: 0 },
+  positions: { description: null, active: true, sort_order: 0, closing: false },
 };
 
 /* ------------------------------------------------------------------ */
@@ -548,6 +569,7 @@ class Query implements PromiseLike<Result> {
               resolved_at: null, resolved_by_name: null, resolution_notes: null,
             });
           }
+          if (t === 'cleaning_crew') linkCloser(row);
           created.push(row);
         }
         db[t] = [...(db[t] ?? []), ...created];
@@ -586,6 +608,7 @@ class Query implements PromiseLike<Result> {
         if (CREATED_BY_TABLES.includes(t)) patch.created_by_name = me()?.full_name || 'Unknown';
         const changed = targets.filter((r) => (t !== 'profiles' || r.id === session!.user.id || isAdmin()) && (!LOG_TABLES.includes(t) || r.user_id === session!.user.id || isManager()));
         changed.forEach((r) => Object.assign(r, patch));
+        if (t === 'cleaning_crew' && 'name' in patch) changed.forEach(linkCloser);
         persist();
         emit(t);
         return this.returning ? this.shape(changed) : { data: null, error: null };

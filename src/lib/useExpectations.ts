@@ -4,9 +4,12 @@ import { useRealtime } from './useRealtime';
 import { useApp } from './app';
 import type { HohLead, LeadAcknowledgment } from './types';
 
-/** The closing expectations HOH Leads read and acknowledge, and who has done it. */
+/**
+ * The closing expectations, and who has acknowledged them. They're for the closing leads (Setup → Closing leads); while nobody is on that
+ * list, for the HOH Leads.
+ */
 export function useExpectations() {
-  const { settings, today, shift, shiftNames, leads, profile, isKitchen, canSchedule, actorLeadId, myLeadId, ensureActor, toast } = useApp();
+  const { settings, today, shift, shiftNames, leads, profile, isKitchen, canSchedule, actorLeadId, myLeadId, closers, closer, closingMode, ensureActor, toast } = useApp();
   const exp = settings.lead_expectations;
   const everyClose = exp.repeat === 'close';
   const [acks, setAcks] = useState<LeadAcknowledgment[]>([]);
@@ -24,13 +27,20 @@ export function useExpectations() {
 
   /** A lead's latest acknowledgment, made on a shared device or from their own account. */
   const ackOf = (lead: Pick<HohLead, 'id' | 'profile_id'>) => acks.find((a) => a.lead_id === lead.id || (!!lead.profile_id && a.user_id === lead.profile_id && !a.lead_id));
-  const me = leads.find((l) => l.id === (isKitchen ? actorLeadId : myLeadId));
+  const forClosers = closers.length > 0;
+  /** Everyone who is asked, for the list of who has and hasn't. */
+  const people = forClosers
+    ? closers.map((c) => ({ id: c.lead_id ?? c.id, name: c.name, profile_id: leads.find((l) => l.id === c.lead_id)?.profile_id ?? null }))
+    : leads.filter((l) => l.active).map((l) => ({ id: l.id, name: l.name, profile_id: l.profile_id }));
+  const me = people.find((l) => l.id === (isKitchen ? (forClosers ? closer?.lead_id : actorLeadId) : myLeadId));
   const mine = me ? ackOf(me) : isKitchen ? undefined : acks.find((a) => a.user_id === profile?.id);
-  /** Shared devices and HOH Leads are asked; team members, directors and admins who don't lead aren't. */
-  const forLeads = isKitchen || profile?.role === 'lead' || !!myLeadId;
+  /** Shared devices and the people it's for are asked; everyone else isn't. */
+  const forLeads = isKitchen || (forClosers ? !!me : profile?.role === 'lead' || !!myLeadId);
   const closing = shift === shiftNames[shiftNames.length - 1];
   const done = !!mine && (!everyClose || mine.work_date === today);
-  const due = exp.show && forLeads && !loading && !done && (!everyClose || closing);
+  const due = exp.show && forLeads && !loading && !done && (closing || !(everyClose || (forClosers && isKitchen)));
+  /** On a shared device the closing lead signs on the Closing Lead page, where the name at the top is theirs. */
+  const signHere = !isKitchen || !forClosers || closingMode;
 
   /** `quiet` leaves out the thank-you, when there's another one to read right after. */
   async function acknowledge(quiet = false) {
@@ -42,5 +52,5 @@ export function useExpectations() {
     if (error) toast(errorMessage(error), 'error');
     else if (!quiet) toast('Thank you. It’s on record.');
   }
-  return { exp, acks, everyClose, loading, busy, mine, done, due, forLeads, visible: canSchedule || (exp.show && forLeads), acknowledge };
+  return { exp, acks, people, forClosers, who: me?.name, signHere, everyClose, loading, busy, mine, done, due, forLeads, visible: canSchedule || (exp.show && forLeads), acknowledge };
 }

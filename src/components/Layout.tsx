@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { shiftTone } from '../lib/tone';
+import CloserPicker from './CloserPicker';
 import LeadPicker from './LeadPicker';
 import Icon from './Icon';
 import { navGroups, tabItems } from '../lib/nav';
@@ -20,7 +21,7 @@ import { useKitchenRequests } from '../pages/Notes';
 import { onShift, tonight, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isKitchen, isGuest, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
+  const { isKitchen, isGuest, closingMode, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
@@ -72,7 +73,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <button className={`lead-chip ${needsLead ? 'lead-chip-warn' : ''}`} onClick={() => setPickerOpen(true)}>
               <Icon name="user" />
               <span>
-                <small>HOH Lead</small>
+                <small>{closingMode ? 'Closing lead' : 'HOH Lead'}</small>
                 {actorName ?? 'Tap to select'}
               </span>
             </button>
@@ -130,7 +131,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {needsLead && (
           <button className="banner banner-warn" onClick={() => setPickerOpen(true)}>
             <Icon name="alert" />
-            <span><strong>Who's the HOH Lead for the {shift} shift?</strong> Tap to choose. Entries will be logged under their name.</span>
+            <span>{closingMode ? <><strong>Who’s closing tonight?</strong> Tap to choose. What they check off shows their name.</> : <><strong>Who's the HOH Lead for the {shift} shift?</strong> Tap to choose. Entries will be logged under their name.</>}</span>
           </button>
         )}
         {children}
@@ -151,7 +152,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
-      {pickerOpen && <LeadPicker onClose={() => setPickerOpen(false)} />}
+      {pickerOpen && (closingMode ? <CloserPicker onClose={() => setPickerOpen(false)} /> : <LeadPicker onClose={() => setPickerOpen(false)} />)}
       {moreOpen && (
         <Modal title="More" onClose={() => setMoreOpen(false)}>
           <MoreList badges={badges} onNavigate={() => setMoreOpen(false)} />

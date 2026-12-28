@@ -29,6 +29,7 @@ import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib
 import { startOf, useChecklists } from '../lib/useChecklists';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
+import TabletLink from '../components/TabletLink';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
 import { byPart, positionSummary, usePositions } from '../lib/usePositions';
 import { accountAction } from '../lib/passkeys';
@@ -40,7 +41,7 @@ import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
 import { usePendingCount } from '../lib/usePendingCount';
 
-type Tab = 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'expectations' | 'positions' | 'cleaning' | 'crew' | 'closing' | 'waste' | 'scores' | 'points';
+type Tab = 'tablet' | 'closingpositions' | 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'expectations' | 'positions' | 'cleaning' | 'crew' | 'closing' | 'waste' | 'scores' | 'points';
 
 /** Older links and bookmarks still open the right page. */
 const OLD_TABS: Record<string, Tab> = { equipment: 'waste', alerts: 'notifications', people: 'team', sample: 'testdata' };
@@ -61,7 +62,7 @@ interface SetupPage {
  * The page is kept in the address (?tab=…) so other screens can link straight to it.
  */
 export default function Setup() {
-  const { settings, leads } = useApp();
+  const { settings, leads, closers } = useApp();
   const [params] = useSearchParams();
   const raw = params.get('tab') ?? '';
   const pending = usePendingCount(true);
@@ -73,6 +74,7 @@ export default function Setup() {
     {
       title: 'Your store',
       pages: [
+        { key: 'tablet', label: 'HOH Kitchen Tablet (iPad link)', hint: 'The link and QR code that open the app on the kitchen iPad, and how to keep it there', icon: 'grid' },
         { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, days closed, close-out time and time zone', icon: 'clock' },
         {
           key: 'notifications', label: 'Phone notifications', hint: 'Which alerts go to phones: handoff reminder, broken or needed, shift rated', icon: 'bell',
@@ -114,15 +116,24 @@ export default function Setup() {
       title: 'Daily work',
       pages: [
         { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, subtasks, do-by times, how-to notes, photo tasks', icon: 'check' },
+        { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, and its photo', icon: 'file' },
+        { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, the monthly list, and how many monthly ones a night', icon: 'broom' },
+        { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
+      ],
+    },
+    {
+      title: 'Closing',
+      pages: [
         {
-          key: 'expectations', label: 'Closing expectations', hint: 'What every closing HOH Lead reads and acknowledges on Home', icon: 'megaphone',
+          key: 'crew', label: 'Closing leads', hint: 'The people you picked to close, their nights, their hours, each night’s cleaning, and pictures', icon: 'users',
+          status: closers.length ? { text: `${closers.length} ${closers.length === 1 ? 'person' : 'people'}`, tone: 'ok' } : { text: 'Nobody yet', tone: 'warn' },
+        },
+        {
+          key: 'expectations', label: 'Closing expectations', hint: 'What every closing lead reads and acknowledges', icon: 'megaphone',
           status: settings.lead_expectations.show ? { text: 'On', tone: 'ok' } : { text: 'Not shown yet', tone: 'warn' },
         },
         { key: 'closing', label: 'Closing Lead page', hint: 'The one page with everything for the close: its name, which checklist it shows, and what else is on it', icon: 'moon' },
-        { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, and its photo', icon: 'file' },
-        { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, the monthly list, and how many monthly ones a night', icon: 'broom' },
-        { key: 'crew', label: 'Cleaning crew', hint: 'Who cleans which day, each day’s tasks (or by area), pictures, expectations and the goal', icon: 'users' },
-        { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
+        { key: 'closingpositions', label: 'Closing position checklists', hint: 'What each position does to close: a to-do list and its photo', icon: 'file' },
       ],
     },
     {
@@ -182,6 +193,7 @@ export default function Setup() {
         <span className="page-icon"><Icon name={page.icon} size={22} /></span>
         <h1>{page.label}</h1>
       </div>
+      {page.key === 'tablet' && <TabletLink />}
       {page.key === 'store' && <StoreEditor />}
       {page.key === 'notifications' && <NotificationsEditor />}
       {page.key === 'sections' && <SectionsEditor />}
@@ -190,7 +202,8 @@ export default function Setup() {
       {page.key === 'team' && <TeamEditor />}
       {page.key === 'leads' && <LeadsEditor />}
       {page.key === 'checklists' && <ChecklistsEditor />}
-      {page.key === 'positions' && <PositionsEditor />}
+      {page.key === 'positions' && <PositionsEditor key="day" closing={false} />}
+      {page.key === 'closingpositions' && <PositionsEditor key="closing" closing />}
       {page.key === 'cleaning' && <CleaningEditor />}
       {page.key === 'crew' && <CrewEditor />}
       {page.key === 'expectations' && <ExpectationsEditor />}
@@ -891,7 +904,14 @@ function ListEditor({ items, noun, onChange }: { items: string[]; noun: string; 
 /* HOH Leads                                                           */
 /* ------------------------------------------------------------------ */
 function LeadsEditor() {
-  const { rows, run, move } = useTable<HohLead>('hoh_leads');
+  const { rows: all, run, move: moveRow } = useTable<HohLead>('hoh_leads');
+  // Closing leads who aren't HOH Leads have a row here too, for credit only; they're managed in Setup → Closing leads.
+  const rows = all.filter((l) => !l.closing_only);
+  const move = (i: number, dir: -1 | 1) => { const other = rows[i + dir]; if (other) moveRow(all.indexOf(rows[i]), (all.indexOf(other) - all.indexOf(rows[i])) as -1 | 1); };
+  const add = (name: string) => {
+    const closer = all.find((l) => l.closing_only && l.name.trim().toLowerCase() === name.trim().toLowerCase());
+    return run(closer ? supabase.from('hoh_leads').update({ closing_only: false, active: true }).eq('id', closer.id) : supabase.from('hoh_leads').insert({ name, sort_order: nextOrder(all) }), `Added ${name}`);
+  };
   const { isAdmin } = useApp();
   const confirm = useConfirm();
   const [people, setPeople] = useState<Profile[]>([]);
@@ -909,7 +929,7 @@ function LeadsEditor() {
         The names the shared kitchen device can pick as HOH Lead. Ratings of each shift are credited to its HOH Lead. Hide a lead who has left to keep their score history.
         {isAdmin && ' If a lead has their own account, link it so handoffs they submit from their phone count for them.'}
       </SectionIntro>
-      <AddRow placeholder="Lead's name" onAdd={(name) => run(supabase.from('hoh_leads').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}`)} />
+      <AddRow placeholder="Lead's name" onAdd={add} />
       {rows.length === 0 ? (
         <p className="empty">No leads yet. Add your HOH Leads above.</p>
       ) : (
@@ -1641,7 +1661,7 @@ function EverySelect({ value, onChange, label, from = 1 }: { value: number; onCh
 
 /** The people who clean: their nights, a fair share of the jobs, the night's two parts, and what's expected. */
 function CrewEditor() {
-  const { settings, toast } = useApp();
+  const { settings, toast, leads } = useApp();
   const save = useSaveSettings();
   const { rows, run, load } = useTable<CleaningCrewMember>('cleaning_crew');
   const { rows: tasks, load: loadTasks } = useTable<CleaningTask>('cleaning_tasks');
@@ -1657,7 +1677,7 @@ function CrewEditor() {
     load();
     loadTasks();
     if (bad) return toast(errorMessage(bad.error), 'error');
-    toast(`${c.name} is off the cleaning crew`, 'ok', {
+    toast(`${c.name} is off the closing leads list`, 'ok', {
       undo: async () => {
         await Promise.all([supabase.from('cleaning_crew').update({ active: true }).eq('id', c.id), ...mine.map((t) => supabase.from('cleaning_tasks').update({ crew_id: c.id }).eq('id', t.id))]);
         load();
@@ -1669,24 +1689,25 @@ function CrewEditor() {
   return (
     <div className="stack">
       <section className="card">
-        <SectionIntro title="Who’s on the cleaning crew">Add each person and tap their day. Once someone is on the crew, the Closing Lead page shows each day’s cleaning under their name.</SectionIntro>
-        <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their day.`)} />
+        <SectionIntro title="Who closes, and which nights">Add the people you picked and tap their nights. They don’t have to be HOH Leads. On the kitchen iPad, the Closing Lead page then asks who’s closing from this list (or already knows, when only one person has that night), and everything they check off shows their name.</SectionIntro>
+        <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their nights.`)} />
         <ul className="crew-edit">
           {crew.map((c) => (
             <li key={c.id}>
               <div className="row-gap">
                 <InlineText label="Name" value={c.name} onSave={(name) => run(supabase.from('cleaning_crew').update({ name }).eq('id', c.id))} />
-                <button type="button" className="icon-btn" aria-label={`Take ${c.name} off the crew`} onClick={() => remove(c)}><Icon name="x" size={18} /></button>
+                <button type="button" className="icon-btn" aria-label={`Take ${c.name} off the closing leads list`} onClick={() => remove(c)}><Icon name="x" size={18} /></button>
               </div>
-              <DayPicker label={`Days ${c.name} cleans`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
+              <small className="muted">{leads.some((l) => l.id === c.lead_id) ? 'Also an HOH Lead' : 'Closing lead only: not on the HOH Leads list, the schedule or the scores'}</small>
+              <DayPicker label={`Nights ${c.name} closes`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
               <small className={c.days.length ? 'muted' : 'text-warn'}>
-                {c.days.length ? `Cleans ${daysLabel(c.days)}. ` : 'Tap their day. '}
+                {c.days.length ? `Closes ${daysLabel(c.days)}. ` : 'Tap their nights. '}
                 {settings.cleaning_split === 'area' && own(c).length > 0 && `Areas: ${[...new Set(own(c).map((t) => t.area))].join(', ')}.`}
               </small>
             </li>
           ))}
         </ul>
-        {crew.length > 0 && empty.length > 0 && <p className="text-warn small">Nobody cleans on: {empty.map((d) => WEEKDAYS[d]).join(', ')}.</p>}
+        {crew.length > 0 && empty.length > 0 && <p className="text-warn small">Nobody closes on: {empty.map((d) => WEEKDAYS[d]).join(', ')}.</p>}
       </section>
 
       <section className="card">
@@ -1708,7 +1729,7 @@ function CrewEditor() {
 
       <section className="card">
         <SectionIntro title="A picture of every finished task">
-          When this is on, a cleaning task can’t be checked off without a picture of the finished work, so you can see it was done. It starts once someone is on the crew.
+          When this is on, a cleaning task can’t be checked off without a picture of the finished work, so you can see it was done. It starts once someone is on the list.
         </SectionIntro>
         <label className={`toggle ${settings.cleaning_crew_photo ? 'toggle-on' : ''}`}>
           <input type="checkbox" checked={settings.cleaning_crew_photo} onChange={(e) => save({ cleaning_crew_photo: e.target.checked }, e.target.checked ? 'Every cleaning task needs a picture' : 'Only tasks marked “Photo required” need a picture')} />
@@ -1721,17 +1742,17 @@ function CrewEditor() {
         <SectionIntro title="The night’s two parts">Each task can go in the first part or the second part (Setup → Cleaning tasks, then the pencil).</SectionIntro>
         <div className="field-row">
           <label className="field"><span>Cleaning starts</span><input type="time" value={settings.cleaning_start} onChange={(e) => e.target.value && save({ cleaning_start: e.target.value })} /></label>
-          <label className="field"><span>Main focus until close starts</span><input type="time" value={settings.cleaning_focus_start} onChange={(e) => e.target.value && save({ cleaning_focus_start: e.target.value })} /></label>
+          <label className="field"><span>Closing starts</span><input type="time" value={settings.cleaning_focus_start} onChange={(e) => e.target.value && save({ cleaning_focus_start: e.target.value })} /></label>
         </div>
         <p className="muted small">{blockLabel(settings, 1)}, then {blockLabel(settings, 2)}.</p>
       </section>
 
       <section className="card">
-        <SectionIntro title="Expectations and consequences">The whole team can read this on the Closing Lead page once someone is on the crew. Leave a box empty to leave it out.</SectionIntro>
+        <SectionIntro title="Expectations and consequences">About the cleaning. The whole team can read it on the Closing Lead page once someone is on the list. The rest of what a closing lead owns is in Setup → Closing expectations. Leave a box empty to leave it out.</SectionIntro>
         <SettingText label="What’s expected" value={settings.cleaning_expectations} onSave={(cleaning_expectations) => save({ cleaning_expectations })} />
         <SettingText label="If it doesn’t get done" value={settings.cleaning_consequences} onSave={(cleaning_consequences) => save({ cleaning_consequences })} />
         <div className="row-between wrap">
-          <span><strong>Goal: % of their cleaning done</strong><br /><small className="muted">Below this, the crew record marks them. Only directors and admins see the record.</small></span>
+          <span><strong>Goal: % of their cleaning done</strong><br /><small className="muted">Below this, their record marks them. Only directors and admins see the record.</small></span>
           <PointInput value={settings.cleaning_goal} unit="%" label="Goal, percent of cleaning done" onSave={(n) => save({ cleaning_goal: Math.max(0, Math.min(100, Math.round(n))) }, `Goal: ${n}%`)} />
         </div>
       </section>
@@ -1848,7 +1869,7 @@ function CleaningByArea({ tasks, crew, reload }: { tasks: CleaningTask[]; crew: 
   return (
     <section className="card">
       <SectionIntro title="Each area’s person">Pick who takes care of each area. To move one task to another area, or add an area, go to Setup → Cleaning tasks.</SectionIntro>
-      {crew.length === 0 && <p className="muted small">Add people to the crew first.</p>}
+      {crew.length === 0 && <p className="muted small">Add closing leads first.</p>}
       <ul className="crew-edit">
         {areas.map((a) => {
           const owners = [...new Set(inArea(a).map((t) => t.crew_id ?? ''))];
@@ -1884,7 +1905,8 @@ function SettingText({ label, value, onSave, rows = 3 }: { label: string; value:
 
 /** The closing expectations: the words, who sees them, and how often leads acknowledge them. */
 function ExpectationsEditor() {
-  const { settings, toast } = useApp();
+  const { settings, toast, closers } = useApp();
+  const who = closers.length ? 'closing lead' : 'HOH Lead'; // the closing leads list, or the HOH Leads while it's empty
   const save = useSaveSettings();
   const confirm = useConfirm();
   const exp = settings.lead_expectations;
@@ -1905,11 +1927,11 @@ function ExpectationsEditor() {
   return (
     <div className="stack">
       <section className="card stack">
-        <SectionIntro title="Show it to HOH Leads">When this is on, it’s at the top of Home until the lead reads it and taps “I’ve read this and I’ll do it”. You can see who has and who hasn’t.</SectionIntro>
+        <SectionIntro title={`Show it to ${who}s`}>{closers.length ? 'When this is on, each closing lead is asked on the Closing Lead page as soon as their name is picked, until they read it' : 'When this is on, it’s at the top of Home until the lead reads it'} and taps “I’ve read this and I’ll do it”. You can see who has and who hasn’t.</SectionIntro>
         <label className={`toggle ${exp.show ? 'toggle-on' : ''}`}>
-          <input type="checkbox" checked={exp.show} onChange={(e) => put({ show: e.target.checked }, e.target.checked ? 'HOH Leads now see it on Home' : 'Only directors and admins see it')} />
+          <input type="checkbox" checked={exp.show} onChange={(e) => put({ show: e.target.checked }, e.target.checked ? `Each ${who} is asked to read it now` : 'Only directors and admins see it')} />
           <span className="toggle-track" aria-hidden="true"><span /></span>
-          <span>{exp.show ? 'On: HOH Leads are asked to acknowledge it' : 'Off: only directors and admins see it'}</span>
+          <span>{exp.show ? `On: every ${who} is asked to acknowledge it` : 'Off: only directors and admins see it'}</span>
         </label>
         <Segmented label="How often they acknowledge it" value={exp.repeat} options={[['once', 'Once'], ['close', 'Every time they close']]} onChange={(repeat) => put({ repeat }, repeat === 'once' ? 'Each lead is asked once' : 'Leads are asked every closing shift')} />
         <div className="row-gap wrap">
@@ -1943,7 +1965,8 @@ const CLOSING_PARTS: [ClosingPart, string, string][] = [
   ['lists', 'The other closing checklists', 'Each one with how far along it is'],
   ['waste', 'Waste Log and tonight’s waste picture', 'A way over to log waste, and whether the picture is in'],
   ['handoff', 'Shift Handoff', 'Pictures and notes for the next shift'],
-  ['crew', 'Cleaning crew', 'Who cleans when and what’s expected (only while there’s a crew)'],
+  ['positions', 'Closing position checklists', 'Each closing position with how far along it is'],
+  ['crew', 'Closing leads', 'Who closes which night and what’s expected with the cleaning (once someone is on the list)'],
 ];
 
 /** The Closing Lead page: its name, its checklist and what else is on it. */
@@ -2342,9 +2365,10 @@ function partLine(line: string, parts: DayPart[]): DayPart | undefined {
   });
 }
 
-function PositionTasksEditor({ positionId, tasks, subtasks, reload }: { positionId: string; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
+function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: { closing: boolean; positionId: string; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
   const { toast, settings } = useApp();
-  const parts = settings.day_parts;
+  // Everything on a closing position is for the close, so it has no parts of the day.
+  const parts = closing ? [] : settings.day_parts;
   const [text, setText] = useState('');
   const [into, setInto] = useState('');
   const [saving, setSaving] = useState(false);
@@ -2413,10 +2437,10 @@ function PositionTasksEditor({ positionId, tasks, subtasks, reload }: { position
   return (
     <div className="field">
       <span>To-do list {tasks.length > 0 && <span className="muted small">({tasks.length})</span>}</span>
-      <small className="muted">Under the same parts of the day as your checklists. Rename them or set their start times in <Link to="/setup?tab=checklists">Setup → Checklists</Link>.</small>
+      {closing ? <small className="muted">Checked off once a night. The closing lead sees how far along each position is.</small> : <small className="muted">Under the same parts of the day as your checklists. Rename them or set their start times in <Link to="/setup?tab=checklists">Setup → Checklists</Link>.</small>}
       {byPart(tasks, parts).map((g) => (
         <div key={g.part?.key ?? 'any'} className="stack-sm">
-          <h3 className="pos-part">{g.part?.name ?? 'Any time (every shift)'}</h3>
+          {!closing && <h3 className="pos-part">{g.part?.name ?? 'Any time (every shift)'}</h3>}
           <ul className="edit-list task-list">
             {g.tasks.map((t, i) => (
               <li key={t.id}>
@@ -2426,7 +2450,7 @@ function PositionTasksEditor({ positionId, tasks, subtasks, reload }: { position
                   <button type="button" className={`photo-chip ${subsOf(t.id).length ? 'on' : ''}`} title="Smaller tasks tucked inside this one" onClick={() => setSubFor(t.id)}>
                     <Icon name="down" size={16} /> {subsOf(t.id).length ? `${subsOf(t.id).length} subtask${subsOf(t.id).length === 1 ? '' : 's'}` : 'Add subtasks'}
                   </button>
-                  <select className="part-select" aria-label={`Part of the day for ${t.label}`} value={parts.some((p) => p.key === t.part) ? t.part! : ''} onChange={(e) => run(supabase.from('position_tasks').update({ part: e.target.value || null }).eq('id', t.id), `Moved to ${partName(e.target.value)}`)}>{partOptions}</select>
+                  {!closing && <select className="part-select" aria-label={`Part of the day for ${t.label}`} value={parts.some((p) => p.key === t.part) ? t.part! : ''} onChange={(e) => run(supabase.from('position_tasks').update({ part: e.target.value || null }).eq('id', t.id), `Moved to ${partName(e.target.value)}`)}>{partOptions}</select>}
                 </span>
                 <button
                   type="button"
@@ -2442,29 +2466,29 @@ function PositionTasksEditor({ positionId, tasks, subtasks, reload }: { position
         </div>
       ))}
       <form className="task-add" onSubmit={add}>
-        <label className="field">
+        {!closing && <label className="field">
           <span>Add to-dos to</span>
           <select value={into} onChange={(e) => setInto(e.target.value)}>{partOptions}</select>
-        </label>
+        </label>}
         <textarea
           rows={Math.min(12, Math.max(4, text.split('\n').length))}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={`Type the to-dos, one per line.\nOr paste the whole list: put “${parts[0]?.name ?? 'Opening'}” on a line by itself and what’s under it goes there.\nStart a line with > to tuck it under the to-do above.`}
+          placeholder={closing ? 'Type or paste the closing to-dos, one per line.\nStart a line with > to tuck it under the to-do above.' : `Type the to-dos, one per line.\nOr paste the whole list: put “${parts[0]?.name ?? 'Opening'}” on a line by itself and what’s under it goes there.\nStart a line with > to tuck it under the to-do above.`}
           aria-label="New to-dos, one per line"
         />
         {several && (
           <ul className="parse-preview" aria-label="What will be added">
             {parsed.map((t, i) => (
               <li key={i} className={t.sub ? 'is-sub' : ''}>
-                {(i === 0 || parsed[i - 1].part !== t.part) && <span className="eyebrow">{partName(t.part)}</span>}
+                {!closing && (i === 0 || parsed[i - 1].part !== t.part) && <span className="eyebrow">{partName(t.part)}</span>}
                 {t.sub ? <span className="muted small">↳ {t.label}</span> : <strong>{t.label}</strong>}
               </li>
             ))}
           </ul>
         )}
         <div className="row-between wrap">
-          <small className="muted">The team checks these off. Each part of the day is done once a day; “Any time” starts fresh every shift.</small>
+          <small className="muted">{closing ? 'The team checks these off. They start fresh every night.' : 'The team checks these off. Each part of the day is done once a day; “Any time” starts fresh every shift.'}</small>
           <button className="btn btn-primary" disabled={!parsed.length || saving}><Icon name="plus" size={18} /> {parsed.length > 1 ? 'Add to-dos' : 'Add to-do'}</button>
         </div>
       </form>
@@ -2473,10 +2497,11 @@ function PositionTasksEditor({ positionId, tasks, subtasks, reload }: { position
   );
 }
 
-function PositionsEditor() {
-  const { positions, filesFor, tasksFor, subtasksFor, reload } = usePositions(true);
+function PositionsEditor({ closing }: { closing: boolean }) {
+  const { positions: everyone, filesFor, tasksFor, subtasksFor, reload } = usePositions(true);
   const { toast } = useApp();
   const confirm = useConfirm();
+  const positions = everyone.filter((p) => !!p.closing === closing);
   const [selected, setSelected] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const current = positions.find((p) => p.id === selected) ?? positions[0] ?? null;
@@ -2521,11 +2546,11 @@ function PositionsEditor() {
   return (
     <div className="two-col setup-cols">
       <section className="card">
-        <SectionIntro title="Positions">Pick a position, type its to-do list, and attach a photo or PDF of the paper checklist. The team sees both together.</SectionIntro>
+        <SectionIntro title={closing ? 'Closing positions' : 'Positions'}>{closing ? 'What each position does to close, apart from the regular position checklists. ' : ''}Pick a position, type its to-do list, and attach a photo or PDF of the paper checklist. The team sees both together.</SectionIntro>
         <AddRow
           placeholder="New position, e.g. Breading"
           onAdd={async (name) => {
-            const { data, error } = await supabase.from('positions').insert({ name, sort_order: positions.length + 1 }).select().single();
+            const { data, error } = await supabase.from('positions').insert({ name, closing, sort_order: positions.length + 1 }).select().single();
             const ok = await run(Promise.resolve({ error }), `Added ${name}`);
             if (ok && data) setSelected((data as { id: string }).id);
             return ok;
@@ -2562,7 +2587,7 @@ function PositionsEditor() {
               }}
             />
           </label>
-          <PositionTasksEditor positionId={current.id} tasks={tasksFor(current.id)} subtasks={subtasksFor(current.id)} reload={reload} />
+          <PositionTasksEditor closing={closing} positionId={current.id} tasks={tasksFor(current.id)} subtasks={subtasksFor(current.id)} reload={reload} />
           <div className="field">
             <span>Photo or PDF of the paper checklist</span>
             <div className="photo-grid">

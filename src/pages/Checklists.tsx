@@ -4,7 +4,7 @@ import { useApp } from '../lib/app';
 import { startOf, useChecklists, type ChecklistProgress } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
 import { formatClock } from '../lib/dates';
-import { positionSummary, usePositions } from '../lib/usePositions';
+import { positionSummary, usePositionDone, usePositions } from '../lib/usePositions';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import Icon from '../components/Icon';
@@ -14,6 +14,8 @@ export default function Checklists() {
   const [date, setDate] = useState(today);
   const { progress, otherDays, loading } = useChecklists(date);
   const { positions, filesFor, tasksFor, loading: loadingPositions } = usePositions();
+
+  const positionDone = usePositionDone(today);
 
   // The parts of the day, each with its lists; a list whose place was removed goes under "Other checklists".
   const parts = settings.day_parts.map((part) => ({ part, lists: progress.filter((p) => p.template.part === part.key) }));
@@ -41,6 +43,28 @@ export default function Checklists() {
         </div>
         <Icon name="chevron" />
       </Link>
+    );
+  };
+
+  const positionGrid = (closing: boolean) => {
+    const list = positions.filter((p) => !!p.closing === closing);
+    if (loadingPositions) return <div className="spinner" />;
+    if (!list.length) return <div className="empty">No {closing ? 'closing ' : ''}positions yet. An admin can add them in Setup → {closing ? 'Closing position checklists' : 'Position checklists'}.</div>;
+    return (
+      <div className="position-grid">
+        {list.map((p) => {
+          const tasks = tasksFor(p.id);
+          const summary = positionSummary(tasks.length, filesFor(p.id).length);
+          const done = tasks.filter((t) => positionDone.has(t.id)).length;
+          return (
+            <Link key={p.id} to={`/positions/${p.id}`} className="position-card">
+              <span className="position-initial" aria-hidden="true">{p.name.slice(0, 1)}</span>
+              <strong>{p.name}</strong>
+              <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{closing && tasks.length > 0 ? (done === tasks.length ? 'All done tonight' : `${done} of ${tasks.length} done tonight`) : summary ?? 'Nothing here yet'}</span>
+            </Link>
+          );
+        })}
+      </div>
     );
   };
 
@@ -96,24 +120,15 @@ export default function Checklists() {
           <h2 className="section-title"><Icon name="file" size={16} /> Position checklists</h2>
           <p className="muted small">The to-do list for each position, with a photo of the printed checklist next to it.</p>
         </div>
-        {loadingPositions ? (
-          <div className="spinner" />
-        ) : positions.length === 0 ? (
-          <div className="empty">No positions yet. An admin can add them in Setup → Position checklists.</div>
-        ) : (
-          <div className="position-grid">
-            {positions.map((p) => {
-              const summary = positionSummary(tasksFor(p.id).length, filesFor(p.id).length);
-              return (
-                <Link key={p.id} to={`/positions/${p.id}`} className="position-card">
-                  <span className="position-initial" aria-hidden="true">{p.name.slice(0, 1)}</span>
-                  <strong>{p.name}</strong>
-                  <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{summary ?? 'Nothing here yet'}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+        {positionGrid(false)}
+      </section>
+
+      <section className="stack sec-closing">
+        <div>
+          <h2 className="section-title"><Icon name="moon" size={16} /> Closing position checklists</h2>
+          <p className="muted small">What each position does to close. Checked off once a night.</p>
+        </div>
+        {positionGrid(true)}
       </section>
     </div>
   );

@@ -52,7 +52,7 @@ export default function Report() {
     const [records, shifts, leads, waste, requests, open, checks, templates, items, coaching, winner, cleaningLogs, cleaningTasks, points] = await Promise.all([
       range(supabase.from('lead_rating_history').select('*') as never, 'shift_date'),
       range(supabase.from('shift_handoffs').select('lead_id,submitted_at,shift_date,shift').not('lead_id', 'is', null) as never, 'shift_date'),
-      supabase.from('hoh_leads').select('*').order('sort_order'),
+      supabase.from('hoh_leads').select('*').eq('closing_only', false).order('sort_order'),
       range(supabase.from('waste_entries').select('*') as never, 'log_date'),
       supabase.from('kitchen_requests').select('*').gte('created_at', `${month}T00:00:00`).lte('created_at', `${end}T23:59:59`),
       supabase.from('kitchen_requests').select('*').eq('status', 'open'),

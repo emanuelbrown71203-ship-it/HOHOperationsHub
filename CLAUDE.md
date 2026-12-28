@@ -84,7 +84,7 @@ shift**, so every shift starts fresh; they earn no lead points and aren't in the
 job also shows on, when due; one `cleaning_logs` row serves both places; cleaning counts in the list's ring but not in the "finished
 checklist" points). `app_settings.cleaning_owner` = `closing` (default, the owner: "till I change it, it'll be closing lead Cleaning hub")
 makes every job the closing shift's and names it in the band; each job's own `shift` is kept.
-The **cleaning crew** (`cleaning_crew`, Setup → Cleaning crew): 4-5 people, each with their own nights, 6-8 and 8-close (`time_block`), a
+The **cleaning crew** (`cleaning_crew`, Setup → Closing leads): 4-5 people, each with their own nights, 6-8 and 8-close (`time_block`), a
 picture of every finished job (`cleaning_crew_photo`, enforced by `require_cleaning_photo()`), expectations and consequences. A job with a
 `crew_id` is that person's, on their nights; the others rotate over whoever is on (`private.cleaning_people(date)`, mirrored in
 `demo.ts`). A cron job saves each night to `cleaning_plan`, so later changes never rewrite who missed what. The record is for
@@ -101,7 +101,7 @@ and `private.cleaning_people` mirrors it. On a checklist, the task with `opens =
 **Parts of the day** (1.15.0): the Checklists page has the owner's five places (Opening checklist, Lunch transition, Shift change, Dinner prep, Closing) in
 `app_settings.day_parts`; `checklist_templates.part` is the place, `start_time` its own time (empty = the place's). `startOf()` puts "Starts 7:00 PM" on the
 front of every list. Empty places stay visible on purpose.
-**Closing expectations** (1.15.0): `/expectations`, a card on Home that HOH Leads read and acknowledge (`lead_acknowledgments`, no edits or deletes from the app;
+**Closing expectations** (1.15.0): `/expectations`, a card on Home that closing leads (HOH Leads while nobody is on that list) read and acknowledge (`lead_acknowledgments`, no edits or deletes from the app;
 signed by the lead picked on a shared device). Words, switch, "Once / Every time they close" and "Ask everyone again" (raises `version`) in Setup → Closing
 expectations (`app_settings.lead_expectations`). Only directors and admins see who hasn't. While `show` is off, only they see the page.
 **Announcements** (1.16.0, the owner wants people to acknowledge them "on the front when they log in under their name"): `/announcements`, posted by
@@ -110,11 +110,23 @@ a lead picks their name or someone signs in, one at a time; "Later" leaves the c
 scrolling past everything. `useToRead()` is the one list of what's left; signatures are `lead_acknowledgments` (`announcement_id`, empty = the expectations; `version`
 must match, so raising it asks again). Directors and admins who don't lead aren't asked. `audience` `team` reaches team members only through their own accounts.
 **Closing Lead page** (1.17.0, the owner wants the closing lead's checklist and cleaning "all in one place"): `/closing` (`src/pages/Closing.tsx`, section key
-`closing`): that day's closing list (`closingLists()` in `src/lib/closing.ts`, so a Monday list takes over by itself), tonight's cleaning (`ClosingCleaning`), closing
+`closing`; reordered in 1.18.0, see below): that day's closing list (`closingLists()` in `src/lib/closing.ts`, so a Monday list takes over by itself), tonight's cleaning, closing
 expectations, and "Before you leave" (other closing lists, waste picture, handoff). Name, which list and what's on it: Setup → Closing Lead page
 (`app_settings.closing_page`). The general **Cleaning Hub** (`/cleaning`, by area) is back under its plain name but turned off for the team through Setup →
 Sections on or off; keep it working, the owner may turn it on. Home and checklists send people to the Closing Lead page. `cleaning_hub_name` is now only the
 heading over the closing lead's cleaning.
+**Closing leads** (1.18.0, the owner: "It's not a hoh lead who is doing it. Some are leaders and some aren't … hand selected people"): the old "cleaning crew" is
+called **Closing leads** on screen (Setup → Closing leads, table still `cleaning_crew`). Each one links to a `hoh_leads` row (`lead_id`, trigger
+`link_closing_lead`); someone who isn't an HOH Lead gets a `closing_only` row, kept out of the leads list, schedule, ratings, handoff and points
+(`actor_lead_id()` refuses it, `actor_name()` accepts it while they're on the list). On a shared device `ClosingScope` (`src/lib/app.tsx`) credits
+`/closing`, `/expectations` and pages opened from there to the closing lead picked for that day (`CloserPicker`); the handoff stays the HOH Lead's. With
+anyone on the list, the closing expectations are asked of them instead of the HOH Leads.
+**Order of the closing page** (1.18.0, "I hate when early tasks are put at the end of the screen"): `/closing` runs in the order of the night: 1 Cleaning (6-8, plus any
+task due by 8:00), 2 Closing (8-close), 3 Before you leave, with a bar that sticks to the top. Tasks sort by time everywhere (`inTimeOrder()` in `useChecklists.ts`). Never
+put an early task under a later one.
+**Closing position checklists** (1.18.0): `positions.closing`, their own area on Checklists and their own Setup page; done once a night, no parts of the day, shown on the closing page
+under "Keep an eye on". Migration 0041 typed in the store's paper lists for every position (closing parts there, the rest by part of the day).
+**iPad link** (1.18.0): `/tablet` (admins; menu "iPad link", Setup → HOH Kitchen Tablet) shows the team link as a QR code made on the device, never through an outside service.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
@@ -154,9 +166,10 @@ keep it out of people lists (`is_guest` filter in Team accounts, HOH Leads, the 
 it. Leaders sign in from More → Sign in (`/sign-in`, the normal `Login` with a "Back to the app" button); `isGuest`
 in the app context hides account-only things (passkeys, password, sign out, notifications, the passkey nudge).
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
-times, Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
+times, HOH Kitchen Tablet (iPad link), Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
-Daily work (Checklists, Closing Lead page, Closing expectations, Position checklists, Cleaning tasks, Cleaning crew, Waste Log), Scores & points (Shift ratings, Points). Each
+Daily work (Checklists, Position checklists, Cleaning tasks, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead
+page, Closing position checklists), Scores & points (Shift ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
 where the owner would look for it, not on a catch-all page.
@@ -177,7 +190,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0038). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0041). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -250,6 +263,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   isn't known which app that is. In the first admin run one check failed once (a phone on a replaced link wasn't sent
   to the sign-in screen after a synthetic "page shown" event); it passed on every later run and in a separate idle
   test, and the cause was never found. Claude doesn't know the current team link; the owner copies it from Setup.
+- The closing leads list is empty on the live app until the owner adds names (Setup → Closing leads). The paper lists start the shift change at 1:30 PM, the app says 2:00 PM.
 - Closing expectations are written on the live app but off for leads: "What done looks like" and "What happens when it's missed" are Claude's draft
   until the owner confirms them. The owner has set every part's start time; most of the real cleaning tasks and position to-dos are still to come.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).

@@ -95,7 +95,7 @@ interface Req {
 function ToReadCards() {
   const { isKitchen, actorName, canSchedule } = useApp();
   const { items, loading } = useToRead();
-  const { exp, due, done, mine, visible } = useExpectations();
+  const { exp, due, done, mine, visible, signHere, who } = useExpectations();
   const { items: posts, acksFor } = useAnnouncements();
   const count = useAckCount();
   if (loading) return null;
@@ -118,6 +118,13 @@ function ToReadCards() {
           <Icon name="megaphone" size={18} />
           <span className="grow"><strong>Announcements</strong> <span className="muted small">{newest ? `“${up[0].title}”: ${newest.signed} of ${newest.total} HOH Leads have acknowledged${up.length > 1 ? ` · ${up.length} posted` : ''}` : 'Post something for your team to read and acknowledge'}</span></span>
           <Icon name="chevron" size={18} />
+        </Link>
+      )}
+      {due && !signHere && (
+        <Link to="/expectations" className="card card-link ack-card">
+          <span className="todo-icon" aria-hidden="true"><Icon name="moon" size={22} /></span>
+          <span className="grow"><strong>{exp.title}</strong><small>{who ? `${who} is closing and hasn’t read this yet.` : 'For whoever is closing tonight.'}</small></span>
+          <span className="btn btn-primary btn-sm">Read and acknowledge</span>
         </Link>
       )}
       {visible && !due && (
@@ -167,8 +174,9 @@ function ShiftView() {
     const prevH = byKey.get(`${prev.date}|${prev.shift}`);
     const photos = photosFor(h).length;
 
-    const reqs: Req[] = [];
+    const reqs: (Req & { at: string })[] = [];
     if (on.handoff) reqs.push({
+      at: '',
       key: 'rate',
       done: !!prevH?.rated_at,
       icon: 'star',
@@ -178,6 +186,7 @@ function ShiftView() {
     });
     for (const p of progress.filter((x) => x.template.shift === s && x.total > 0 && (on.checklists || x.template.id === closingList))) {
       reqs.push({
+        at: p.template.start_time?.slice(0, 5) ?? settings.day_parts.find((x) => x.key === p.template.part)?.start ?? '',
         key: p.template.id,
         done: p.done === p.total,
         icon: 'check',
@@ -192,17 +201,19 @@ function ShiftView() {
     if (jobs.total) {
       const late = jobs.daily.filter((i) => i.status === 'overdue').length;
       reqs.push({
+        at: onClosing ? settings.cleaning_start : 'x',
         key: 'cleaning',
         done: jobs.left === 0,
         icon: 'broom',
         title: 'Cleaning',
-        sub: jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
+        sub: `${onClosing && jobs.left ? `Starts ${formatClock(settings.cleaning_start)} · ` : ''}` + (jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`),
         to: onClosing ? '/closing?part=cleaning' : `/cleaning?shift=${encodeURIComponent(s)}`,
         pts: pts(pv.cleaning, true),
       });
     }
     if (isClose && wastePhotoRow) {
       reqs.push({
+        at: 'y',
         key: 'waste-photo',
         done: nightPhotos > 0,
         icon: 'trash',
@@ -213,6 +224,7 @@ function ShiftView() {
       });
     }
     if (on.handoff) reqs.push({
+      at: 'z',
       key: 'handoff',
       done: !!h?.submitted_at,
       icon: 'camera',
@@ -221,6 +233,7 @@ function ShiftView() {
       to: `/handoff?shift=${encodeURIComponent(s)}&part=leave`,
       pts: pts(pv.handoff),
     });
+    reqs.sort((a, b) => a.at.localeCompare(b.at)); // earliest first
     const left = reqs.filter((r) => !r.done).length;
     const status = j === current ? 'now' : j < current ? (left ? 'missed' : 'done') : 'later';
     return { s, def, endsAt, lead, reqs, left, status, tone: shiftTone(shiftNames, s) };

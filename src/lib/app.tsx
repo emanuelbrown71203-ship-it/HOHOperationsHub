@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { setPreviewGuard, supabase } from './supabase';
 import { localDate, shiftForTime } from './dates';
-import { DEFAULT_SETTINGS, type AppSettings, type HohLead, type Profile, type Role } from './types';
+import { runsOn } from './days';
+import { DEFAULT_SETTINGS, type AppSettings, type CleaningCrewMember, type HohLead, type Profile, type Role } from './types';
 import type { SectionKey } from './sections';
 import { useRealtime } from './useRealtime';
 import { REFRESH_EVENT } from './refresh';
@@ -27,6 +29,7 @@ interface StoredShift { date: string; autoShift: string; shift: string }
 export type ThemeChoice = 'light' | 'dark' | 'auto';
 
 const LEAD_KEY = 'hoh.shiftLead';
+const CLOSER_KEY = 'hoh.closingLead';
 const PREVIEW_KEY = 'hoh.preview';
 
 /** An admin looking at the app the way another role sees it. Logging is switched off while previewing. */
@@ -106,6 +109,13 @@ interface AppState {
   leads: HohLead[];
   leadId: string | null;
   setLeadId: (id: string | null) => void;
+  /** The hand-picked closing leads (Setup → Closing leads). Empty until an admin adds them: then the HOH Lead closes, as before. */
+  closers: CleaningCrewMember[];
+  /** Who is closing tonight on a shared device: the one picked, or the only one who has this night. */
+  closer: CleaningCrewMember | null;
+  setCloserId: (id: string) => void;
+  /** On the Closing Lead page of a shared device: names and entries are the closing lead's, not the HOH Lead's. */
+  closingMode: boolean;
   /** The name that new entries will be attributed to, or null if a HOH Lead must be chosen first. */
   actorName: string | null;
   /** lead_id to send with inserts (only meaningful on the shared kitchen device). */
@@ -141,6 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [leads, setLeads] = useState<HohLead[]>([]);
+  const [closers, setClosers] = useState<CleaningCrewMember[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [tick, setTick] = useState(0); // re-evaluate time-based shift every minute
@@ -275,7 +286,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadLeads = useCallback(async () => {
     if (!active) return;
     const { data } = await supabase.from('hoh_leads').select('*').eq('active', true).order('sort_order').order('name');
-    setLeads((data as HohLead[]) ?? []);
+    setLeads(((data as HohLead[]) ?? []).filter((l) => !l.closing_only));
+  }, [active]);
+  const loadClosers = useCallback(async () => {
+    if (!active) return;
+    const { data } = await supabase.from('cleaning_crew').select('*').eq('active', true).order('sort_order').order('name');
+    setClosers((data as CleaningCrewMember[]) ?? []);
   }, [active]);
 
   const testDataShown = useRef<boolean | null>(null);
@@ -293,8 +309,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadLeads();
+    loadClosers();
     loadSettings();
-  }, [loadLeads, loadSettings]);
+  }, [loadLeads, loadClosers, loadSettings]);
+  useRealtime(active ? ['cleaning_crew'] : [], loadClosers);
   useRealtime(active ? ['hoh_leads'] : [], loadLeads);
   useRealtime(active ? ['app_settings'] : [], loadSettings);
 
@@ -355,6 +373,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const isKitchen = view?.role === 'kitchen';
+
+  /* ---- who is closing tonight (shared device) ---- */
+  const [storedCloser, setStoredCloser] = useState<{ date: string; id: string } | null>(() => readJson(CLOSER_KEY));
+  const setCloserId = useCallback((id: string) => {
+    const next = { date: today, id };
+    setStoredCloser(next);
+    writeJson(CLOSER_KEY, next);
+  }, [today]);
+  const onTonight = closers.filter((c) => c.days.length > 0 && runsOn(c.days, today));
+  const closer = !isKitchen ? null
+    : (storedCloser?.date === today && closers.find((c) => c.id === storedCloser.id)) || (onTonight.length === 1 ? onTonight[0] : null);
 
   /* ---- the shared device picks up the scheduled HOH Lead by itself ---- */
   // Someone can still tap the HOH Lead chip to change it; that choice sticks for the shift.
@@ -450,6 +479,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     leads,
     leadId,
     setLeadId,
+    closers,
+    closer,
+    setCloserId,
+    closingMode: false,
     actorName,
     actorLeadId: isKitchen ? leadId : null,
     theme,
@@ -485,4 +518,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
       </div>
     </AppContext.Provider>
   );
+}
+
+/**
+ * On a shared device the Closing Lead page belongs to the closing lead, who may not be an HOH Lead: while they're on it (or on a list or the
+ * Waste Log they opened from it), the name at the top and on everything they log is theirs. The handoff stays the HOH Lead's.
+ */
+export function ClosingScope({ children }: { children: ReactNode }) {
+  const app = useApp();
+  const { pathname, state } = useLocation();
+  const { closers, closer, isKitchen, preview, ensureActor, toast } = app;
+  const cameFrom = (state as { from?: { path?: string } } | null)?.from?.path;
+  const on = isKitchen && closers.length > 0 && (pathname === '/closing' || pathname === '/expectations' || (cameFrom === '/closing' && pathname !== '/handoff'));
+  const value: AppState = !on ? app : {
+    ...app,
+    closingMode: true,
+    actorName: closer?.name ?? null,
+    actorLeadId: closer?.lead_id ?? null,
+    myLeadId: closer?.lead_id ?? null,
+    ensureActor: () => {
+      if (preview) return ensureActor();
+      if (closer?.lead_id) return true;
+      toast('Pick who’s closing first (top of the screen).', 'error');
+      return false;
+    },
+  };
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

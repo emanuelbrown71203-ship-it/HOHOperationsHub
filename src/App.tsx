@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useApp } from './lib/app';
+import { ClosingScope, useApp } from './lib/app';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Pending from './pages/Pending';
@@ -23,6 +23,7 @@ import Kitchen from './pages/Kitchen';
 import Cleaning from './pages/Cleaning';
 import Closing from './pages/Closing';
 import Leaderboard from './pages/Leaderboard';
+import Tablet from './pages/Tablet';
 import Account from './pages/Account';
 import ResetPassword from './pages/ResetPassword';
 import SectionGate from './components/SectionGate';
@@ -42,7 +43,7 @@ export default function App() {
   if (isGuest && pathname === '/sign-in') return <Login onBack={() => navigate('/')} />;
 
   return (
-    <Layout>
+    <ClosingScope><Layout>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/checklists" element={<SectionGate section="checklists"><Checklists /></SectionGate>} />
@@ -67,9 +68,10 @@ export default function App() {
         <Route path="/scores" element={canViewScores ? <Scores /> : <Navigate to="/" replace />} />
         <Route path="/scores/:id" element={canViewScores ? <LeadScore /> : <Navigate to="/" replace />} />
         <Route path="/setup" element={isAdmin ? <Setup /> : <Navigate to="/" replace />} />
+        <Route path="/tablet" element={isAdmin ? <Tablet /> : <Navigate to="/" replace />} />
         <Route path="/account" element={<Account />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </Layout>
+    </Layout></ClosingScope>
   );
 }

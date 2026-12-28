@@ -12,9 +12,9 @@ import { useConfirm } from './Confirm';
 
 /**
  * The typed to-do list of one position, under the parts of the day. A to-do in a part of the day is done once that day, whichever shift
- * did it; one without a part starts fresh every shift.
+ * did it; one without a part starts fresh every shift. On a closing position there are no parts: every to-do is done once a night.
  */
-export default function PositionTodo({ tasks, subtasks }: { tasks: PositionTask[]; subtasks: PositionTask[] }) {
+export default function PositionTodo({ tasks, subtasks, closing = false }: { tasks: PositionTask[]; subtasks: PositionTask[]; closing?: boolean }) {
   const { today, shift, settings, ensureActor, actorName, actorLeadId, toast, session, isManager } = useApp();
   const confirm = useConfirm();
   const [rows, setRows] = useState<PositionCheck[]>([]);
@@ -35,6 +35,7 @@ export default function PositionTodo({ tasks, subtasks }: { tasks: PositionTask[
   const placedKeys = new Set(settings.day_parts.map((p) => p.key));
   // A subtask goes by the part of the day its big task is in.
   const inPart = (t: PositionTask) => {
+    if (closing) return true;
     const part = t.parent_id ? tasks.find((x) => x.id === t.parent_id)?.part : t.part;
     return !!part && placedKeys.has(part);
   };
@@ -81,13 +82,13 @@ export default function PositionTodo({ tasks, subtasks }: { tasks: PositionTask[
   }
 
   const done = tasks.filter((t) => checks.has(t.id)).length;
-  const groups = byPart(tasks, settings.day_parts);
+  const groups = closing ? [{ part: null, tasks }] : byPart(tasks, settings.day_parts);
   const placed = groups.some((g) => g.part);
   return (
     <section className="stack">
       <div>
         <h2 className="section-title"><Icon name="check" size={16} /> To-do list</h2>
-        <p className="muted small">{WEEKDAYS[dayOf(today)]}{placed ? '' : ` ${shift}`} · {loading ? 'Loading…' : done === tasks.length ? 'All done!' : `${done} of ${tasks.length} done`} · starts fresh every {placed ? 'day' : 'shift'}</p>
+        <p className="muted small">{WEEKDAYS[dayOf(today)]}{closing ? ' closing' : placed ? '' : ` ${shift}`} · {loading ? 'Loading…' : done === tasks.length ? 'All done!' : `${done} of ${tasks.length} done`} · starts fresh every {closing ? 'night' : placed ? 'day' : 'shift'}</p>
       </div>
       {groups.map((g) => {
         const left = g.tasks.filter((t) => !checks.has(t.id)).length;

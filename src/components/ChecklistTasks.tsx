@@ -138,7 +138,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
             const heading = h && (
               <li key={`h-${item.id}`} className={`check-group ${late ? 'late' : ''} ${h.time ? '' : 'anytime'}`}>
                 <Icon name="clock" size={15} />
-                <span>{h.time ? `By ${formatClock(h.time)}` : 'Any time this shift'}</span>
+                <span>{h.time ? `By ${formatClock(h.time)}` : 'No set time'}</span>
                 <small>{h.left === 0 ? 'Done' : late ? `Late · ${h.left} left` : `${h.count} task${h.count === 1 ? '' : 's'}`}</small>
               </li>
             );

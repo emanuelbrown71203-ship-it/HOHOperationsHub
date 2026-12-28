@@ -51,7 +51,7 @@ export function useScores() {
     const [r, s, l] = await Promise.all([
       supabase.from('lead_rating_history').select('*').order('shift_date', { ascending: false }).limit(5000),
       supabase.from('shift_handoffs').select('id,shift_date,shift,lead_id,lead_name,submitted_at').not('lead_id', 'is', null).limit(5000),
-      supabase.from('hoh_leads').select('*').order('sort_order').order('name'),
+      supabase.from('hoh_leads').select('*').eq('closing_only', false).order('sort_order').order('name'),
     ]);
     setRecords(((r.data as RatingRecord[]) ?? []).map((x) => ({ ...x, rating: Number(x.rating), score: Number(x.score ?? x.rating), photo_count: Number(x.photo_count) })));
     setShifts((s.data as LedShift[]) ?? []);

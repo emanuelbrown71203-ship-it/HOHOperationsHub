@@ -10,7 +10,7 @@ export const ackBy = (a: LeadAcknowledgment, lead: Pick<HohLead, 'id' | 'profile
 
 /** Announcements, newest first, and who has acknowledged each one. */
 export function useAnnouncements() {
-  const { profile, isKitchen, leads, actorLeadId, myLeadId, sectionOn } = useApp();
+  const { profile, isKitchen, leads, actorLeadId, myLeadId, closingMode, sectionOn } = useApp();
   const [items, setItems] = useState<Announcement[]>([]);
   const [acks, setAcks] = useState<LeadAcknowledgment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,11 +30,14 @@ export function useAnnouncements() {
   useRealtime(['announcements', 'lead_acknowledgments'], load);
 
   const acksFor = (a: Announcement) => acks.filter((x) => x.announcement_id === a.id && x.version === a.version);
-  const me = leads.find((l) => l.id === (isKitchen ? actorLeadId : myLeadId));
+  const meId = isKitchen ? actorLeadId : myLeadId;
+  const lead = leads.find((l) => l.id === meId);
+  // A closing lead who isn't an HOH Lead is asked what the team is asked.
+  const me = lead ?? (closingMode && meId ? { id: meId, profile_id: null } : undefined);
   const mine = (a: Announcement) => acksFor(a).find((x) => (me ? ackBy(x, me) : !isKitchen && x.user_id === profile?.id));
-  const isLead = isKitchen || profile?.role === 'lead' || !!myLeadId;
+  const isLead = closingMode ? !!lead : isKitchen || profile?.role === 'lead' || !!myLeadId;
   /** Directors and admins who don't lead shifts post announcements; they aren't asked to acknowledge them. */
-  const forMe = (a: Announcement) => sectionOn('announcements') && a.active && (isLead || (a.audience === 'team' && profile?.role === 'team_member'));
+  const forMe = (a: Announcement) => sectionOn('announcements') && a.active && (isLead || (a.audience === 'team' && (closingMode ? !!me : profile?.role === 'team_member')));
   const due = loading ? [] : items.filter((a) => forMe(a) && !mine(a)).reverse(); // oldest first, so they read in order
   return { items, acksFor, mine, forMe, due, loading, reload: load };
 }
@@ -56,7 +59,7 @@ export function useToRead() {
   const ann = useAnnouncements();
   const [busy, setBusy] = useState(false);
   const items: ToRead[] = [
-    ...(exp.due ? [{ key: 'expectations', title: exp.exp.title, parts: exp.exp.sections.filter((s) => s.body.trim()), button: 'I’ve read this and I’ll do it' }] : []),
+    ...(exp.due && exp.signHere ? [{ key: 'expectations', title: exp.exp.title, parts: exp.exp.sections.filter((s) => s.body.trim()), button: 'I’ve read this and I’ll do it' }] : []),
     ...ann.due.map((a) => ({ key: a.id, title: a.title, from: a.created_by_name, parts: [{ body: a.body }], button: 'I’ve read this', announcement: a })),
   ];
   async function acknowledge(item: ToRead) {

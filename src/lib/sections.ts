@@ -18,7 +18,7 @@ export interface SectionDef {
 export const SECTIONS: SectionDef[] = [
   { key: 'announcements', label: 'Announcements', hint: 'What directors post for the team to read and acknowledge, and its pop-up', icon: 'megaphone' },
   { key: 'checklists', label: 'Checklists', hint: 'The Checklists page, position checklists, and the checklist rows on Home', icon: 'check' },
-  { key: 'closing', label: 'Closing Lead', hint: 'The closing lead’s checklist, tonight’s cleaning and closing expectations, all on one page', icon: 'moon' },
+  { key: 'closing', label: 'Closing Lead', hint: 'The closing lead’s night in order: cleaning, closing, and what’s left before leaving', icon: 'moon' },
   { key: 'cleaning', label: 'Cleaning Hub', hint: 'The separate page with all the kitchen’s cleaning by area, for every shift. With it off, tonight’s cleaning still shows on the Closing Lead page and on the checklists', icon: 'broom' },
   { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift, and their rows on Home', icon: 'swap' },
   { key: 'issues', label: 'Equipment & Supplies', hint: 'Posting something broken or needed, and its card on Home', icon: 'wrench' },

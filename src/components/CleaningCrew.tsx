@@ -35,13 +35,13 @@ export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
   const { settings: s } = useApp();
   const week = WEEK.map((d) => ({ d, names: crew.filter((c) => c.days.includes(d)).map((c) => c.name) })).filter((x) => x.names.length);
   return (
-    <Fold title="Cleaning crew" summary="Who, when and what’s expected">
+    <Fold title="Closing leads" summary="Who, when and what’s expected">
       <div className="stack-sm">
         {week.length > 0 && (
           <ul className="crew-week">{week.map(({ d, names }) => <li key={d}><strong>{WEEKDAYS[d]}</strong> <span>{names.join(', ')}</span></li>)}</ul>
         )}
-        <p><strong>When:</strong> cleaning from {blockLabel(s, 1)}. {blockLabel(s, 2)} is the main focus.</p>
-        {s.cleaning_expectations.trim() && <p className="clean-instructions"><strong>What’s expected.</strong> {s.cleaning_expectations}</p>}
+        <p><strong>When:</strong> cleaning from {blockLabel(s, 1)}, then closing from {blockLabel(s, 2)}.</p>
+        {s.cleaning_expectations.trim() && <p className="clean-instructions"><strong>What’s expected with the cleaning.</strong> {s.cleaning_expectations}</p>}
         {s.cleaning_consequences.trim() && <p className="clean-instructions"><strong>If it doesn’t get done.</strong> {s.cleaning_consequences}</p>}
       </div>
     </Fold>
@@ -71,7 +71,7 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
   return (
     <section className="card">
       <div className="row-between wrap">
-        <h2>Cleaning crew record</h2>
+        <h2>Closing leads’ cleaning record</h2>
         <div className="chips" role="group" aria-label="How far back">
           {[[1, 'Last 7 days'], [4, 'Last 4 weeks']].map(([w, label]) => (
             <button key={w} type="button" className={`chip ${weeks === w ? 'on' : ''}`} aria-pressed={weeks === w} onClick={() => setWeeks(w as number)}>{label}</button>

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { formatDay } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
 import { onShift, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
+import BackLink from '../components/BackLink';
 import Icon from '../components/Icon';
 import Fold from '../components/Fold';
 import Ring from '../components/Ring';
@@ -18,7 +19,6 @@ export default function Cleaning() {
   const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
   // Came here from a checklist: a way back, and the task that was tapped.
-  const from = (useLocation().state as { from?: { path: string; name: string } } | null)?.from;
   const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
@@ -60,7 +60,7 @@ export default function Cleaning() {
 
   return (
     <div className="page narrow sec-cleaning">
-      {from && <Link to={from.path} className="back-link"><Icon name="back" /> Back to {from.name}</Link>}
+      <BackLink />
       <div className="page-head">
         <div className="page-title">
           <span className="page-icon"><Icon name="broom" size={22} /></span>
