@@ -9,6 +9,7 @@ import { removeFiles, uploadFile } from '../lib/files';
 import { shiftTone } from '../lib/tone';
 import { useSchedule } from '../lib/useSchedule';
 import type { HandoffPhoto, ShiftHandoff, ShiftRating } from '../lib/types';
+import { ClosedToday } from '../components/ClosedToday';
 import Icon from '../components/Icon';
 import Stars, { RATING_WORDS } from '../components/Stars';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
@@ -57,7 +58,7 @@ export function useHandoffs(today: string) {
 }
 
 export default function Handoff() {
-  const { today, shift: nowShift, shiftNames, settings, leads } = useApp();
+  const { today, closedToday, shift: nowShift, shiftNames, settings, leads } = useApp();
   // Home links to one shift's card; without that, the page is about the shift running now.
   const [params] = useSearchParams();
   const asked = params.get('shift');
@@ -91,18 +92,19 @@ export default function Handoff() {
         <div className="spinner" />
       ) : (
         <>
-          {timing !== 'now' && (
+          {closedToday && <ClosedToday />}
+          {!closedToday && timing !== 'now' && (
             <div className="banner banner-info other-shift">
               <Icon name="clock" />
               <span>This is the <strong>{shiftName({ date: today, shift })}</strong> shift’s page. It’s the {nowShift} shift right now.</span>
               <Link to="/handoff" className="btn btn-ghost btn-sm">Go to {nowShift}</Link>
             </div>
           )}
-          <Relay prev={prev} mine={{ date: today, shift }} next={next} leadOf={leadOf} yours={timing === 'now'} />
+          {!closedToday && <><Relay prev={prev} mine={{ date: today, shift }} next={next} leadOf={leadOf} yours={timing === 'now'} />
           <RateCard key={`rate-${prev.date}-${prev.shift}`} date={prev.date} shift={prev.shift} from={{ date: today, shift }} handoff={prevHandoff} rating={ratingFor(prevHandoff)} photos={photosFor(prevHandoff)} onSaved={reload} />
           <div ref={leaveRef} className="scroll-target">
             <LeaveCard key={`leave-${shift}`} date={today} shift={shift} next={next} timing={timing} lead={leadOf({ date: today, shift })} handoff={mine} photos={photosFor(mine)} onSaved={reload} />
-          </div>
+          </div></>}
 
           <section className="stack">
             <h2 className="section-title">Earlier shifts</h2>

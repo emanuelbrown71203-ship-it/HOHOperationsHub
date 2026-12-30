@@ -5,6 +5,7 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
 import { addDays, formatDay } from '../lib/dates';
 import type { CoachingNote } from '../lib/types';
+import { orOpenDay } from '../lib/handoff';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
@@ -108,7 +109,7 @@ const FOLLOW_UPS: [string, number | null][] = [['No follow-up', null], ['In 1 we
 
 /** Write (or edit) a coaching note. */
 export function NoteForm({ existing, initialLeadId, onSaved, bare }: { existing?: CoachingNote; initialLeadId?: string | null; onSaved: () => void; bare?: boolean }) {
-  const { today, leads, toast } = useApp();
+  const { today, leads, settings, toast } = useApp();
   const [leadId, setLeadId] = useState<string | null>(existing ? existing.lead_id : initialLeadId ?? null);
   const [other, setOther] = useState(existing && !existing.lead_id ? existing.subject_name : '');
   const [someone, setSomeone] = useState(!!existing && !existing.lead_id);
@@ -171,10 +172,10 @@ export function NoteForm({ existing, initialLeadId, onSaved, bare }: { existing?
         <span>Follow up</span>
         <div className="chips">
           {FOLLOW_UPS.map(([label, days]) => {
-            const value = days === null ? '' : addDays(today, days);
+            const value = days === null ? '' : orOpenDay(addDays(today, days), 1, settings.closed_days);
             return <button key={label} type="button" className={`chip ${followUp === value ? 'on' : ''}`} onClick={() => setFollowUp(value)}>{label}</button>;
           })}
-          <input type="date" className="date-chip" value={followUp} min={today} onChange={(e) => setFollowUp(e.target.value)} aria-label="Follow-up date" />
+          <input type="date" className="date-chip" value={followUp} min={today} onChange={(e) => setFollowUp(e.target.value && orOpenDay(e.target.value, 1, settings.closed_days))} aria-label="Follow-up date" />
         </div>
       </div>
       {lead && (lead.profile_id ? (

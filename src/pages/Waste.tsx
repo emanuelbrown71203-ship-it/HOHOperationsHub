@@ -317,7 +317,7 @@ export default function Waste() {
           </div>
 
           <section className="card">
-            <h2>Summary · {rangeTitle(range.key)}</h2>
+            <h2>Summary · {rangeTitle(range.key, range.yesterday)}</h2>
             {totals.items.length === 0 ? (
               <p className="muted">No waste logged.</p>
             ) : (

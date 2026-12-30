@@ -21,7 +21,7 @@ import { useKitchenRequests } from '../pages/Notes';
 import { onShift, tonight, useCleaning } from '../lib/useCleaning';
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isKitchen, isGuest, closingMode, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, sectionOn, offForTeam } = useApp();
+  const { isKitchen, isGuest, closingMode, actorName, shift, setShift, shiftNames, isAdmin, canSchedule, profile, settings, canViewScores, today, closedToday, sectionOn, offForTeam } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
@@ -34,7 +34,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const badges: Record<string, number> = { '/closing': closingNow ? cleaningLeft : 0, '/cleaning': sectionOn('cleaning') && !closingNow ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests, '/announcements': actorName ? reads.items.length : 0 };
   const [pickerOpen, setPickerOpen] = useState(false);
   const openPicker = useCallback(() => setPickerOpen(true), []);
-  const needsLead = isKitchen && !actorName;
+  const needsLead = isKitchen && !actorName && !closedToday;
 
   const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name };
   const groups = navGroups(ctx);

@@ -1,3 +1,4 @@
+import { isClosed } from './handoff';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
@@ -75,11 +76,18 @@ export function useCleaning(today: string) {
   useRealtime(['cleaning_tasks', 'cleaning_logs', 'cleaning_crew'], load);
 
   // With a cleaning crew, every finished job needs a picture (Setup → Cleaning crew).
+  const closed = settings.closed_days;
   const byArea = settings.cleaning_split === 'area';
   const crewPhoto = settings.cleaning_crew_photo && crew.length > 0;
   const items = useMemo<CleanItem[]>(
-    () =>
-      tasks.filter((t) => t.active).map((raw) => {
+    () => {
+      // Nothing is due on a day the store is closed: it waits for the next open one.
+      const firstDay = (from: string, ok: (d: string) => boolean) => {
+        let d = from;
+        for (let i = 0; i < 14 && (isClosed(d, closed) || !ok(d)); i++) d = addDays(d, 1);
+        return d;
+      };
+      return tasks.filter((t) => t.active).map((raw) => {
         const task = { ...raw, shift: owner ?? raw.shift, requires_photo: raw.requires_photo || crewPhoto };
         const mine = logs.filter((l) => l.task_id === task.id && l.done_on <= today);
         const todayLog = mine.find((l) => l.done_on === today);
@@ -87,32 +95,31 @@ export function useCleaning(today: string) {
         if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0 };
         if (task.monthly) {
           const doneThisMonth = !!last && last.done_on.slice(0, 7) === today.slice(0, 7);
-          return { task, status: doneThisMonth ? 'later' : 'choose', last, dueOn: doneThisMonth ? firstOfNextMonth(today) : today, overdueDays: 0 };
+          return { task, status: doneThisMonth || isClosed(today, closed) ? 'later' : 'choose', last, dueOn: doneThisMonth ? firstDay(firstOfNextMonth(today), () => true) : firstDay(today, () => true), overdueDays: 0 };
         }
         if (task.days?.length) {
           // Certain days of the week: due on those days only, or on the first of them once it has come around again.
           let next = today;
           if (last && task.every_days > 7) next = [today, addDays(last.done_on, task.every_days)].sort()[1];
-          while (!runsOn(task.days, next)) next = addDays(next, 1);
+          next = firstDay(next, (d) => runsOn(task.days, d));
           return { task, status: next === today ? 'due' : 'later', last, dueOn: next, overdueDays: 0 };
         }
         // By area, a task waits for its person's first night on or after the day it's due (an every-day task can't wait).
         const nights = byArea && task.every_days > 1 ? crew.find((c) => c.id === task.crew_id)?.days : undefined;
-        const onTheirNight = (d: string) => {
-          while (!runsOn(nights, d)) d = addDays(d, 1);
-          return d;
-        };
+        const onTheirNight = (d: string) => firstDay(d, (x) => runsOn(nights, x));
         if (!last) {
           const first = onTheirNight(today);
           return { task, status: first === today ? 'due' : 'later', last, dueOn: first, overdueDays: 0 };
         }
         const next = onTheirNight(addDays(last.done_on, task.every_days));
+        if (isClosed(today, closed)) return { task, status: 'later', last, dueOn: firstDay(today, () => true), overdueDays: 0 };
         if (next > today) return { task, status: 'later', last, dueOn: next, overdueDays: 0 };
         const late = dayDiff(next, today);
         // A daily job is simply due today; missing yesterday isn't something to act on now.
         return { task, status: late > 0 && task.every_days > 1 ? 'overdue' : 'due', last, dueOn: today, overdueDays: task.every_days > 1 ? late : 0 };
-      }),
-    [tasks, logs, today, owner, crew, crewPhoto, byArea],
+      });
+    },
+    [tasks, logs, today, owner, crew, crewPhoto, byArea, closed],
   );
 
   return { tasks, logs, items, crew, loading, reload: load };

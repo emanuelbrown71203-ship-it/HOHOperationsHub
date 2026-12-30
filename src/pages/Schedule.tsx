@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { addDays, formatDay, weekStart } from '../lib/dates';
+import { isClosed, openWeek, orOpenDay } from '../lib/handoff';
 import { useSchedule } from '../lib/useSchedule';
 import { shiftTone } from '../lib/tone';
 import Icon from '../components/Icon';
@@ -10,11 +11,15 @@ import Modal from '../components/Modal';
 const ADD = '__add__';
 
 export default function Schedule() {
-  const { today, shift, shiftNames, leads, canSchedule, myLeadId, toast } = useApp();
-  const [week, setWeek] = useState(() => weekStart(today));
-  const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const end = days[6];
-  const { entries, entryFor, loading, reload } = useSchedule(addDays(week, -7), end);
+  const { today, shift, shiftNames, leads, canSchedule, myLeadId, settings, toast } = useApp();
+  // On a closed day at the end of the week, the week to plan is the next one.
+  const [week, setWeek] = useState(() => weekStart(orOpenDay(today, 1, settings.closed_days)));
+  const { entries: loaded, entryFor, loading, reload } = useSchedule(addDays(week, -7), addDays(week, 6));
+  // Days the store is closed (Setup → Store name & shift times) are left out.
+  const entries = loaded.filter((e) => !isClosed(e.shift_date, settings.closed_days));
+  const days = openWeek(week, settings.closed_days);
+  const first = days[0];
+  const end = days[days.length - 1];
   const [adding, setAdding] = useState<{ date: string; shift: string } | null>(null);
 
   const nameOf = (id: string) => leads.find((l) => l.id === id)?.name ?? 'Removed lead';
@@ -54,7 +59,7 @@ export default function Schedule() {
         <div className="week-nav">
           <button className="icon-btn" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week"><Icon name="back" /></button>
           <span className="week-label">
-            <strong>{formatDay(week).replace(/^\w+, /, '')} – {formatDay(end).replace(/^\w+, /, '')}</strong>
+            <strong>{formatDay(first).replace(/^\w+, /, '')} – {formatDay(end).replace(/^\w+, /, '')}</strong>
             <small>{week === weekStart(today) ? 'This week' : week === addDays(weekStart(today), 7) ? 'Next week' : week < today ? 'Past week' : 'Upcoming'}</small>
           </span>
           <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><Icon name="chevron" /></button>

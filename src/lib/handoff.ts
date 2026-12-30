@@ -14,11 +14,17 @@ const dow = (date: string) => {
 export const isClosed = (date: string, closedDays: number[] = []) => closedDays.includes(dow(date));
 
 /** The nearest open day before (-1) or after (+1) `date`. */
-function openDay(date: string, step: 1 | -1, closedDays: number[] = []): string {
+export function openDay(date: string, step: 1 | -1, closedDays: number[] = []): string {
   let d = addDays(date, step);
   for (let i = 0; i < 6 && isClosed(d, closedDays); i++) d = addDays(d, step);
   return d;
 }
+
+/** `date` itself when the store is open, otherwise the nearest open day before (-1) or after (+1) it. */
+export const orOpenDay = (date: string, step: 1 | -1, closedDays: number[] = []) => (isClosed(date, closedDays) ? openDay(date, step, closedDays) : date);
+
+/** The open days of the week that starts on `monday`. */
+export const openWeek = (monday: string, closedDays: number[] = []) => Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => !isClosed(d, closedDays));
 
 /** The shift that came right before `shift` on `date` (the first shift's previous shift is the last open night's). */
 export function previousShift(date: string, shift: string, shiftNames: string[], closedDays: number[] = []): ShiftRef {

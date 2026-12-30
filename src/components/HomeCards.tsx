@@ -2,16 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
-import { addDays, formatDay, timeAgo, weekStart } from '../lib/dates';
+import { formatDay, timeAgo, weekStart } from '../lib/dates';
 import type { Shoutout, WeeklyFocus } from '../lib/types';
 import Icon from './Icon';
+import { openWeek } from '../lib/handoff';
 import Modal from './Modal';
 import { useConfirm } from './Confirm';
 
 /* ---------------- Focus of the week ---------------- */
 export function FocusCard() {
-  const { today, isManager, toast } = useApp();
+  const { today, settings, isManager, toast } = useApp();
   const week = weekStart(today);
+  const open = openWeek(week, settings.closed_days);
   const [focus, setFocus] = useState<WeeklyFocus | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -45,7 +47,7 @@ export function FocusCard() {
     <section className="focus-card">
       <div className="focus-head">
         <span className="focus-badge"><Icon name="target" size={18} /> Focus of the week</span>
-        <span className="focus-week">Week of {formatDay(week)} – {formatDay(addDays(week, 6))}</span>
+        <span className="focus-week">Week of {formatDay(open[0])} – {formatDay(open[open.length - 1])}</span>
       </div>
       {editing ? (
         <div className="focus-edit">

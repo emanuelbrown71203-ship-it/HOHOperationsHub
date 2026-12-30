@@ -6,6 +6,7 @@ import { formatTime } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
 import type { PositionCheck, PositionTask } from '../lib/types';
 import { byPart } from '../lib/usePositions';
+import { ClosedToday } from './ClosedToday';
 import Icon from './Icon';
 import PartTimes from './PartTimes';
 import SubTasks from './SubTasks';
@@ -16,7 +17,7 @@ import { useConfirm } from './Confirm';
  * did it; one without a part starts fresh every shift. On a closing position there are no parts: every to-do is done once a night.
  */
 export default function PositionTodo({ tasks, subtasks, closing = false }: { tasks: PositionTask[]; subtasks: PositionTask[]; closing?: boolean }) {
-  const { today, shift, settings, ensureActor, actorName, actorLeadId, toast, session, isManager } = useApp();
+  const { today, closedToday, shift, settings, ensureActor, actorName, actorLeadId, toast, session, isManager } = useApp();
   const confirm = useConfirm();
   const [rows, setRows] = useState<PositionCheck[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,6 +86,7 @@ export default function PositionTodo({ tasks, subtasks, closing = false }: { tas
   const done = tasks.filter((t) => checks.has(t.id)).length;
   const groups = closing ? [{ part: null, tasks }] : byPart(tasks, settings.day_parts);
   const placed = groups.some((g) => g.part);
+  if (closedToday) return <ClosedToday />;
   return (
     <section className="stack">
       <div>

@@ -8,6 +8,8 @@ import { tonight } from '../lib/useCleaning';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import BackLink from '../components/BackLink';
+import { ClosedToday } from '../components/ClosedToday';
+import { isClosed } from '../lib/handoff';
 import Icon from '../components/Icon';
 
 export default function ChecklistDetail() {
@@ -20,6 +22,18 @@ export default function ChecklistDetail() {
   const p = progress.find((x) => x.template.id === id);
 
   if (loading) return <div className="page sec-checklists"><div className="spinner" /></div>;
+  if (isClosed(date, settings.closed_days)) {
+    return (
+      <div className="page narrow sec-checklists">
+        <BackLink to="/checklists" name="Checklists" />
+        <div className="page-head">
+          <h1>{p?.template.name ?? otherDays.find((t) => t.id === id)?.name ?? 'Checklist'}</h1>
+          <DateNav date={date} today={today} onChange={(d) => setParams({ date: d }, { replace: true })} />
+        </div>
+        <ClosedToday />
+      </div>
+    );
+  }
   if (!p) {
     const other = otherDays.find((t) => t.id === id);
     if (other) {

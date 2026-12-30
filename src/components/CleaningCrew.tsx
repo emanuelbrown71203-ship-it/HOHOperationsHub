@@ -33,7 +33,7 @@ export function useCleaningPeople(date: string, crew: CleaningCrewMember[]) {
 /** The two parts of the night, what's expected, and what happens otherwise. */
 export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
   const { settings: s } = useApp();
-  const week = WEEK.map((d) => ({ d, names: crew.filter((c) => c.days.includes(d)).map((c) => c.name) })).filter((x) => x.names.length);
+  const week = WEEK.filter((d) => !s.closed_days.includes(d)).map((d) => ({ d, names: crew.filter((c) => c.days.includes(d)).map((c) => c.name) })).filter((x) => x.names.length);
   return (
     <Fold title="Closing leads" summary="Who, when and what’s expected">
       <div className="stack-sm">

@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (!cfg?.vapid_private) return json({ error: 'Notifications are not set up for this store yet.' }, 500);
     webpush.setVapidDetails(APP_URL, cfg.vapid_public, cfg.vapid_private);
 
-    const { data: settings } = await admin.from('app_settings').select('notifications_enabled, timezone, shifts, notify_kinds, close_time, scores_visibility, hidden_sections').eq('id', 1).single();
+    const { data: settings } = await admin.from('app_settings').select('notifications_enabled, timezone, shifts, notify_kinds, close_time, closed_days, scores_visibility, hidden_sections').eq('id', 1).single();
     const enabled = !!settings?.notifications_enabled;
     const kinds = (settings?.notify_kinds ?? {}) as Record<string, boolean>;
     // A lead shouldn't be pinged about a part of the app they can't open yet.
@@ -106,6 +106,8 @@ Deno.serve(async (req) => {
             since += 1440; // it ended yesterday (for shifts that run past midnight)
             date = addDays(now.date, -1);
           }
+          // Days the store is closed have no shifts to hand off.
+          if (((settings!.closed_days ?? []) as number[]).includes(new Date(`${date}T12:00:00Z`).getUTCDay())) continue;
           if (since < HANDOFF_GRACE || since > HANDOFF_GRACE + 60) continue;
           const { data: h } = await admin.from('shift_handoffs').select('lead_id, submitted_at').eq('shift_date', date).eq('shift', s.name).maybeSingle();
           if (h?.submitted_at) continue;

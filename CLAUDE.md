@@ -130,6 +130,10 @@ under "Keep an eye on". Migration 0041 typed in the store's paper lists for ever
 **Closing leads and HOH Leads are two different things** (1.18.1, the owner's words): the schedule, the ratings and the handoff are the HOH Lead's; say "HOH Lead Schedule" and "HOH Lead
 Scores" on screen. The Closing Lead page leaves the handoff out (`closing_page.hide` starts with `handoff`; switch in Setup → Closing Lead page).
 **Prep time** (1.18.1, "shift change is at 2 but you start prepping at 1"): `day_parts[].prep`, set next to the start time in Setup → Checklists, shown first by `PartTimes`.
+**Closed days are out of the whole app** (1.18.2, "Everything involving Sunday should be out of the app because we don't open on Sundays"): never hard-code Sunday; everything follows
+`app_settings.closed_days` (Setup → Store name & shift times). Any screen that lists, picks or steps through days uses the helpers in `src/lib/handoff.ts` (`isClosed`, `openDay`, `orOpenDay`, `openWeek`).
+On a closed day `closedToday` (app context) swaps Home's shift cards, Checklists, Closing Lead, Cleaning Hub, Handoff and position to-dos for `ClosedToday`, nobody is asked who's leading, and no cleaning is due.
+Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).

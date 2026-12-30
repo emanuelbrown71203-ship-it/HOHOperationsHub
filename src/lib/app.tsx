@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import { setPreviewGuard, supabase } from './supabase';
 import { localDate, shiftForTime } from './dates';
 import { runsOn } from './days';
+import { isClosed } from './handoff';
 import { DEFAULT_SETTINGS, type AppSettings, type CleaningCrewMember, type HohLead, type Profile, type Role } from './types';
 import type { SectionKey } from './sections';
 import { useRealtime } from './useRealtime';
@@ -103,6 +104,8 @@ interface AppState {
   shiftNames: string[];
 
   today: string;
+  /** The store is closed today (Setup → Store name & shift times). */
+  closedToday: boolean;
   shift: string;
   setShift: (s: string) => void;
 
@@ -418,16 +421,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /* ---- record the HOH Lead for this shift (shared device) ---- */
   // Ratings of this shift are credited to the lead recorded here.
+  const closed = isClosed(today, settings.closed_days);
   const recorded = useRef<string | null>(null);
   useEffect(() => {
-    if (!isKitchen || !leadId || preview) return; // never record a HOH Lead from a preview
+    if (!isKitchen || !leadId || preview || closed) return; // never record a HOH Lead from a preview, or for a day the store is closed
     const key = `${today}|${shift}|${leadId}`;
     if (recorded.current === key) return;
     recorded.current = key;
     supabase.rpc('set_shift_lead', { p_date: today, p_shift: shift, p_lead_id: leadId }).then(({ error }) => {
       if (error) toastRef.current(error.message, 'error');
     });
-  }, [isKitchen, leadId, today, shift, preview]);
+  }, [isKitchen, leadId, today, shift, preview, closed]);
 
   /* ---- toasts ---- */
   const toastId = useRef(0);
@@ -474,6 +478,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     settings,
     shiftNames,
     today,
+    closedToday: closed,
     shift,
     setShift,
     leads,

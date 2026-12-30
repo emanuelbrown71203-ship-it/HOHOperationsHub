@@ -6,7 +6,8 @@ import { startOf, useChecklists } from '../lib/useChecklists';
 import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
 import { daysLabel } from '../lib/days';
 import { shiftTone } from '../lib/tone';
-import { isClosed, nextShift, previousShift, shiftName, shiftWhen } from '../lib/handoff';
+import { ClosedToday } from '../components/ClosedToday';
+import { isClosed, nextShift, openDay, previousShift, shiftName, shiftWhen } from '../lib/handoff';
 import { useSchedule } from '../lib/useSchedule';
 import { fmtAvg, statsFor, streakFor, useScores } from '../lib/useScores';
 import Icon, { type IconName } from '../components/Icon';
@@ -93,7 +94,7 @@ interface Req {
 
 /** What still has to be read and acknowledged; then, a slim line to read it again or, for directors, to see who has. */
 function ToReadCards() {
-  const { isKitchen, actorName, canSchedule } = useApp();
+  const { isKitchen, actorName, canSchedule, closedToday } = useApp();
   const { items, loading } = useToRead();
   const { exp, due, done, mine, visible, signHere, who } = useExpectations();
   const { items: posts, acksFor } = useAnnouncements();
@@ -120,7 +121,7 @@ function ToReadCards() {
           <Icon name="chevron" size={18} />
         </Link>
       )}
-      {due && !signHere && (
+      {due && !signHere && !closedToday && (
         <Link to="/expectations" className="card card-link ack-card">
           <span className="todo-icon" aria-hidden="true"><Icon name="moon" size={22} /></span>
           <span className="grow"><strong>{exp.title}</strong><small>{who ? `${who} is closing and hasn’t read this yet.` : 'For whoever is closing tonight.'}</small></span>
@@ -139,7 +140,7 @@ function ToReadCards() {
 }
 
 function ShiftView() {
-  const { today, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
+  const { today, closedToday, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
   const { progress, loading: loadingLists } = useChecklists(today);
   const { open: requests } = useKitchenRequests();
   const { byKey, photosFor, loading: loadingHandoffs } = useHandoffs(today);
@@ -161,7 +162,7 @@ function ShiftView() {
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
   const sorted = [...settings.shifts].sort((a, b) => a.start.localeCompare(b.start));
 
-  const cards = shiftNames.map((s, j) => {
+  const cards = closedToday ? [] : shiftNames.map((s, j) => {
     const def = sorted.find((x) => x.name === s);
     const after = sorted[sorted.findIndex((x) => x.name === s) + 1];
     const endsAt = after ? after.start : settings.close_time;
@@ -239,7 +240,7 @@ function ShiftView() {
     return { s, def, endsAt, lead, reqs, left, status, tone: shiftTone(shiftNames, s) };
   });
 
-  const anyShift = on.checklists ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
+  const anyShift = on.checklists && !closedToday ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
   const anyJobs = tonight(on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift)) : [], settings.cleaning_monthly_per_night);
 
   // Celebrate when the current shift's whole list gets cleared while the app is open.
@@ -258,7 +259,9 @@ function ShiftView() {
 
   return (
     <>
-      <section className={`shift-banner tone-${tone}`}>
+      {closedToday ? (
+        <ClosedToday>{myNext && <p><strong>You lead next:</strong> {formatDay(myNext.shift_date)} {myNext.shift}</p>}</ClosedToday>
+      ) : <section className={`shift-banner tone-${tone}`}>
         <div>
           <span className="shift-banner-date">{formatDay(today)}</span>
           <h1>{shift} shift <span className="pill">Now</span></h1>
@@ -272,11 +275,11 @@ function ShiftView() {
             )}
           </span>
         </div>
-      </section>
+      </section>}
 
       <ToReadCards />
 
-      <section className="req-board" aria-label="Today's shift requirements">
+      {!closedToday && <section className="req-board" aria-label="Today's shift requirements">
         {cards.map((c) => (
           <article key={c.s} className={`card req-card tone-${c.tone} status-${c.status}`}>
             <header className="req-head">
@@ -314,7 +317,7 @@ function ShiftView() {
             </ul>
           </article>
         ))}
-      </section>
+      </section>}
 
       {(anyShift.length > 0 || anyJobs.total > 0) && (
         <div className="any-shift">
@@ -441,7 +444,7 @@ interface Attention {
 }
 
 function Overview({ onShiftView }: { onShiftView: () => void }) {
-  const { today, shift, shiftNames, settings, leads, isAdmin, offForTeam } = useApp();
+  const { today, closedToday, shift, shiftNames, settings, leads, isAdmin, offForTeam } = useApp();
   const scores = useScores();
   const { entryFor } = useSchedule(addDays(today, -7), addDays(today, 6));
   const { open: requests } = useKitchenRequests();
@@ -492,6 +495,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   let notRated = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, -i);
+    if (isClosed(d, settings.closed_days)) continue;
     shiftNames.forEach((s, j) => {
       if (d === today && j >= shiftIndex) return; // still running or not started
       const h = byKey.get(`${d}|${s}`);
@@ -559,10 +563,10 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
 
         <section className="card today-card sec-schedule">
           <div className="card-head">
-            <h2><span className="dot" />Today · {formatDay(today)}</h2>
+            <h2><span className="dot" />Today{closedToday ? '' : ` · ${formatDay(today)}`}</h2>
             <Link to="/schedule" className="link-more">Schedule <Icon name="chevron" size={16} /></Link>
           </div>
-          <ul className="today-shifts">
+          {closedToday ? <p className="muted">The store is closed today. Back open {formatDay(openDay(today, 1, settings.closed_days))}.</p> : <><ul className="today-shifts">
             {todayRows.map((r) => (
               <li key={r.s} className={`tone-${shiftTone(shiftNames, r.s)}`}>
                 <span className="today-shift-name"><i className="shift-dot" aria-hidden="true" />{r.s}</span>
@@ -573,7 +577,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
               </li>
             ))}
           </ul>
-          <button className="btn btn-ghost btn-block" onClick={onShiftView}><Icon name="clock" size={18} /> See today’s shift requirements</button>
+          <button className="btn btn-ghost btn-block" onClick={onShiftView}><Icon name="clock" size={18} /> See today’s shift requirements</button></>}
         </section>
       </div>
 

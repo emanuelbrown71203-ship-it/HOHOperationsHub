@@ -6,6 +6,8 @@ import { daysLabel } from '../lib/days';
 import { positionSummary, usePositionDone, usePositions } from '../lib/usePositions';
 import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
+import { ClosedToday } from '../components/ClosedToday';
+import { isClosed } from '../lib/handoff';
 import Icon from '../components/Icon';
 import PartTimes from '../components/PartTimes';
 
@@ -83,7 +85,7 @@ export default function Checklists() {
           </div>
           <DateNav date={date} today={today} onChange={setDate} />
         </div>
-        {loading ? (
+        {isClosed(date, settings.closed_days) ? <ClosedToday /> : loading ? (
           <div className="spinner" />
         ) : (
           <>
@@ -107,7 +109,7 @@ export default function Checklists() {
             {parts.length === 0 && rest.length === 0 && <div className="empty">{otherDays.length ? 'No HOH Lead checklists on this day.' : 'No HOH Lead checklists yet. An admin can add them in Setup → Checklists.'}</div>}
           </>
         )}
-        {!loading && otherDays.length > 0 && (
+        {!loading && !isClosed(date, settings.closed_days) && otherDays.length > 0 && (
           <p className="other-days">
             <Icon name="calendar" size={16} />
             <span><strong>On other days:</strong> {otherDays.map((t) => `${t.name}${t.days?.length ? ` (${daysLabel(t.days)})` : ''}`).join(' · ')}</span>

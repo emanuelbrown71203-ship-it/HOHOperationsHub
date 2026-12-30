@@ -6,6 +6,7 @@
  */
 import { addDays, localDate, weekStart } from './dates';
 import { dayOf } from './days';
+import { isClosed, openDay } from './handoff';
 import { DEFAULT_SETTINGS } from './types';
 
 type Row = Record<string, any>;
@@ -67,7 +68,8 @@ const demoFiles = new Map<string, string>();
 
 function seed(): Db {
   const today = localDate();
-  const yesterday = addDays(today, -1);
+  const closed = DEFAULT_SETTINGS.closed_days;
+  const yesterday = openDay(today, -1, closed); // the last day the store was open
   const now = new Date().toISOString();
   const pmStarted = new Date().getHours() >= 14;
 
@@ -196,8 +198,8 @@ function seed(): Db {
   // The shift right before the current one is left unrated so the rating card shows.
   const unratedKey = pmStarted ? `${today}|AM` : `${yesterday}|PM`;
   const slots: { date: string; shift: 'AM' | 'PM'; daysAgo: number }[] = [];
-  for (let daysAgo = DAYS; daysAgo >= 1; daysAgo--) for (const sh of ['AM', 'PM'] as const) slots.push({ date: addDays(today, -daysAgo), shift: sh, daysAgo });
-  if (pmStarted) slots.push({ date: today, shift: 'AM', daysAgo: 0 });
+  for (let daysAgo = DAYS; daysAgo >= 1; daysAgo--) if (!isClosed(addDays(today, -daysAgo), closed)) for (const sh of ['AM', 'PM'] as const) slots.push({ date: addDays(today, -daysAgo), shift: sh, daysAgo });
+  if (pmStarted && !isClosed(today, closed)) slots.push({ date: today, shift: 'AM', daysAgo: 0 });
   slots.forEach((slot, idx) => {
     const name = leadFor(slot.daysAgo, slot.shift);
     const key = `${slot.date}|${slot.shift}`;

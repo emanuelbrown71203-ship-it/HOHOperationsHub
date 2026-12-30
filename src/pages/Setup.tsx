@@ -23,6 +23,7 @@ import {
   type Role,
   type WasteItem,
 } from '../lib/types';
+import { orOpenDay } from '../lib/handoff';
 import Icon, { type IconName } from '../components/Icon';
 import DayPicker from '../components/DayPicker';
 import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib/days';
@@ -848,7 +849,7 @@ function ClosedDaysEditor() {
   return (
     <section className="card">
       <SectionIntro title="Days the store is closed">
-        Tap the days you’re closed. Ratings and handoffs skip them, so with Sunday closed, Monday’s first shift rates Saturday’s close.
+        Tap the days you’re closed. They’re left out of the whole app: the schedule, checklists, cleaning, ratings and reminders. With Sunday closed, Monday’s first shift rates Saturday’s close.
       </SectionIntro>
       <div className="chips" role="group" aria-label="Days the store is closed">
         {WEEKDAYS.map((d, i) => (
@@ -1073,7 +1074,7 @@ function DayPartsEditor({ templates }: { templates: ChecklistTemplate[] }) {
 /** Pick a day and see exactly which checklists the team gets, so day settings can be checked at a glance. */
 function DayPreview() {
   const { today, shiftNames, settings } = useApp();
-  const [day, setDay] = useState(dayOf(today));
+  const [day, setDay] = useState(dayOf(orOpenDay(today, 1, settings.closed_days)));
   const date = addDays(today, (day - dayOf(today) + 7) % 7);
   const { progress, loading } = useChecklists(date);
   const lists = progress.filter((p) => p.total > 0);

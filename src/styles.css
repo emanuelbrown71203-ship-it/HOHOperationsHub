@@ -1818,3 +1818,8 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .qr { width: 100%; max-width: 280px; height: auto; border-radius: 16px; border: 1px solid var(--line); justify-self: center; }
 .tablet-steps { display: grid; gap: 8px; margin: 12px 0; padding-left: 22px; }
 @media (max-width: 640px) { .tablet-link { grid-template-columns: minmax(0, 1fr); } }
+
+/* A day the store is closed */
+.closed-today { display: flex; align-items: center; gap: 16px; }
+.closed-today .section-off-icon { flex: none; }
+.closed-today p { margin-top: 4px; }

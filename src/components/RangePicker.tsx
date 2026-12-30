@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { addDays } from '../lib/dates';
+import { useApp } from '../lib/app';
+import { addDays, formatDay } from '../lib/dates';
+import { openDay, orOpenDay } from '../lib/handoff';
 
 export type RangeKey = 'today' | 'yesterday' | '7d' | '30d' | 'custom';
 
@@ -11,25 +13,33 @@ export const RANGE_LABELS: Record<RangeKey, string> = {
   custom: 'Custom',
 };
 
-export function rangeTitle(key: RangeKey) {
+/** "Yesterday", or the last open day by name when the store was closed yesterday ("Sat, Dec 26" on a Monday). */
+export const dayBefore = (today: string, closed: number[]) => {
+  const d = openDay(today, -1, closed);
+  return d === addDays(today, -1) ? RANGE_LABELS.yesterday : formatDay(d);
+};
+
+export function rangeTitle(key: RangeKey, yesterday = RANGE_LABELS.yesterday) {
+  if (key === 'yesterday') return yesterday;
   return key === '7d' || key === '30d' ? `Last ${RANGE_LABELS[key]}` : key === 'custom' ? 'Custom range' : RANGE_LABELS[key];
 }
 
 /** Date range state for history lists: presets plus a custom from/to. */
 export function useRange(today: string, initial: RangeKey = 'today') {
+  const { settings: { closed_days: closed } } = useApp();
   const [key, setKey] = useState<RangeKey>(initial);
-  const [customFrom, setCustomFrom] = useState(addDays(today, -6));
+  const [customFrom, setCustomFrom] = useState(orOpenDay(addDays(today, -6), 1, closed));
   const [customTo, setCustomTo] = useState(today);
   let from = today;
   let to = today;
-  if (key === 'yesterday') from = to = addDays(today, -1);
+  if (key === 'yesterday') from = to = openDay(today, -1, closed);
   if (key === '7d') from = addDays(today, -6);
   if (key === '30d') from = addDays(today, -29);
   if (key === 'custom') {
     from = customFrom <= customTo ? customFrom : customTo;
     to = customFrom <= customTo ? customTo : customFrom;
   }
-  return { key, setKey, from, to, customFrom, customTo, setCustomFrom, setCustomTo, today };
+  return { yesterday: dayBefore(today, closed), key, setKey, from, to, customFrom, customTo, setCustomFrom, setCustomTo, today };
 }
 
 export type RangeState = ReturnType<typeof useRange>;
@@ -40,7 +50,7 @@ export default function RangePicker({ range }: { range: RangeState }) {
       <div className="segmented segmented-sm" role="tablist" aria-label="Date range">
         {(Object.keys(RANGE_LABELS) as RangeKey[]).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={range.key === k} className={range.key === k ? 'on' : ''} onClick={() => range.setKey(k)}>
-            {RANGE_LABELS[k]}
+            {k === 'yesterday' ? range.yesterday : RANGE_LABELS[k]}
           </button>
         ))}
       </div>
