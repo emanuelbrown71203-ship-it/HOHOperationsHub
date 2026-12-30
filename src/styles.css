@@ -309,6 +309,9 @@ input, select, textarea {
   border: 1px solid var(--line-strong); background: var(--surface); font-size: 16px; color: var(--ink);
 }
 textarea { resize: vertical; min-height: 88px; }
+/* As tall as what's in it (GrowArea): nothing is cut off while it's being changed. */
+.grow-area { resize: none; overflow: hidden; line-height: 1.4; }
+.grow-area.big-input { min-height: 50px; line-height: 1.3; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--sec); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sec) 18%, transparent); }
 .big-input { font-size: 1.2rem; font-weight: 750; }
 
@@ -591,6 +594,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .edit-list li.highlight { background: var(--warn-soft); margin: 0 -20px; padding: 12px 20px; }
 .edit-list select { width: auto; min-width: 120px; min-height: 44px; }
 .inline-input { flex: 1; min-width: 150px; min-height: 44px; border-color: transparent; background: transparent; font-weight: 650; }
+textarea.inline-input { line-height: 1.35; }
 .inline-input:hover { border-color: var(--line); background: var(--surface-2); }
 .cat-input { width: 160px; flex: none; min-height: 44px; }
 .add-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -1208,25 +1212,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .check-photo .thumb { width: 96px; }
 .builder { display: flex; flex-direction: column; gap: 14px; }
 .builder h3 { margin: 6px 0 -6px; }
-.task-list li { flex-wrap: nowrap; }
-.task-list .inline-input { flex: 1; min-width: 0; }
+/* The task gets the whole line; its buttons sit under it. */
+.task-list .inline-input { flex: 1 1 0; min-width: 0; }
 .photo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 0.8rem; font-weight: 750; white-space: nowrap; }
 .photo-chip.on { border: 1px solid transparent; background: color-mix(in srgb, var(--c-check) 15%, transparent); color: var(--c-check); }
-.task-chips { display: inline-flex; gap: 6px; flex: none; }
+.task-chips { order: 5; display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 calc(100% - 40px); margin-left: 40px; }
 .builder .segmented { max-width: 100%; overflow-x: auto; }
 .time-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .time-row input { flex: 1; min-width: 0; width: auto; }
 .time-row .btn { flex: none; white-space: nowrap; }
 @media (max-width: 600px) {
-  .task-list li { flex-wrap: wrap; }
-  .task-list .inline-input { flex: 1 1 0; min-width: 0; }
   .photo-chip { margin-left: 40px; }
-  .task-chips { order: 5; flex: 1 0 calc(100% - 40px); flex-wrap: wrap; margin-left: 40px; }
   .task-chips .photo-chip { margin-left: 0; }
   .builder .field-row .field { flex-basis: 100%; }
 }
 .task-add { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface-2); border: 1px dashed var(--line-strong); }
-.task-add textarea { resize: vertical; }
 .builder-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
 .builder-foot .toggle { margin-right: auto; }
 .number-setting input { width: 90px; text-align: center; font-weight: 800; }

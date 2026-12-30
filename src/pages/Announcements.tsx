@@ -9,6 +9,7 @@ import type { Announcement } from '../lib/types';
 import AckList, { useAckCount } from '../components/AckList';
 import { Lines, READ_EVENT } from '../components/ReadFirst';
 import Fold from '../components/Fold';
+import GrowArea from '../components/GrowArea';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 
@@ -127,7 +128,7 @@ function AnnouncementSheet({ item, onClose, onSaved }: { item: Announcement | nu
         <label className="field"><span>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New glove rule" /></label>
         <label className="field">
           <span>What it says</span>
-          <textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} placeholder="One point per line" />
+          <GrowArea rows={6} value={body} onChange={(e) => setBody(e.target.value)} placeholder="One point per line" />
           <small className="muted">One point per line. Anything before a colon shows in bold.</small>
         </label>
         <div className="field">

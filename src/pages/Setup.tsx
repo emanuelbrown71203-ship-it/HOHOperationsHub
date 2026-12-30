@@ -25,6 +25,7 @@ import {
 } from '../lib/types';
 import { orOpenDay } from '../lib/handoff';
 import Icon, { type IconName } from '../components/Icon';
+import GrowArea from '../components/GrowArea';
 import DayPicker from '../components/DayPicker';
 import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib/days';
 import { startOf, useChecklists } from '../lib/useChecklists';
@@ -276,21 +277,28 @@ function nextOrder(rows: { sort_order: number }[]) {
   return rows.reduce((m, r) => Math.max(m, r.sort_order), 0) + 1;
 }
 
+/** A name or task you change right where it is. It grows to show all of it; Enter (or tapping away) saves. */
 function InlineText({ value, onSave, label, className = 'inline-input' }: { value: string; onSave: (v: string) => void; label: string; className?: string }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
-    <input
+    <GrowArea
+      rows={1}
       className={className}
       aria-label={label}
+      enterKeyHint="done"
       value={v}
-      onChange={(e) => setV(e.target.value)}
+      onChange={(e) => setV(e.target.value.replace(/\s*\n\s*/g, ' '))}
       onBlur={() => {
         const t = v.trim();
         if (!t) setV(value);
         else if (t !== value) onSave(t);
       }}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.blur();
+      }}
     />
   );
 }
@@ -677,7 +685,7 @@ function WasteNoteSetting() {
       </SectionIntro>
       <label className="field">
         <span>Notice</span>
-        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+        <GrowArea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <button className="btn btn-primary" disabled={!changed} onClick={() => save({ waste_note: text.trim() }, text.trim() ? 'Notice saved' : 'Notice removed')}>Save notice</button>
     </section>
@@ -1278,7 +1286,7 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
       )}
 
       <form className="task-add" onSubmit={addTasks}>
-        <textarea
+        <GrowArea
           rows={Math.min(8, Math.max(2, text.split('\n').length))}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -1557,12 +1565,12 @@ function SubtaskSheet({ table, owner, parent, subs, others, order, run, load, on
       <div className="stack">
         <p className="muted small">The team sees only “{parent.label}”, with a small line under it to open these. They can tick them off as they go, but checking off the big task is all that counts.</p>
         {subs.length > 0 && (
-          <ul className="edit-list">
+          <ul className="edit-list task-list">
             {subs.map((s, i) => (
               <li key={s.id}>
                 <Reorder index={i} count={subs.length} onMove={move} />
-                <span className="grow"><InlineText label="Subtask" value={s.label} onSave={(label) => run(update(s.id, { label }))} /></span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => change(s, { parent_id: null, sort_order: order }, `“${s.label}” is its own task again, at the end of the list`)}>Make it a task</button>
+                <InlineText label="Subtask" value={s.label} onSave={(label) => run(update(s.id, { label }))} />
+                <span className="task-chips"><button type="button" className="btn btn-ghost btn-sm" onClick={() => change(s, { parent_id: null, sort_order: order }, `“${s.label}” is its own task again, at the end of the list`)}>Make it a task</button></span>
                 <button type="button" className="icon-btn" aria-label={`Remove ${s.label}`} onClick={() => change(s, { active: false }, `Removed “${s.label}”`)}><Icon name="x" size={18} /></button>
               </li>
             ))}
@@ -1571,7 +1579,7 @@ function SubtaskSheet({ table, owner, parent, subs, others, order, run, load, on
         <form className="stack-sm" onSubmit={add}>
           <label className="field">
             <span>Add subtasks</span>
-            <textarea rows={Math.min(10, Math.max(3, text.split('\n').length))} value={text} onChange={(e) => setText(e.target.value)} placeholder="One per line" aria-label="New subtasks, one per line" />
+            <GrowArea rows={Math.min(10, Math.max(3, text.split('\n').length))} value={text} onChange={(e) => setText(e.target.value)} placeholder="One per line" aria-label="New subtasks, one per line" />
           </label>
           <button className="btn btn-primary btn-block" disabled={!labels.length}><Icon name="plus" size={18} /> Add {labels.length > 1 ? `${labels.length} subtasks` : 'subtask'}</button>
         </form>
@@ -1630,7 +1638,7 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
         </div>
         <label className="field">
           <span>How-to note (optional)</span>
-          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Pick up all the trash in the vicinity." />
+          <GrowArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Pick up all the trash in the vicinity." />
         </label>
         <label className="field">
           <span>Button on this task (optional)</span>
@@ -1903,7 +1911,7 @@ function SettingText({ label, value, onSave, rows = 3 }: { label: string; value:
   return (
     <label className="field">
       <span>{label}</span>
-      <textarea rows={rows} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value.trim() && onSave(text.trim())} />
+      <GrowArea rows={rows} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value.trim() && onSave(text.trim())} />
     </label>
   );
 }
@@ -2177,7 +2185,7 @@ function CleaningEditor() {
               <small className="muted">{days.length ? `Shows on: ${daysLabel(days)}.` : 'No day tapped means every day.'}</small>
             </div>
           )}
-          <textarea
+          <GrowArea
             rows={Math.min(12, Math.max(3, text.split('\n').length))}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -2306,7 +2314,7 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
         </label>
         <label className="field">
           <span>How to do it (optional)</span>
-          <textarea rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g. Soak filters in degreaser for 20 minutes, rinse, let dry before putting back." />
+          <GrowArea rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g. Soak filters in degreaser for 20 minutes, rinse, let dry before putting back." />
         </label>
         <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
@@ -2475,7 +2483,7 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
           <span>Add to-dos to</span>
           <select value={into} onChange={(e) => setInto(e.target.value)}>{partOptions}</select>
         </label>}
-        <textarea
+        <GrowArea
           rows={Math.min(12, Math.max(4, text.split('\n').length))}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -2582,7 +2590,7 @@ function PositionsEditor({ closing }: { closing: boolean }) {
           </label>
           <label className="field">
             <span>Notes for this position (optional)</span>
-            <textarea
+            <GrowArea
               rows={2}
               defaultValue={current.description ?? ''}
               placeholder="e.g. Ask the HOH Lead for the laminated copy if the printout is missing."
