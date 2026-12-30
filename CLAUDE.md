@@ -132,7 +132,7 @@ Scores" on screen. The Closing Lead page leaves the handoff out (`closing_page.h
 **Closed days are out of the whole app** (1.18.2, "Everything involving Sunday should be out of the app because we don't open on Sundays"): never hard-code Sunday; everything follows
 `app_settings.closed_days` (Setup → Store name & shift times). Any screen that lists, picks or steps through days uses the helpers in `src/lib/handoff.ts` (`isClosed`, `openDay`, `orOpenDay`, `openWeek`).
 On a closed day `closedToday` (app context) swaps Home's shift cards, Checklists, Closing Lead, Cleaning Hub, Handoff and position to-dos for `ClosedToday`, nobody is asked who's leading, and no cleaning is due.
-Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too in the repository, but that version (1.18.2) has **not been deployed yet**: auto mode refused it; the live one only matters if a Sunday shift had a lead.
+Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too (live since Dec 30, 2026).
 **Nothing you edit is cut off** (1.18.3, "I need to make sure my task aren't cut off when I'm adjusting them"): in Setup every text box is a `GrowArea` (as tall as its words) and names and tasks are
 changed in `InlineText`, which uses it. Never put a task in a one-line `<input>`, and keep a task's buttons under it (`.task-chips`), not beside it.
 **Monthly cleaning on set days** (1.19.0, "put in one a day of the month and not just ask to pick one because we need to ensure consistency"; replaces the picking of 1.15.0): `cleaning_tasks.month_slot` = which
