@@ -9,7 +9,7 @@ import Icon from '../components/Icon';
 import Fold from '../components/Fold';
 import Ring from '../components/Ring';
 import { CrewExpectations, CrewRecord, useCleaningPeople } from '../components/CleaningCrew';
-import { CleanRow, CleanSheet, useCleanActions } from '../components/CleanJobs';
+import { CleanRow, CleanSheet, MonthlyPlan, useCleanActions } from '../components/CleanJobs';
 import { celebrate } from '../components/Celebrate';
 
 const ALL = 'all';
@@ -19,7 +19,7 @@ export default function Cleaning() {
   const { today, shift, shiftNames, isAdmin, canSchedule, settings } = useApp();
   const [params, setParams] = useSearchParams();
   // Came here from a checklist: a way back, and the task that was tapped.
-  const { items, logs, tasks, crew, loading, reload } = useCleaning(today);
+  const { items, logs, tasks, crew, loading, reload, photos } = useCleaning(today);
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
   const label = scope === ALL ? undefined : scope;
@@ -27,16 +27,15 @@ export default function Cleaning() {
   const [open, setOpen] = useState<CleanItem | null>(null);
   const inScope = (list: CleanItem[]) => list.filter((i) => scope === ALL || onShift(i.task, scope));
   const actions = useCleanActions(today, items, reload, (after) => {
-    // The last one on this list: celebrate. Doing an extra monthly one later doesn't set it off again.
-    const now = tonight(inScope(after), settings.cleaning_monthly_per_night);
+    // The last one on this list: celebrate. Catching up on a missed monthly one later doesn't set it off again.
+    const now = tonight(inScope(after));
     if (n.left > 0 && now.left === 0) celebrate(label ? `${label} cleaning is done` : 'All of today’s cleaning is done', 'Every cleaning task for today is checked off. Nice work, team.');
   });
 
   const shown = inScope(items);
-  const n = tonight(shown, settings.cleaning_monthly_per_night);
+  const n = tonight(shown);
   const complete = n.total > 0 && n.left === 0;
   const later = shown.filter((i) => i.status === 'later' && !i.task.monthly).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
-  const earlier = shown.filter((i) => i.status === 'later' && i.task.monthly).sort((a, b) => (b.last?.done_on ?? '').localeCompare(a.last?.done_on ?? ''));
   const day = WEEKDAYS[dayOf(today)];
 
   const setScope = (s: string) => {
@@ -45,7 +44,7 @@ export default function Cleaning() {
     setParams(next, { replace: true });
   };
   const row = (i: CleanItem) => (
-    <CleanRow key={i.task.id} item={i} picked={params.get('job') === i.task.id} person={i.status === 'choose' || i.status === 'later' ? undefined : personFor(i.task)} busy={actions.busy === i.task.id} onCheck={() => (i.status === 'done' ? actions.undoDone(i) : actions.markDone(i))} onOpen={() => setOpen(i)} />
+    <CleanRow key={i.task.id} item={i} picked={params.get('job') === i.task.id} person={i.status === 'missed' || i.status === 'later' ? undefined : personFor(i.task)} busy={actions.busy === i.task.id} onCheck={() => (i.status === 'done' ? actions.undoDone(i) : actions.markDone(i))} onOpen={() => setOpen(i)} />
   );
   const overdue = n.daily.filter((i) => i.status === 'overdue').sort((a, b) => b.overdueDays - a.overdueDays);
   const due = n.daily.filter((i) => i.status === 'due');
@@ -66,7 +65,7 @@ export default function Cleaning() {
           <span className="page-icon"><Icon name="broom" size={22} /></span>
           <h1>Cleaning Hub</h1>
         </div>
-        {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit tasks</Link>}
+        {isAdmin && <Link to="/setup?tab=cleaning" state={{ from: { path: '/cleaning', name: 'Cleaning Hub' } }} className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit tasks</Link>}
       </div>
 
       {!closingOnly && <div className="segmented clean-scope" role="tablist" aria-label="Which shift">
@@ -98,7 +97,8 @@ export default function Cleaning() {
 
           {group('Overdue', overdue, true)}
           {areas.map((a) => group(a, due.filter((i) => i.task.area === a)))}
-          {group(n.stillToPick > 0 ? `Monthly cleaning: pick ${n.stillToPick}` : 'Monthly cleaning still to do', n.picks)}
+          {group('Today’s monthly cleaning', n.monthNight.filter((i) => i.status === 'due'))}
+          {group('Missed this month, still to do', n.missed)}
           {doneToday.length > 0 && (
             <Fold title={`Done today (${doneToday.length})`} summary={`Last: ${doneToday[0].task.name}, ${doneToday[0].today?.performed_by_name}`}>
               <ul className="checklist">{doneToday.map(row)}</ul>
@@ -110,22 +110,21 @@ export default function Cleaning() {
               <ul className="checklist">{later.map(row)}</ul>
             </Fold>
           )}
-          {earlier.length > 0 && (
-            <Fold title={`Monthly, already done (${earlier.length})`} summary={`Last: ${earlier[0].task.name}`}>
-              <ul className="checklist">{earlier.map(row)}</ul>
-            </Fold>
-          )}
+          <MonthlyPlan items={shown} onOpen={setOpen} />
         </>
       )}
 
       {crew.length > 0 && <CrewExpectations crew={crew} />}
-      {canSchedule && crew.length > 0 && !loading && <CrewRecord crew={crew} logs={logs} tasks={tasks} today={today} />}
+      {canSchedule && crew.length > 0 && !loading && <CrewRecord crew={crew} logs={logs} photos={photos} tasks={tasks} today={today} />}
 
       {actions.photoInput}
 
       {open && (
         <CleanSheet
           item={items.find((i) => i.task.id === open.task.id) ?? open}
+          photos={photos}
+          onAddPhoto={actions.takePhoto}
+          onRemovePhoto={actions.removePhoto}
           history={logs.filter((l) => l.task_id === open.task.id).slice(0, 6)}
           busy={actions.busy === open.task.id}
           onDone={(i) => actions.markDone(i)}

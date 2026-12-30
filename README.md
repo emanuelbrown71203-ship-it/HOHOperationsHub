@@ -33,9 +33,14 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Waste Log is not Shared Table**: a notice at the top of the Waste Log says so (wording editable in Setup → Waste Log).
 - **One picture of all the night's waste**: the closing shift lays everything out and takes one picture (switch in Setup → Waste Log); it shows next to what was logged that shift so the count can be checked, and the PM card on Home asks for it. Each item logged on the closing shift also needs its own photo (separate switch in Setup → Waste Log).
 - **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning jobs.
-- **Two-part cleaning night**: today's PM cleaning, then one monthly cleaning to pick (gone until next month once done). The same two parts show on the closing lead's checklist.
+- **Two-part cleaning night**: today's PM cleaning, then the monthly cleaning that is set for that day (one a day, in the same order every month; closed days are skipped). A missed one stays listed until it’s done or the month ends. The same two parts show on the closing lead's checklist.
 - **Parts of the day**: Opening checklist, Lunch transition, Shift change, Dinner prep and Closing on the Checklists page, with each list's start time on the front (Setup → Checklists).
 - **Closing expectations**: a page HOH Leads read and acknowledge from Home; directors and admins see who has (Setup → Closing expectations).
+- **Start time on every checklist**: on the front of each HOH Lead list and position card (its own time, or the time of its part of the day).
+- **Closing pictures**: five pictures of the entire kitchen at the end of the night (how many, and what each shows, in Setup → Closing Lead page), kept by night.
+- **Shared Table**: pictures of what goes to Shared Table each night, by day, apart from the Waste Log.
+- **Photos per cleaning task**: each task can need 1 to 12 photos (Setup → Cleaning tasks); it's done when the last one is in.
+- **Edit a checklist where it is** (admins): “Edit this checklist” on any checklist or position page changes its tasks right there.
 - **Announcements**: directors and admins post something the team needs to know; it pops up when a HOH Lead picks their name or someone signs in, and they acknowledge it under their name.
 - **Coaching Notes** (directors and admins): notes on each HOH Lead (coaching or praise), follow-up dates that show up under Needs attention, and an option to share a note with that lead. Shown on the lead's score page and in the Monthly Report.
 - **Photo tasks**: any checklist task can require a photo to check it off.
@@ -148,6 +153,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0028_cleaning_on_checklists_and_waste_back_end.sql`: cleaning jobs on checklists and certain days, the closing lead's Cleaning Hub, and the back-end question in the Waste Log
 - `0039_closing_leads.sql`, `0040_closing_positions.sql`, `0041_position_lists_from_paper.sql`: closing leads who aren't HOH Leads, closing position checklists, and the store's paper lists
 - `0042_leads_apart_prep_time.sql`: a prep time for each part of the day, the handoff off the closing lead's page, and the owner's corrections to the paper lists
+- `0043_monthly_cleaning_on_set_days.sql`: every monthly cleaning task has its own day of the month, one a day
+- `0044_night_pictures_and_position_start.sql`: Shared Table pictures, closing pictures, several photos for a cleaning task, a start time for positions, and the “Made by” tag
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead

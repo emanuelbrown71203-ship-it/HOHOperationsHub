@@ -94,8 +94,7 @@ has their own day, each day its own tasks; `crew_id` is ignored) or `area` (`cre
 "every month, on a Tuesday". `cleaning_hub_name` is the page's name, its own setting (it used to follow `cleaning_owner`, and the owner lost
 the "Closing Lead" title by tapping that). `checklist_items.opens` (`cleaning` / `waste` / `handoff`) puts a button on a checklist task;
 `cleaning` also shows the list's cleaning right under that task. The hub takes `?job=<id>` and a `from` state for the way back.
-**1.15.0** (since 1.17.0 this is on the Closing Lead page): the closing lead's cleaning reads like the Closing Lead List, in two parts: 1 today's PM cleaning, 2 one monthly cleaning (`cleaning_tasks.monthly`,
-`cleaning_monthly_per_night`; pick any one left, and once done it's gone until the 1st). All counts come from `tonight()` in `src/lib/useCleaning.ts`,
+**1.15.0** (since 1.17.0 this is on the Closing Lead page): the closing lead's cleaning reads like the Closing Lead List, in two parts: 1 today's PM cleaning, 2 the monthly cleaning (`cleaning_tasks.monthly`; on set days since 1.19.0). All counts come from `tonight()` in `src/lib/useCleaning.ts`,
 and `private.cleaning_people` mirrors it. On a checklist, the task with `opens = 'cleaning'` shows both parts under it and checks itself off when they're done
 (`syncCleaningLines`); it stands for the cleaning in the ring.
 **Parts of the day** (1.15.0): the Checklists page has the owner's five places (Opening checklist, Lunch transition, Shift change, Dinner prep, Closing) in
@@ -136,6 +135,19 @@ On a closed day `closedToday` (app context) swaps Home's shift cards, Checklists
 Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too in the repository, but that version (1.18.2) has **not been deployed yet**: auto mode refused it; the live one only matters if a Sunday shift had a lead.
 **Nothing you edit is cut off** (1.18.3, "I need to make sure my task aren't cut off when I'm adjusting them"): in Setup every text box is a `GrowArea` (as tall as its words) and names and tasks are
 changed in `InlineText`, which uses it. Never put a task in a one-line `<input>`, and keep a task's buttons under it (`.task-chips`), not beside it.
+**Monthly cleaning on set days** (1.19.0, "put in one a day of the month and not just ask to pick one because we need to ensure consistency"; replaces the picking of 1.15.0): `cleaning_tasks.month_slot` = which
+open day of the month (closed days skipped, so it's always one a day; past the end of a short month = its last open day). `monthlyDay()` in `src/lib/handoff.ts` = `private.monthly_day()`; a trigger gives a new task the emptiest
+day. Setup → Cleaning tasks shows the dates for this or next month; picking a taken day swaps the two. A task whose day went by is `missed`: listed under "Missed this month", never counted against tonight, gone on the 1st; one added
+after its day starts next month. `cleaning_monthly_per_night` is unused but kept. Never bring back "pick one".
+**Start times on every list** (1.19.0, "On all the checklist I need you to have a start time"): `startOf()` for HOH Lead lists (own time, or the place's prep and start), `positionStart()` / `PositionStarts` for positions
+(`positions.start_time`, else the parts its to-dos are in, else for a closing position the Closing part). A list without one shows admins "No start time yet".
+**Pictures at the end of the night** (1.19.0): one table, `night_photos` (`kind`): `shared` = **Shared Table** (`/shared-table`, section `shared`; the owner: "that doesn't go inside of the waste log", so never mix the two),
+`closing` = the closing pictures of the entire kitchen (`/closing-pictures`, and on the Closing Lead page and to whoever rates that close; `app_settings.closing_photos` = on/off and one spot per picture, 5 by default, names optional;
+Setup → Closing Lead page), `cleaning` = the pictures of a cleaning task that needs more than one (`cleaning_tasks.photo_count`, Setup → Cleaning tasks). `require_cleaning_photo()` refuses the check-off until all are in; `logPhotos()` gives
+every picture of a finished task. `checklist_items.opens_photos` is the button to the first two (its own column, because `opens` has a fixed list). None of them earn points.
+**Made by tag** (1.19.0): `app_settings.made_by`, bottom of every page, Setup → Store name & shift times. The name is only in the database, not in the code.
+**Lists are edited where they are** (1.19.0, "give that option to admins so I'm not having to scavenge from the backend"): "Edit this checklist" on a checklist or position page (`?edit=1`, `EditInPlace`) opens the Setup editor
+(`ChecklistEdit`, `PositionEditor`, exported from `Setup.tsx`) in the page's place; the Closing Lead page has "Edit closing tasks" and "Edit cleaning tasks". Admins only.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
@@ -199,7 +211,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0042). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0044). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then
@@ -272,7 +284,6 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
   isn't known which app that is. In the first admin run one check failed once (a phone on a replaced link wasn't sent
   to the sign-in screen after a synthetic "page shown" event); it passed on every later run and in a separate idle
   test, and the cause was never found. Claude doesn't know the current team link; the owner copies it from Setup.
-- The closing leads list is empty on the live app until the owner adds names (Setup → Closing leads).
 - Closing expectations are written on the live app but off for leads: "What done looks like" and "What happens when it's missed" are Claude's draft
   until the owner confirms them. The owner has set every part's start time; most of the real cleaning tasks and position to-dos are still to come.
 - Notifications haven't been confirmed on a real phone yet (owner to tap "Send a test" in Account).

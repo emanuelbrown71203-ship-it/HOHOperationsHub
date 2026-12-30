@@ -6,7 +6,7 @@
  */
 import { addDays, localDate, weekStart } from './dates';
 import { dayOf } from './days';
-import { isClosed, openDay } from './handoff';
+import { isClosed, monthSlots, monthlyDay, openDay, openMonth } from './handoff';
 import { DEFAULT_SETTINGS } from './types';
 
 type Row = Record<string, any>;
@@ -267,8 +267,13 @@ function seed(): Db {
     ['Scrub the floor drains', 'Floors & drains', 7, [2, 5], 'PM'], ['Wipe walk-in cooler shelves', 'Walk-in', 7, [], 'AM'],
     ['Wash the walls behind the line', 'Kitchen', 30, [], 'PM'], ['Clean behind the fryers', 'Fryers', 30, [], 'PM'], ['Delime the dish machine', 'Dish', 30, [], 'PM'],
   ] as [string, string, number, number[], string][]).map(([name, area, every_days, days, shift], i) => ({
-    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: now, monthly: i >= 4,
+    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: minutesAgo(60 * 24 * 60), monthly: i >= 4, month_slot: null,
   }));
+  // The monthly ones each have their day: yesterday's (done), today's and one later on.
+  const slotToday = Math.max(1, openMonth(today, [0]).filter((d) => d <= today).length);
+  cleaningTasks[4].month_slot = slotToday;
+  cleaningTasks[5].month_slot = slotToday > 3 ? slotToday - 3 : slotToday + 2;
+  cleaningTasks[6].month_slot = slotToday > 1 ? slotToday - 1 : slotToday + 1;
   const cleaningLogs: Row[] = [{ id: uid(), task_id: 'clean-1', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' }];
   // One monthly task was done earlier this month (on the 1st there is no earlier).
   if (yesterday.slice(0, 7) === today.slice(0, 7)) cleaningLogs.push({ id: uid(), task_id: 'clean-7', done_on: yesterday, done_at: minutesAgo(60 * 20), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
@@ -289,6 +294,11 @@ function seed(): Db {
     if (c.name !== 'Taylor' && day !== yesterday) cleaningLogs.push({ id: uid(), task_id: 'clean-1', done_on: day, done_at: minutesAgo(60 * 24 * i), shift: 'PM', photo_path: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery' });
   }
 
+  const nightPhotos: Row[] = [];
+  const lastNight = openDay(today, -1, [0]);
+  const shot = (kind: string, i: number, extra: Row = {}) => nightPhotos.push({ id: uid(), kind, log_date: lastNight, shift: 'PM', path: `demo/${kind}-${i}.jpg`, note: null, spot: null, task_id: null, user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', created_at: `${lastNight}T22:1${i}:00`, ...extra });
+  [0, 1].forEach((i) => shot('shared', i, { note: '2 pans of nuggets, 1 pan of filets' }));
+  [0, 1, 2].forEach((i) => shot('closing', i, { spot: i }));
   // Everything logged in the seed is "test data": Setup → Test data can hide it (see TEST_TABLES below).
   for (const list of [checks, waste, handoffs, ratings, cleaningLogs]) for (const r of list) r.is_test = true;
 
@@ -301,7 +311,7 @@ function seed(): Db {
       { id: uid(), lead_id: 'lead-4', lead_name: 'Avery', message: 'Ran a spotless PM close last night. Every station was stocked and ready for AM.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 9) },
       { id: uid(), lead_id: 'lead-1', lead_name: 'Jordan', message: 'Kept the line calm during Saturday’s catering rush.', created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 24 * 4) },
     ],
-    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], announcements: [{ id: 'ann-1', title: 'New glove rule', body: 'Change gloves every time you switch from raw to cooked\nBreading: new gloves after every bag', audience: 'team', version: 1, active: true, created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 26) }], lead_acknowledgments: [{ id: uid(), announcement_id: 'ann-1', version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }, { id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
+    shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], night_photos: nightPhotos, announcements: [{ id: 'ann-1', title: 'New glove rule', body: 'Change gloves every time you switch from raw to cooked\nBreading: new gloves after every bag', audience: 'team', version: 1, active: true, created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 26) }], lead_acknowledgments: [{ id: uid(), announcement_id: 'ann-1', version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }, { id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
     cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
   };
 }
@@ -395,7 +405,7 @@ const actorLeadId = (leadId: string | null): string | null => {
 };
 
 /** Tables whose made-up rows (is_test) are hidden from everyone while Setup → Test data is off. */
-const TEST_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries'];
+const TEST_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries', 'night_photos'];
 const testDataShown = () => db.app_settings?.[0]?.show_test_data !== false;
 const shown = (table: string): Row[] => {
   const rows = db[table] ?? [];
@@ -447,6 +457,15 @@ function actorName(leadId: string | null): string | Result {
   return p.full_name || 'Unknown';
 }
 
+/** Same as private.set_month_slot: a monthly task without a day (or whose day was taken while it was gone) gets the emptiest one. */
+function giveMonthSlot(row: Row, all: Row[], back = false) {
+  if (!row.monthly || !row.active) return;
+  const on = (slot: number) => all.filter((t) => t.active && t.monthly && t.id !== row.id && t.month_slot === slot).length;
+  if (row.month_slot && !(back && on(row.month_slot))) return;
+  const slots = Array.from({ length: monthSlots(db.app_settings[0].closed_days) }, (_, i) => i + 1);
+  row.month_slot = slots.reduce((best, x) => (on(x) < on(best) ? x : best));
+}
+
 const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
 const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
@@ -454,19 +473,20 @@ const canChange = (t: string) => (DIRECTOR_TABLES.includes(t) ? me()?.role === '
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
 /** Only directors and admins write these (`can_schedule()`), and nobody deletes them. */
 const DIRECTOR_TABLES = ['announcements'];
-const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs', 'lead_acknowledgments'];
+const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
 const DEFAULTS: Record<string, Row> = {
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
   hoh_leads: { active: true, sort_order: 0, closing_only: false, profile_id: null },
   checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
-  checklist_items: { parent_id: null, opens: null, days: [], active: true, sort_order: 0 },
+  checklist_items: { parent_id: null, opens: null, opens_photos: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
   position_tasks: { part: null, parent_id: null, active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
-  cleaning_tasks: { monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
-  positions: { description: null, active: true, sort_order: 0, closing: false },
+  night_photos: { note: null, spot: null, task_id: null },
+  cleaning_tasks: { photo_count: 1, monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
+  positions: { start_time: null, description: null, active: true, sort_order: 0, closing: false },
 };
 
 /* ------------------------------------------------------------------ */
@@ -572,6 +592,7 @@ class Query implements PromiseLike<Result> {
             });
           }
           if (t === 'cleaning_crew') linkCloser(row);
+          if (t === 'cleaning_tasks') giveMonthSlot(row, [...(db[t] ?? []), ...created]);
           created.push(row);
         }
         db[t] = [...(db[t] ?? []), ...created];
@@ -609,7 +630,11 @@ class Query implements PromiseLike<Result> {
         if (LOG_TABLES.includes(t)) { delete patch.user_id; delete patch.lead_id; delete patch.performed_by_name; }
         if (CREATED_BY_TABLES.includes(t)) patch.created_by_name = me()?.full_name || 'Unknown';
         const changed = targets.filter((r) => (t !== 'profiles' || r.id === session!.user.id || isAdmin()) && (!LOG_TABLES.includes(t) || r.user_id === session!.user.id || isManager()));
-        changed.forEach((r) => Object.assign(r, patch));
+        changed.forEach((r) => {
+          const back = t === 'cleaning_tasks' && !r.active && patch.active;
+          Object.assign(r, patch);
+          if (t === 'cleaning_tasks') giveMonthSlot(r, db[t], back);
+        });
         if (t === 'cleaning_crew' && 'name' in patch) changed.forEach(linkCloser);
         persist();
         emit(t);
@@ -705,15 +730,10 @@ export function createDemoClient() {
           return !c || c.days.includes(dow) ? c : t.days.length || t.every_days <= 1 ? undefined : c;
         };
         const tasks = db.cleaning_tasks.filter((t) => t.active).sort((a, b) => Number(!!a.monthly) - Number(!!b.monthly) || a.sort_order - b.sort_order);
-        // Monthly: the ones done that day, and while the night is short, the next ones on the list.
-        const doneOn = (t: Row, ok: (d: string) => boolean) => shown('cleaning_logs').some((l) => l.task_id === t.id && ok(l.done_on));
-        const monthly = tasks.filter((t) => t.monthly);
-        const monthlyDone = monthly.filter((t) => doneOn(t, (d) => d === args.p_date)).length;
-        const nextMonthly = monthly.filter((t) => !doneOn(t, (d) => d <= args.p_date && d.slice(0, 7) === args.p_date.slice(0, 7))).slice(0, Math.max(0, (db.app_settings[0].cleaning_monthly_per_night ?? 1) - monthlyDone));
         const jobs = tasks.filter((t) => {
           const dates = shown('cleaning_logs').filter((l) => l.task_id === t.id && l.done_on <= args.p_date).map((l) => l.done_on).sort();
           if (dates.includes(args.p_date)) return true;
-          if (t.monthly) return nextMonthly.includes(t);
+          if (t.monthly) return !dates.some((d) => d.slice(0, 7) === args.p_date.slice(0, 7)) && monthlyDay(t.month_slot, args.p_date, db.app_settings[0].closed_days) === args.p_date;
           const last = dates[dates.length - 1];
           if (t.days.length) return t.days.includes(dow) && (t.every_days <= 7 || !last || addDays(last, t.every_days) <= args.p_date);
           const nights: number[] = owner(t)?.days ?? [];

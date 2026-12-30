@@ -6,6 +6,7 @@ import Pending from './pages/Pending';
 import Home from './pages/Home';
 import Checklists from './pages/Checklists';
 import ChecklistDetail from './pages/ChecklistDetail';
+import { ClosingPictures, SharedTable } from './pages/NightPictures';
 import Waste from './pages/Waste';
 import Notes from './pages/Notes';
 import Handoff from './pages/Handoff';
@@ -50,6 +51,8 @@ export default function App() {
         <Route path="/checklists" element={<SectionGate section="checklists"><Checklists /></SectionGate>} />
         <Route path="/checklists/:id" element={<SectionGate section="checklists"><ChecklistDetail /></SectionGate>} />
         <Route path="/waste" element={<SectionGate section="waste"><Waste /></SectionGate>} />
+        <Route path="/closing-pictures" element={<SectionGate section="closing"><ClosingPictures /></SectionGate>} />
+        <Route path="/shared-table" element={<SectionGate section="shared"><SharedTable /></SectionGate>} />
         <Route path="/handoff" element={<SectionGate section="handoff"><Handoff /></SectionGate>} />
         <Route path="/notes" element={<SectionGate section="issues"><Notes /></SectionGate>} />
         <Route path="/equipment" element={<Navigate to="/notes" replace />} />
@@ -58,7 +61,7 @@ export default function App() {
         <Route path="/expectations" element={<Expectations />} />
         <Route path="/more" element={<More />} />
         <Route path="/schedule" element={<SectionGate section="schedule"><Schedule /></SectionGate>} />
-        <Route path="/kitchen" element={<SectionGate section={['issues', 'waste']}><Kitchen /></SectionGate>} />
+        <Route path="/kitchen" element={<SectionGate section={['issues', 'waste', 'shared']}><Kitchen /></SectionGate>} />
         <Route path="/closing" element={<SectionGate section="closing"><OpenDayGate title={settings.closing_page.name}><Closing /></OpenDayGate></SectionGate>} />
         <Route path="/cleaning" element={<SectionGate section="cleaning"><OpenDayGate title="Cleaning Hub"><Cleaning /></OpenDayGate></SectionGate>} />
         <Route path="/leaderboard" element={<SectionGate section="leaderboard"><Leaderboard /></SectionGate>} />

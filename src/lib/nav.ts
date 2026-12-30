@@ -15,6 +15,8 @@ export interface NavCtx {
   sectionOn?: (key: SectionKey) => boolean;
   /** What the Closing Lead page is called (Setup → Closing Lead page). */
   closingName?: string;
+  /** Closing pictures are asked for (Setup → Closing Lead page). */
+  closingPictures?: boolean;
 }
 
 export interface NavItem {
@@ -45,9 +47,11 @@ export const NAV_ITEMS = {
   handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
   cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'All the kitchen’s cleaning by area: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
   closing: { to: '/closing', label: 'Closing Lead', short: 'Closing', hint: 'Everything for the close in one place: the checklist, tonight’s cleaning and what’s expected', icon: 'moon', section: 'closing', sectionKey: 'closing' },
-  kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') },
+  closingPictures: { to: '/closing-pictures', label: 'Closing Pictures', short: 'Pictures', hint: 'The pictures of the entire kitchen at the end of each night', icon: 'camera', section: 'closing', sectionKey: 'closing', show: (c) => c.closingPictures !== false },
+  kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, Shared Table pictures and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') || on(c, 'shared') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
   waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
+  shared: { to: '/shared-table', label: 'Shared Table', short: 'Shared', hint: 'Pictures of what goes to Shared Table each night. Not waste', icon: 'heart', section: 'shared', sectionKey: 'shared' },
   announcements: { to: '/announcements', label: 'Announcements', short: 'News', hint: 'What your team needs to know, acknowledged under each person’s name', icon: 'megaphone', section: 'checklists', sectionKey: 'announcements' },
   schedule: { to: '/schedule', label: 'HOH Lead Schedule', short: 'Schedule', hint: 'Which HOH Lead runs each AM and PM shift', icon: 'calendar', section: 'schedule', sectionKey: 'schedule' },
   leaderboard: { to: '/leaderboard', label: 'Leaderboard', short: 'Leaders', hint: 'The top 5 HOH Leads by points, this week and this month', icon: 'trophy', section: 'scores', sectionKey: 'leaderboard' },
@@ -65,8 +69,8 @@ const named = (c: NavCtx) => (i: NavItem): NavItem => (i.to === '/closing' && c.
 
 /** Menu groups, ordered for how this person uses the app. Home sits above them. */
 export function navGroups(c: NavCtx): NavGroup[] {
-  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.closing, N.cleaning, N.handoff] };
-  const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.waste] };
+  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.closing, N.closingPictures, N.cleaning, N.handoff] };
+  const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.shared, N.waste] };
   const team: NavGroup = { key: 'team', title: 'Team', items: [N.announcements, N.schedule] };
   const perf: NavGroup = { key: 'perf', title: 'Performance', items: [N.leaderboard, N.scores, N.coaching, N.report] };
   const admin: NavGroup = { key: 'admin', title: 'Admin', items: [N.setup, N.tablet] };

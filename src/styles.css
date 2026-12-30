@@ -1438,8 +1438,8 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 /* Folds: detail one tap away */
 .fold { border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
 .fold-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; background: none; text-align: left; color: var(--ink); }
-.fold-title { font-weight: 800; flex: none; white-space: nowrap; }
-.fold-summary { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 0.88rem; }
+.fold-title { font-weight: 800; flex: 0 1 auto; min-width: 0; }
+.fold-summary { flex: 0 4 auto; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 0.88rem; }
 .fold-summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold-summary .icon { flex: none; transition: transform 0.15s; }
 .fold.open .fold-summary .icon { transform: rotate(180deg); }
@@ -1823,3 +1823,59 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .closed-today { display: flex; align-items: center; gap: 16px; }
 .closed-today .section-off-icon { flex: none; }
 .closed-today p { margin-top: 4px; }
+
+/* The month's cleaning, one line a day */
+.month-plan { list-style: none; margin: 0; padding: 0; }
+.month-plan li + li { border-top: 1px solid var(--line); }
+.month-plan button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 10px 4px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.month-day { flex: 0 0 104px; color: var(--muted); font-size: 0.88rem; font-weight: 700; }
+.month-state { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 0.82rem; font-weight: 750; }
+.month-plan .done .month-state { color: var(--sec); }
+.month-plan .now .month-state, .month-plan .now .month-day { color: var(--brand); }
+.month-plan .missed .month-state { color: var(--danger); }
+.clean-missed { margin-top: 10px; }
+
+/* Changing a list right where it is (admins) */
+.edit-here { align-self: flex-start; }
+.edit-bar { position: sticky; top: calc(var(--topbar-h) + 6px); z-index: 14; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow, 0 6px 20px rgba(23, 32, 51, 0.12)); }
+.edit-bar > div { display: grid; }
+.edit-bar .btn { flex: none; }
+
+/* Shared Table */
+:root { --c-shared: #d9480f; }
+:root[data-app-theme='dark'] { --c-shared: #ff922b; }
+@media (prefers-color-scheme: dark) { :root[data-app-theme='auto'] { --c-shared: #ff922b; } }
+.sec-shared { --sec: var(--c-shared); }
+.shared-note { display: flex; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); white-space: pre-wrap; }
+.shared-note svg { flex: none; margin-top: 3px; }
+.night-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); overflow: hidden; }
+.night-list li + li { border-top: 1px solid var(--line); }
+.night-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.night-list button.on { background: var(--surface-2); }
+.night-list strong { flex: 0 0 104px; }
+
+/* When to start, on a position's card */
+.pos-starts { display: grid; gap: 2px; font-size: 0.82rem; line-height: 1.35; }
+.pos-starts b { white-space: nowrap; }
+.watch-start { font-weight: 750; }
+.list-start svg { flex: none; }
+
+/* Closing pictures: one spot for each part of the kitchen */
+.spots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.spots li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spots strong { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; line-height: 1.25; overflow-wrap: anywhere; }
+.spots strong b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); font-size: 0.78rem; }
+.spots li.done strong b { background: var(--ok-soft); color: var(--ok); }
+.spots .photo-add { width: 100%; }
+.spot-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.spot-names li { display: flex; align-items: center; gap: 10px; }
+.spot-names b { flex: none; width: 18px; text-align: right; }
+.spot-names textarea { flex: 1; min-width: 0; min-height: 48px; }
+.check-photo.several { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-count { display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; font-weight: 750; color: var(--muted); }
+.photo-pick { padding-block: 0; }
+.photo-pick select, .clean-edit-list .photo-pick select { width: auto; min-height: 36px; padding: 0 22px 0 0; border: 0; background-color: transparent; color: inherit; font: inherit; font-size: 1rem; font-weight: 750; }
+.task-add .photo-pick { margin-left: 0; align-self: flex-start; }
+.made-by { display: flex; justify-content: center; padding-top: 28px; }
+.made-by span { padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+@media print { .made-by { display: none; } }

@@ -4,8 +4,9 @@ import { supabase } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
 import { addDays, formatDay } from '../lib/dates';
 import { WEEK, WEEKDAYS, daysLabel } from '../lib/days';
-import type { CleaningCrewMember, CleaningLog, CleaningTask } from '../lib/types';
+import type { CleaningCrewMember, CleaningLog, CleaningTask, NightPhoto } from '../lib/types';
 import { blockLabel } from '../lib/useCleaning';
+import { logPhotos } from '../lib/useNightPhotos';
 import Icon from './Icon';
 import Fold from './Fold';
 import { Meter } from './ScoreCharts';
@@ -51,7 +52,7 @@ export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
 interface PlanRow { work_date: string; task_id: string; crew_id: string | null; crew_name: string }
 
 /** Directors and admins only: how many of their jobs each person got done, and what was missed. */
-export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMember[]; logs: CleaningLog[]; tasks: CleaningTask[]; today: string }) {
+export function CrewRecord({ crew, logs, photos: extra, tasks, today }: { crew: CleaningCrewMember[]; logs: CleaningLog[]; photos: NightPhoto[]; tasks: CleaningTask[]; today: string }) {
   const { settings } = useApp();
   const [weeks, setWeeks] = useState(4);
   const [plan, setPlan] = useState<PlanRow[]>([]);
@@ -66,8 +67,7 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
   useRealtime(['cleaning_plan'], load);
   const logFor = (r: PlanRow) => logs.find((l) => l.task_id === r.task_id && l.done_on === r.work_date);
   const wasDone = (r: PlanRow) => !!logFor(r);
-  // A night without its monthly cleaning: which one it would have been doesn't matter.
-  const jobName = (r: PlanRow) => { const t = tasks.find((x) => x.id === r.task_id); return !t ? 'A removed task' : t.monthly && !wasDone(r) ? 'Monthly cleaning' : t.name; };
+  const jobName = (r: PlanRow) => { const t = tasks.find((x) => x.id === r.task_id); return t ? t.name : 'A removed task'; };
   return (
     <section className="card">
       <div className="row-between wrap">
@@ -84,7 +84,7 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
           const mine = plan.filter((r) => r.crew_id === c.id && (r.work_date < today || wasDone(r)));
           const missed = mine.filter((r) => !wasDone(r));
           const done = mine.length - missed.length;
-          const photos = mine.map((r) => ({ r, path: logFor(r)?.photo_path })).filter((x) => x.path).slice(0, 4);
+          const photos = mine.flatMap((r) => logPhotos(logFor(r), extra).map((path) => ({ r, path }))).slice(0, 6);
           const pct = mine.length ? Math.round((done / mine.length) * 100) : null;
           const ok = pct !== null && pct >= settings.cleaning_goal;
           return (
@@ -101,7 +101,7 @@ export function CrewRecord({ crew, logs, tasks, today }: { crew: CleaningCrewMem
                     <span className="small"><strong>Missed:</strong> {missed.slice(0, 6).map((r) => `${jobName(r)} (${formatDay(r.work_date)})`).join(' · ')}{missed.length > 6 ? ` · and ${missed.length - 6} more` : ''}</span>
                   )}
                   {photos.length > 0 && (
-                    <div className="crew-photos">{photos.map(({ r, path }) => <PhotoThumb key={`${r.work_date}${r.task_id}`} path={path!} label={`${jobName(r)}, ${formatDay(r.work_date)}`} />)}</div>
+                    <div className="crew-photos">{photos.map(({ r, path }) => <PhotoThumb key={path} path={path} label={`${jobName(r)}, ${formatDay(r.work_date)}`} />)}</div>
                   )}
                 </>
               )}

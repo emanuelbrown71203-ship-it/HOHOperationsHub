@@ -13,6 +13,7 @@ import { ClosedToday } from '../components/ClosedToday';
 import Icon from '../components/Icon';
 import Stars, { RATING_WORDS } from '../components/Stars';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
+import { ClosingPhotosOf } from '../components/NightPhotos';
 import { useConfirm } from '../components/Confirm';
 
 const key = (date: string, shift: string) => `${date}|${shift}`;
@@ -252,7 +253,8 @@ export function RateCard({
           </blockquote>
         ) : null}
         {photos.length > 0 && <div className="photo-grid">{photos.map((p) => <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} />)}</div>}
-        {!handoff?.notes && photos.length === 0 && <p className="muted small">They didn’t leave any pictures or notes. You can still rate how you found the kitchen.</p>}
+        <ClosingPhotosOf date={date} shift={shift} />
+        {!handoff?.notes && photos.length === 0 && <p className="muted small">They didn’t leave any handoff pictures or notes. You can still rate how you found the kitchen.</p>}
       </div>
 
       {ownShift && !rated ? (
@@ -488,6 +490,7 @@ function HistoryRow({ handoff, rating, photos, tone }: { handoff: ShiftHandoff; 
           ) : (
             <p className="muted small">No pictures.</p>
           )}
+          <ClosingPhotosOf date={handoff.shift_date} shift={handoff.shift} />
         </div>
       )}
     </article>

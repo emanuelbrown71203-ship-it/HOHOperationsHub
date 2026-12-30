@@ -26,6 +26,27 @@ export const orOpenDay = (date: string, step: 1 | -1, closedDays: number[] = [])
 /** The open days of the week that starts on `monday`. */
 export const openWeek = (monday: string, closedDays: number[] = []) => Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((d) => !isClosed(d, closedDays));
 
+/** The open days of `date`'s month. */
+export function openMonth(date: string, closedDays: number[] = []): string[] {
+  const [y, m] = date.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return Array.from({ length: last }, (_, i) => `${date.slice(0, 7)}-${String(i + 1).padStart(2, '0')}`).filter((d) => !isClosed(d, closedDays));
+}
+
+export const firstOfNextMonth = (date: string) => {
+  const [y, m] = date.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+};
+
+/** The most open days a month can have. */
+export const monthSlots = (closedDays: number[] = []) => Math.max(1, 31 - 4 * closedDays.length);
+
+/** The day a monthly task is on in `date`'s month. In a short month, the ones past its end share the last open day. Same as private.monthly_day. */
+export function monthlyDay(slot: number | null | undefined, date: string, closedDays: number[] = []): string {
+  const days = openMonth(date, closedDays);
+  return days[Math.min(slot ?? 1, days.length) - 1] ?? date;
+}
+
 /** The shift that came right before `shift` on `date` (the first shift's previous shift is the last open night's). */
 export function previousShift(date: string, shift: string, shiftNames: string[], closedDays: number[] = []): ShiftRef {
   const i = shiftNames.indexOf(shift);

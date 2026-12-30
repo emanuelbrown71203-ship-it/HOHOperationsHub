@@ -28,11 +28,13 @@ export function periodFor(frequency: string, date: string) {
   return frequency === 'weekly' ? weekStart(date) : date;
 }
 
-/** When a list starts, like "10:30 AM": its own time, or the time of its place on the page. */
-export function startOf(t: ChecklistTemplate, settings: Pick<AppSettings, 'day_parts'>): string | null {
-  const time = t.start_time ?? settings.day_parts.find((p) => p.key === t.part)?.start;
-  return time ? formatClock(time) : null;
-}
+/** "Prep 1:00 PM · Starts 2:00 PM", or just when it starts. */
+export const startText = (times?: { start?: string | null; prep?: string | null } | null) =>
+  [times?.prep && `Prep ${formatClock(times.prep)}`, times?.start && `Starts ${formatClock(times.start)}`].filter(Boolean).join(' · ') || null;
+
+/** When to start a list: its own time, or the times of its place on the page. */
+export const startOf = (t: Pick<ChecklistTemplate, 'start_time' | 'part'>, settings: Pick<AppSettings, 'day_parts'>): string | null =>
+  startText(t.start_time ? { start: t.start_time } : settings.day_parts.find((p) => p.key === t.part));
 
 /**
  * When each task happens: its do-by time, or for a task without one, the time of the task it was put after (or before, at the top of the list).
@@ -69,7 +71,6 @@ export function useChecklists(date: string) {
 
   const jobs = useCleaning(date);
   const { settings } = useApp();
-  const perNight = settings.cleaning_monthly_per_night;
   const cleaningAt = settings.cleaning_owner === 'closing' ? settings.cleaning_start : null;
 
   const load = useCallback(async () => {
@@ -103,7 +104,7 @@ export function useChecklists(date: string) {
     const its = inTimeOrder(daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all, cleaningAt);
     const cleaningLine = daily ? its.find((i) => i.opens === 'cleaning') : undefined;
     const cleaning = daily ? cleaningFor(jobs.items, template, !!cleaningLine) : [];
-    const count = cleaningLine ? { done: 0, total: 0 } : tonight(cleaning, perNight);
+    const count = cleaningLine ? { done: 0, total: 0 } : tonight(cleaning);
     if (daily && ((!runsOn(template.days, date) && map.size === 0) || (all.length > 0 && its.length === 0 && cleaning.length === 0))) {
       otherDays.push(template);
       return [];

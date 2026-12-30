@@ -5,7 +5,7 @@ import type { IconName } from '../components/Icon';
  * overwhelming. A turned-off section disappears for HOH Leads, team members and the store tablet;
  * directors and admins still see it, marked "Off for the team". Stored in app_settings.hidden_sections.
  */
-export type SectionKey = 'checklists' | 'closing' | 'cleaning' | 'handoff' | 'issues' | 'waste' | 'schedule' | 'leaderboard' | 'focus' | 'announcements';
+export type SectionKey = 'checklists' | 'closing' | 'cleaning' | 'handoff' | 'issues' | 'waste' | 'shared' | 'schedule' | 'leaderboard' | 'focus' | 'announcements';
 
 export interface SectionDef {
   key: SectionKey;
@@ -23,6 +23,7 @@ export const SECTIONS: SectionDef[] = [
   { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift, and their rows on Home', icon: 'swap' },
   { key: 'issues', label: 'Equipment & Supplies', hint: 'Posting something broken or needed, and its card on Home', icon: 'wrench' },
   { key: 'waste', label: 'Waste Log', hint: 'Logging waste, and the night waste photo row on Home', icon: 'trash' },
+  { key: 'shared', label: 'Shared Table', hint: 'The pictures of what goes to Shared Table each night, and their rows on Home and the Closing Lead page', icon: 'heart' },
   { key: 'schedule', label: 'HOH Lead Schedule', hint: 'Which HOH Lead runs each shift, and “You lead next” on Home', icon: 'calendar' },
   { key: 'leaderboard', label: 'Leaderboard & points', hint: 'The top 5 board, its card on Home, and the +points on each Home row', icon: 'trophy' },
   { key: 'focus', label: 'Focus & shoutouts', hint: 'Focus of the week and shoutouts on Home', icon: 'target' },

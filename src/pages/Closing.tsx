@@ -6,14 +6,17 @@ import { WEEKDAYS, dayOf, daysLabel } from '../lib/days';
 import { closingLists } from '../lib/closing';
 import { nextShift, shiftName } from '../lib/handoff';
 import type { ClosingPart } from '../lib/types';
-import { clockKey, taskTimes, useChecklists } from '../lib/useChecklists';
+import { clockKey, taskTimes, useChecklists, startOf } from '../lib/useChecklists';
 import { cleaningFor, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
 import { useExpectations } from '../lib/useExpectations';
+import { pictures, spotsDone, useNightPhotos, useSharedCount } from '../lib/useNightPhotos';
+import { ClosingSpots } from '../components/NightPhotos';
+import { positionStart } from '../components/PositionStarts';
 import { useNightWastePhotos } from '../lib/useNightWastePhotos';
 import { usePositionDone, usePositions } from '../lib/usePositions';
 import { celebrate } from '../components/Celebrate';
 import ChecklistTasks from '../components/ChecklistTasks';
-import { CleanRow, CleanSheet, NightCleaning, useCleanActions } from '../components/CleanJobs';
+import { CleanRow, CleanSheet, MonthlyPlan, NightCleaning, useCleanActions } from '../components/CleanJobs';
 import { CrewExpectations, CrewRecord } from '../components/CleaningCrew';
 import Fold from '../components/Fold';
 import Icon, { type IconName } from '../components/Icon';
@@ -42,6 +45,11 @@ export default function Closing() {
   const { positions, tasksFor, filesFor, loading: loadingPositions } = usePositions();
   const positionDone = usePositionDone(today);
   const wastePhoto = settings.waste_photo_at_close;
+  const sharedPhotos = useSharedCount(today, show('shared') && sectionOn('shared'));
+  const spots = settings.closing_photos.spots;
+  const askPics = settings.closing_photos.on && spots.length > 0;
+  const { photos: closingShots, reload: reloadShots } = useNightPhotos('closing', today, today, askPics);
+  const picsDone = spotsDone(closingShots, spots);
   const nightPhotos = useNightWastePhotos(today, show('waste') && wastePhoto ? closing : undefined);
   const [open, setOpen] = useState<CleanItem | null>(null);
   const [clock, setClock] = useState(() => new Date());
@@ -52,8 +60,7 @@ export default function Closing() {
 
   const { main, others } = closingLists(progress, cfg.list_id, closing);
   const items = cleaningFor(cleaning.items, { id: main?.template.id ?? '', shift: closing }, true);
-  const perNight = settings.cleaning_monthly_per_night;
-  const n = tonight(items, perNight);
+  const n = tonight(items);
   const ready = !loading && !cleaning.loading && !loadingPositions;
   const reload = () => {
     reloadLists();
@@ -61,8 +68,8 @@ export default function Closing() {
   };
   const ids = new Set(items.map((i) => i.task.id));
   const actions = useCleanActions(today, cleaning.items, reload, (after) => {
-    // The last one tonight: celebrate. Doing an extra monthly one later doesn't set it off again.
-    if (n.left > 0 && tonight(after.filter((i) => ids.has(i.task.id)), perNight).left === 0) celebrate(`${closing} cleaning is done`, 'Every cleaning task for tonight is checked off. Nice work, team.');
+    // The last one tonight: celebrate. Catching up on a missed monthly one later doesn't set it off again.
+    if (n.left > 0 && tonight(after.filter((i) => ids.has(i.task.id))).left === 0) celebrate(`${closing} cleaning is done`, 'Every cleaning task for tonight is checked off. Nice work, team.');
   });
 
   /* ---- what belongs to which part of the night ---- */
@@ -72,8 +79,8 @@ export default function Closing() {
   const lateIds = new Set(n.daily.filter((i) => i.task.time_block === 2).map((i) => i.task.id));
   const cleanEarly = items.filter((i) => !lateIds.has(i.task.id));
   const cleanLate = items.filter((i) => lateIds.has(i.task.id));
-  const a = tonight(cleanEarly, perNight);
-  const b = tonight(cleanLate, perNight);
+  const a = tonight(cleanEarly);
+  const b = tonight(cleanLate);
   // The checklist's own "cleaning" line stands for the cleaning, which is right here: only shown when it has something of its own to say.
   const line = main?.cleaningLine;
   const lineDone = !!line && main!.checks.has(line.id);
@@ -86,21 +93,22 @@ export default function Closing() {
   const checked = (list: typeof tasks) => list.filter((i) => main!.checks.has(i.id)).length;
 
   // Closing lists someone else works through; the closing lead keeps an eye on them.
-  const watch: { key: string; to: string; title: string; done: number; total: number }[] = [];
-  if (show('lists') && sectionOn('checklists')) for (const p of others) watch.push({ key: p.template.id, to: `/checklists/${p.template.id}`, title: p.template.name, done: p.done, total: p.total });
-  const spots = show('positions') && sectionOn('checklists') ? positions.filter((p) => p.closing && (tasksFor(p.id).length > 0 || filesFor(p.id).length > 0)) : [];
+  const watch: { key: string; to: string; title: string; start: string | null; done: number; total: number }[] = [];
+  if (show('lists') && sectionOn('checklists')) for (const p of others) watch.push({ key: p.template.id, to: `/checklists/${p.template.id}`, title: p.template.name, start: startOf(p.template, settings), done: p.done, total: p.total });
+  const stations = show('positions') && sectionOn('checklists') ? positions.filter((p) => p.closing && (tasksFor(p.id).length > 0 || filesFor(p.id).length > 0)) : [];
 
   const next = nextShift(today, closing, shiftNames, settings.closed_days);
   const handoff = byKey.get(`${today}|${closing}`);
-  const pictures = photosFor(handoff).length;
+  const left = photosFor(handoff).length;
   const rest: { key: string; to: string; icon: IconName; title: string; sub: string; done?: boolean }[] = [];
+  if (show('shared') && sectionOn('shared')) rest.push({ key: 'shared', to: '/shared-table', icon: 'heart', title: 'Shared Table pictures', sub: sharedPhotos ? `${pictures(sharedPhotos)} in` : 'Take a picture of what goes to Shared Table tonight. It’s separate from the Waste Log', done: sharedPhotos > 0 });
   if (show('waste') && sectionOn('waste')) {
     rest.push(wastePhoto
       ? { key: 'waste', to: '/waste', icon: 'trash', title: 'Waste Log and one picture of all tonight’s waste', sub: nightPhotos ? 'Picture in' : 'Lay it all out together and take one picture', done: nightPhotos > 0 }
       : { key: 'waste', to: '/waste', icon: 'trash', title: 'Waste Log', sub: 'Log what was thrown away tonight' });
   }
   if (show('handoff') && sectionOn('handoff')) {
-    const status = handoff?.submitted_at ? `Submitted by ${handoff.submitted_by_name} at ${formatTime(handoff.submitted_at)}` : pictures ? `${pictures} picture${pictures === 1 ? '' : 's'} so far · not submitted yet` : 'Not submitted yet';
+    const status = handoff?.submitted_at ? `Submitted by ${handoff.submitted_by_name} at ${formatTime(handoff.submitted_at)}` : left ? `${pictures(left)} so far · not submitted yet` : 'Not submitted yet';
     // The handoff is the HOH Lead's, so it never counts against a closing lead.
     rest.push({ key: 'handoff', to: `/handoff?shift=${encodeURIComponent(closing)}&part=leave`, icon: 'camera', title: `Leaving: pictures and notes for ${shiftName(next)}`, sub: closers.length ? `The HOH Lead does this one · ${status}` : status, done: handoff?.submitted_at ? true : closers.length ? undefined : false });
   }
@@ -108,8 +116,8 @@ export default function Closing() {
 
   const clean: Step = { key: 'clean', time: `${short(starts)}–${short(focus)}`, title: 'Cleaning', done: a.done + checked(early), total: a.total + early.length };
   const close: Step = { key: 'close', time: `${short(focus)}–close`, title: 'Closing', done: b.done + checked(later), total: b.total + later.length };
-  const leave: Step = { key: 'leave', time: 'Last', title: 'Before you leave', done: tracked.filter((r) => r.done).length, total: tracked.length };
-  const steps = [clean, close, ...(rest.length ? [leave] : [])];
+  const leave: Step = { key: 'leave', time: 'Last', title: 'Before you leave', done: tracked.filter((r) => r.done).length + (askPics ? picsDone : 0), total: tracked.length + (askPics ? spots.length : 0) };
+  const steps = [clean, close, ...(rest.length || askPics ? [leave] : [])];
   const finished = (s: Step) => s.total > 0 && s.done === s.total;
   const nowKey = clockKey(`${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`);
   const second = nowKey >= clockKey(focus);
@@ -130,7 +138,6 @@ export default function Closing() {
   const onTonight = closers.filter((c) => c.days.includes(dayOf(today)));
   const who = closer?.name ?? (closingMode ? null : onTonight.map((c) => c.name).join(' and ') || null);
   const comingUp = items.filter((i) => i.status === 'later' && !i.task.monthly).sort((x, y) => x.dueOn.localeCompare(y.dueOn));
-  const monthDone = items.filter((i) => i.status === 'later' && i.task.monthly).sort((x, y) => (y.last?.done_on ?? '').localeCompare(x.last?.done_on ?? ''));
   const plainRow = (i: CleanItem) => <CleanRow key={i.task.id} item={i} busy={false} onCheck={() => {}} onOpen={() => setOpen(i)} />;
   const listDays = main?.template.days?.length ? <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(main.template.days)}</span> : null;
 
@@ -177,7 +184,7 @@ export default function Closing() {
           </nav>
 
           <NightBlock id="checklist-cleaning" time={`${formatClock(starts)} to ${formatClock(focus)}`} step={clean} icon="broom" late={late} now={current === 'clean'} className="sec-cleaning"
-            action={isAdmin && items.length > 0 && <Link to="/setup?tab=cleaning" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit cleaning tasks</Link>}>
+            action={isAdmin && items.length > 0 && <Link to="/setup?tab=cleaning" state={{ from }} className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit cleaning tasks</Link>}>
             {items.length === 0 ? (
               <div className="empty">
                 <p>No cleaning tasks yet. {isAdmin ? 'Add each day’s cleaning and the monthly list, and they show here.' : 'An admin adds them in Setup → Cleaning tasks.'}</p>
@@ -194,13 +201,14 @@ export default function Closing() {
             )}
           </NightBlock>
 
-          <NightBlock id="closing-close" time={`${formatClock(focus)} to close`} step={close} icon="moon" now={current === 'close'} className="sec-checklists">
-            {(watch.length > 0 || spots.length > 0) && (
+          <NightBlock id="closing-close" time={`${formatClock(focus)} to close`} step={close} icon="moon" now={current === 'close'} className="sec-checklists"
+            action={isAdmin && main && <Link to={`/checklists/${main.template.id}?edit=1`} state={{ from }} className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit closing tasks</Link>}>
+            {(watch.length > 0 || stations.length > 0) && (
               <div className="watch">
                 <h3 className="night-sub"><Icon name="users" size={18} /> Keep an eye on</h3>
                 <div className="watch-grid">
-                  {watch.map((w) => <WatchTile key={w.key} to={w.to} title={w.title} done={w.done} total={w.total} from={from} />)}
-                  {spots.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
+                  {watch.map((w) => <WatchTile key={w.key} to={w.to} title={w.title} start={w.start} done={w.done} total={w.total} from={from} />)}
+                  {stations.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} start={positionStart(p, settings)} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
                 </div>
               </div>
             )}
@@ -215,8 +223,15 @@ export default function Closing() {
             )}
           </NightBlock>
 
-          {rest.length > 0 && (
+          {(rest.length > 0 || askPics) && (
             <NightBlock id="closing-leave" time="Last thing" step={leave} icon="swap" now={current === 'leave'}>
+              {askPics && (
+                <div className="stack-sm">
+                  <h3 className="night-sub"><Icon name="camera" size={18} /> {spots.length === 1 ? 'One closing picture' : `${spots.length} closing pictures`} of the entire kitchen <span className="muted small">{picsDone === spots.length ? 'All in' : `${picsDone} of ${spots.length} in`}</span></h3>
+                  <ClosingSpots date={today} photos={closingShots} reload={reloadShots} />
+                  <Link to="/closing-pictures" state={{ from }} className="link-btn small">See the nights before</Link>
+                </div>
+              )}
               <ul className="todo-list">
                 {rest.map((r) => (
                   <li key={r.key}>
@@ -252,19 +267,18 @@ export default function Closing() {
                 <ul className="checklist">{comingUp.map(plainRow)}</ul>
               </Fold>
             )}
-            {monthDone.length > 0 && (
-              <Fold title={`Monthly cleaning, already done (${monthDone.length})`} summary={`Last: ${monthDone[0].task.name}`}>
-                <ul className="checklist">{monthDone.map(plainRow)}</ul>
-              </Fold>
-            )}
+            <MonthlyPlan items={items} onOpen={setOpen} />
             {!offForTeam('cleaning') && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> See all cleaning in the Cleaning Hub</Link>}
-            {show('crew') && canSchedule && crew.length > 0 && <CrewRecord crew={crew} logs={cleaning.logs} tasks={cleaning.tasks} today={today} />}
+            {show('crew') && canSchedule && crew.length > 0 && <CrewRecord crew={crew} logs={cleaning.logs} photos={cleaning.photos} tasks={cleaning.tasks} today={today} />}
           </section>
 
           {actions.photoInput}
           {open && (
             <CleanSheet
               item={items.find((i) => i.task.id === open.task.id) ?? open}
+              photos={cleaning.photos}
+              onAddPhoto={actions.takePhoto}
+              onRemovePhoto={actions.removePhoto}
               history={cleaning.logs.filter((l) => l.task_id === open.task.id).slice(0, 6)}
               busy={actions.busy === open.task.id}
               onDone={(i) => actions.markDone(i)}
@@ -299,11 +313,12 @@ function NightBlock({ id, time, step, icon, now, late = false, className = '', a
   );
 }
 
-function WatchTile({ to, title, done, total, from }: { to: string; title: string; done: number; total: number; from: { path: string; name: string } }) {
+function WatchTile({ to, title, start, done, total, from }: { to: string; title: string; start: string | null; done: number; total: number; from: { path: string; name: string } }) {
   const all = total > 0 && done === total;
   return (
     <Link to={to} state={{ from }} className={`watch-tile ${all ? 'done' : ''}`}>
       <strong>{title}</strong>
+      {start && <small className="watch-start">{start}</small>}
       <small>{total === 0 ? 'See the list' : all ? 'All done' : `${done} of ${total} done`}</small>
       <Icon name={all ? 'done' : 'chevron'} size={16} />
     </Link>

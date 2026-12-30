@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
-import { addDays, formatClock } from '../lib/dates';
-import type { TaskPage, CleaningCrewMember, ClosingPage, ClosingPart, PositionTask } from '../lib/types';
+import { addDays, formatClock, formatDay } from '../lib/dates';
+import type { PhotoPage, TaskPage, CleaningCrewMember, ClosingPage, ClosingPart, Position, PositionFile, PositionTask } from '../lib/types';
 import {
   ROLE_LABELS,
   GUEST_ACCESS_LABELS,
@@ -23,8 +23,10 @@ import {
   type Role,
   type WasteItem,
 } from '../lib/types';
-import { orOpenDay } from '../lib/handoff';
+import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, orOpenDay } from '../lib/handoff';
 import Icon, { type IconName } from '../components/Icon';
+import BackLink from '../components/BackLink';
+import { positionStart } from '../components/PositionStarts';
 import GrowArea from '../components/GrowArea';
 import DayPicker from '../components/DayPicker';
 import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib/days';
@@ -77,7 +79,7 @@ export default function Setup() {
       title: 'Your store',
       pages: [
         { key: 'tablet', label: 'HOH Kitchen Tablet (iPad link)', hint: 'The link and QR code that open the app on the kitchen iPad, and how to keep it there', icon: 'grid' },
-        { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, days closed, close-out time and time zone', icon: 'clock' },
+        { key: 'store', label: 'Store name & shift times', hint: 'The name at the top of the app, when each shift starts, days closed, close-out time, time zone and the “Made by” tag', icon: 'clock' },
         {
           key: 'notifications', label: 'Phone notifications', hint: 'Which alerts go to phones: handoff reminder, broken or needed, shift rated', icon: 'bell',
           status: settings.notifications_enabled ? { text: 'On', tone: 'ok' } : { text: 'Off', tone: 'plain' },
@@ -118,8 +120,8 @@ export default function Setup() {
       title: 'Daily work',
       pages: [
         { key: 'checklists', label: 'Checklists', hint: 'The AM and PM lead checklists: tasks, subtasks, do-by times, how-to notes, photo tasks', icon: 'check' },
-        { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, and its photo', icon: 'file' },
-        { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, the monthly list, and how many monthly ones a night', icon: 'broom' },
+        { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, when it starts, and its photo', icon: 'file' },
+        { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, which day of the month each monthly task is on, and how many photos each one needs', icon: 'broom' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
     },
@@ -134,7 +136,7 @@ export default function Setup() {
           key: 'expectations', label: 'Closing expectations', hint: 'What every closing lead reads and acknowledges', icon: 'megaphone',
           status: settings.lead_expectations.show ? { text: 'On', tone: 'ok' } : { text: 'Not shown yet', tone: 'warn' },
         },
-        { key: 'closing', label: 'Closing Lead page', hint: 'The one page with everything for the close: its name, which checklist it shows, and what else is on it', icon: 'moon' },
+        { key: 'closing', label: 'Closing Lead page', hint: 'The one page with everything for the close: its name, which checklist it shows, how many closing pictures, and what else is on it', icon: 'moon' },
         { key: 'closingpositions', label: 'Closing position checklists', hint: 'What each position does to close: a to-do list and its photo', icon: 'file' },
       ],
     },
@@ -190,7 +192,7 @@ export default function Setup() {
 
   return (
     <div className="page sec-setup">
-      <Link to="/setup" className="back-link"><Icon name="back" /> Setup</Link>
+      <BackLink to="/setup" name="Setup" />
       <div className="page-title">
         <span className="page-icon"><Icon name={page.icon} size={22} /></span>
         <h1>{page.label}</h1>
@@ -278,7 +280,12 @@ function nextOrder(rows: { sort_order: number }[]) {
 }
 
 /** A name or task you change right where it is. It grows to show all of it; Enter (or tapping away) saves. */
-function InlineText({ value, onSave, label, className = 'inline-input' }: { value: string; onSave: (v: string) => void; label: string; className?: string }) {
+/** Like InlineText, for something that may be left empty. */
+function OptionalText({ value, onSave, label, placeholder, className = 'inline-input' }: { value: string; onSave: (v: string) => void; label: string; placeholder?: string; className?: string }) {
+  return <InlineText optional value={value} onSave={onSave} label={label} placeholder={placeholder} className={className} />;
+}
+
+function InlineText({ value, onSave, label, placeholder, optional, className = 'inline-input' }: { value: string; onSave: (v: string) => void; label: string; placeholder?: string; optional?: boolean; className?: string }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
@@ -286,12 +293,13 @@ function InlineText({ value, onSave, label, className = 'inline-input' }: { valu
       rows={1}
       className={className}
       aria-label={label}
+      placeholder={placeholder}
       enterKeyHint="done"
       value={v}
       onChange={(e) => setV(e.target.value.replace(/\s*\n\s*/g, ' '))}
       onBlur={() => {
         const t = v.trim();
-        if (!t) setV(value);
+        if (!t && !optional) setV(value);
         else if (t !== value) onSave(t);
       }}
       onKeyDown={(e) => {
@@ -373,6 +381,11 @@ function StoreEditor() {
       <section className="card">
         <SectionIntro title="Store name">Shown under the app name at the top of every screen.</SectionIntro>
         <InlineText className="big-input" label="Store name" value={settings.store_name} onSave={(store_name) => save({ store_name }, 'Store name saved')} />
+      </section>
+
+      <section className="card">
+        <SectionIntro title="Made by">The small “Made by” tag at the bottom of every page. Leave it empty to take the tag off.</SectionIntro>
+        <OptionalText className="big-input" label="Made by" value={settings.made_by} placeholder="Your name" onSave={(made_by) => save({ made_by: made_by.slice(0, 80) }, made_by ? 'The tag is at the bottom of every page' : 'The tag is off')} />
       </section>
 
       <ShiftsEditor />
@@ -1129,6 +1142,18 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   );
 }
 
+/** The same editor on the checklist's own page (admins: Edit checklist). */
+export function ChecklistEdit({ id, onCopied, onGone }: { id: string; onCopied: (id: string) => void; onGone: () => void }) {
+  const { rows, loading, load } = useTable<ChecklistTemplate>('checklist_templates', { column: 'id', value: id });
+  const template = rows[0];
+  const gone = !loading && !template;
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!template) return <div className="spinner" />;
+  return <TemplateEditor template={template} onChanged={load} onCreated={onCopied} />;
+}
+
 function TemplateEditor({ template, onChanged, onCreated }: { template: ChecklistTemplate; onChanged: () => void; onCreated: (id: string) => void }) {
   const { toast, shiftNames, settings } = useApp();
   const confirm = useConfirm();
@@ -1257,12 +1282,12 @@ function TemplateEditor({ template, onChanged, onCreated }: { template: Checklis
                 </button>
                 <button
                   type="button"
-                  className={`photo-chip ${it.due_time || it.details || it.opens ? 'on' : ''}`}
+                  className={`photo-chip ${it.due_time || it.details || it.opens || it.opens_photos ? 'on' : ''}`}
                   title="Set a do-by time, a how-to note or a button to another page"
                   onClick={() => setEditing(it)}
                 >
                   <Icon name="clock" size={16} />
-                  {[it.due_time && `By ${formatClock(it.due_time)}`, it.details && (it.due_time ? 'note' : 'Has a note'), it.opens && 'button'].filter(Boolean).join(' · ') || 'Time, note & button'}
+                  {[it.due_time && `By ${formatClock(it.due_time)}`, it.details && (it.due_time ? 'note' : 'Has a note'), (it.opens || it.opens_photos) && 'button'].filter(Boolean).join(' · ') || 'Time, note & button'}
                 </button>
                 {!weekly && (
                   <button type="button" className={`photo-chip ${it.days?.length ? 'on' : ''} ${neverShows(it) ? 'chip-never' : ''}`} title="Choose which days this task shows" onClick={() => setEditing(it)}>
@@ -1433,7 +1458,7 @@ function CopySheet({ template, items, onClose, onCopied }: { template: Checklist
     // Tasks kept for other days stay behind; on a one-day copy the day is already the checklist's.
     const mine = items.filter((i) => !i.parent_id).filter((i) => !days.length || !i.days?.length || i.days.some((d) => days.includes(d)));
     const { error: e2 } = mine.length
-      ? await supabase.from('checklist_items').insert([...mine, ...items.filter((i) => mine.some((m) => m.id === i.parent_id))].map((i) => ({ id: copyId(i.id), parent_id: i.parent_id ? copyId(i.parent_id) : null, template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, opens: i.opens ?? null, days: days.length === 1 ? [] : i.days ?? [], sort_order: i.sort_order })))
+      ? await supabase.from('checklist_items').insert([...mine, ...items.filter((i) => mine.some((m) => m.id === i.parent_id))].map((i) => ({ id: copyId(i.id), parent_id: i.parent_id ? copyId(i.parent_id) : null, template_id: id, label: i.label, requires_photo: i.requires_photo, due_time: i.due_time ?? null, details: i.details ?? null, opens: i.opens ?? null, opens_photos: i.opens_photos ?? null, days: days.length === 1 ? [] : i.days ?? [], sort_order: i.sort_order })))
       : { error: null };
     if (e2) {
       setSaving(false);
@@ -1604,12 +1629,13 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
   const [time, setTime] = useState(item.due_time?.slice(0, 5) ?? '');
   const [note, setNote] = useState(item.details ?? '');
   const [days, setDays] = useState<number[]>(item.days ?? []);
-  const [opens, setOpens] = useState<TaskPage | ''>(item.opens ?? '');
+  const [opens, setOpens] = useState<TaskPage | PhotoPage | ''>(item.opens ?? item.opens_photos ?? '');
   const listDays = template.days ?? [];
   const [saving, setSaving] = useState(false);
   async function save() {
     setSaving(true);
-    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null, days, opens: opens || null }).eq('id', item.id);
+    const photoPage = opens === 'shared' || opens === 'closing';
+    const { error } = await supabase.from('checklist_items').update({ due_time: time || null, details: note.trim() || null, days, opens: photoPage ? null : opens || null, opens_photos: photoPage ? opens : null }).eq('id', item.id);
     setSaving(false);
     if (error) return toast(errorMessage(error), 'error');
     toast('Saved');
@@ -1642,11 +1668,13 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
         </label>
         <label className="field">
           <span>Button on this task (optional)</span>
-          <select value={opens} onChange={(e) => setOpens(e.target.value as TaskPage | '')}>
+          <select value={opens} onChange={(e) => setOpens(e.target.value as typeof opens)}>
             <option value="">No button</option>
             <option value="cleaning">Shows tonight’s cleaning</option>
             <option value="waste">Opens the Waste Log</option>
             <option value="handoff">Opens Shift Handoff</option>
+            <option value="shared">Opens Shared Table (pictures)</option>
+            <option value="closing">Opens the closing pictures of the kitchen</option>
           </select>
           <small className="muted">
             {opens === 'cleaning' ? 'The night’s cleaning shows right under this task, and this task checks itself off when the cleaning is done.' : 'For a task that is logged on another page, so nobody has to look for it.'}
@@ -1775,7 +1803,7 @@ function CrewEditor() {
 
 /** Each day's person and cleaning tasks. */
 function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: CleaningTask[]; monthly: number; crew: CleaningCrewMember[]; openDays: number[]; reload: () => void }) {
-  const { toast, settings } = useApp();
+  const { toast } = useApp();
   const [picking, setPicking] = useState<number | null>(null);
   const everyDay = tasks.filter((t) => !t.days?.length && t.every_days <= 1);
   const noDay = tasks.filter((t) => !t.days?.length && t.every_days > 1);
@@ -1819,7 +1847,7 @@ function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: Clea
     <section className="card">
       <SectionIntro title="Each day’s cleaning">Tap a day’s button to pick what gets cleaned that day. Whoever has that day gets those tasks.</SectionIntro>
       {everyDay.length > 0 && <p className="small"><strong>Every day, for whoever is on:</strong> {everyDay.map((t) => t.name).join(' · ')}</p>}
-      {monthly > 0 && <p className="small"><strong>Plus every night:</strong> {settings.cleaning_monthly_per_night === 1 ? 'one' : settings.cleaning_monthly_per_night} from the monthly list ({monthly} on it). Whoever is on picks.</p>}
+      {monthly > 0 && <p className="small"><strong>Plus the monthly cleaning:</strong> {monthly} {monthly === 1 ? 'task' : 'tasks'}, each on its own day of the month (<Link to="/setup?tab=cleaning">Setup → Cleaning tasks</Link>). Whoever is on that day does it.</p>}
       {noDay.length > 0 && (
         <div className="note-box stack-sm">
           <span className="small"><strong>No day yet:</strong> {noDay.map((t) => t.name).join(' · ')}. Until they have a day, they show as soon as they’re due.</span>
@@ -1976,6 +2004,7 @@ function ExpectationsEditor() {
 const CLOSING_PARTS: [ClosingPart, string, string][] = [
   ['expectations', 'Closing expectations', 'What you wrote in Setup → Closing expectations, to open and read'],
   ['lists', 'The other closing checklists', 'Each one with how far along it is'],
+  ['shared', 'Shared Table pictures', 'A way over to take them, and whether tonight’s are in. Separate from the Waste Log'],
   ['waste', 'Waste Log and tonight’s waste picture', 'A way over to log waste, and whether the picture is in'],
   ['handoff', 'Shift Handoff', 'The HOH Lead’s job, not the closing lead’s. Turn it on only if the closing lead should see whether it’s in'],
   ['positions', 'Closing position checklists', 'Each closing position with how far along it is'],
@@ -2012,6 +2041,7 @@ function ClosingEditor() {
           <small className="muted">The first choice switches by itself when you make a Monday list, a Tuesday list and so on.</small>
         </label>
       </section>
+      <ClosingPhotosEditor />
       <section className="card">
         <SectionIntro title="What else is on it">The checklist and tonight’s cleaning are always there. Turn the rest on or off.</SectionIntro>
         <ul className="notify-kinds section-switches">
@@ -2030,6 +2060,43 @@ function ClosingEditor() {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** How many closing pictures of the whole kitchen, and what each one shows. */
+function ClosingPhotosEditor() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const { on, spots } = settings.closing_photos;
+  const put = (change: Partial<typeof settings.closing_photos>, message: string) => save({ closing_photos: { on, spots, ...change } }, message);
+  return (
+    <section className="card stack">
+      <SectionIntro title="Closing pictures of the kitchen">Pictures taken at the end of the night so you can see the entire kitchen. They’re on the Closing Lead page under “Before you leave”, and whoever rates that close sees them.</SectionIntro>
+      <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+        <input type="checkbox" checked={on} onChange={(e) => put({ on: e.target.checked }, e.target.checked ? 'Closing pictures are asked for' : 'Closing pictures are off')} />
+        <span className="toggle-track" aria-hidden="true"><span /></span>
+        <span>{on ? 'Asked for every night' : 'Not asked for'}</span>
+      </label>
+      {on && (
+        <>
+          <label className="field">
+            <span>How many pictures</span>
+            <select value={spots.length} onChange={(e) => { const n = Number(e.target.value); put({ spots: Array.from({ length: n }, (_, i) => spots[i] ?? '') }, `${n} closing picture${n === 1 ? '' : 's'} a night`); }}>
+              {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+            </select>
+          </label>
+          <div className="field">
+            <span>What each picture shows (optional)</span>
+            <ol className="spot-names">
+              {spots.map((name, i) => (
+                <li key={i}><b>{i + 1}</b><OptionalText className="" label={`What picture ${i + 1} shows`} value={name} placeholder={`Picture ${i + 1}, e.g. Fry station`} onSave={(v) => put({ spots: spots.map((x, j) => (j === i ? v.slice(0, 60) : x)) }, 'Saved')} /></li>
+              ))}
+            </ol>
+          </div>
+          <Link to="/closing-pictures" className="btn btn-ghost btn-sm"><Icon name="camera" size={16} /> See the closing pictures</Link>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -2096,9 +2163,21 @@ function parseCleaning(text: string, monthly: boolean, days: number[]) {
   });
 }
 
+/** How many pictures a cleaning task needs. */
+function PhotoCount({ value, onChange, label, always }: { value: number; onChange: (n: number) => void; label: string; always?: boolean }) {
+  return (
+    <span className={`photo-chip photo-pick ${value ? 'on' : ''}`}>
+      <Icon name="camera" size={16} />
+      <select value={value} aria-label={label} onChange={(e) => onChange(Number(e.target.value))}>
+        {!always && <option value={0}>No photo</option>}
+        {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i ? `${i + 1} photos` : '1 photo'}</option>)}
+      </select>
+    </span>
+  );
+}
+
 function CleaningEditor() {
   const { shiftNames, toast, settings } = useApp();
-  const save = useSaveSettings();
   const { rows, run, load } = useTable<CleaningTask>('cleaning_tasks');
   const active = rows.filter((r) => r.active);
   const hidden = rows.filter((r) => !r.active);
@@ -2106,7 +2185,10 @@ function CleaningEditor() {
   const [text, setText] = useState('');
   const [kind, setKind] = useState<'pm' | 'monthly'>('pm');
   const [days, setDays] = useState<number[]>([]);
-  const [photo, setPhoto] = useState(true);
+  const [photo, setPhoto] = useState(1);
+  // The closing leads' switch asks for a picture of every task, so "none" isn't a choice then.
+  const { rows: people } = useTable<CleaningCrewMember>('cleaning_crew');
+  const always = settings.cleaning_crew_photo && people.some((c) => c.active);
   const [editing, setEditing] = useState<CleaningTask | null>(null);
   const closing = shiftNames[shiftNames.length - 1] ?? 'PM';
   const shiftOptions = [...shiftNames, 'Any'];
@@ -2126,7 +2208,7 @@ function CleaningEditor() {
     if (!parsed.length) return;
     const start = nextOrder(rows);
     const ok = await run(
-      supabase.from('cleaning_tasks').insert(parsed.map((p, i) => ({ name: p.name, monthly: p.monthly, days: p.days, every_days: p.monthly ? 30 : p.days.length ? 7 : 1, shift: closing, requires_photo: photo, sort_order: start + i }))),
+      supabase.from('cleaning_tasks').insert(parsed.map((p, i) => ({ name: p.name, monthly: p.monthly, days: p.days, every_days: p.monthly ? 30 : p.days.length ? 7 : 1, shift: closing, requires_photo: photo > 0, photo_count: Math.max(1, photo), sort_order: start + i }))),
       `Added ${parsed.length} cleaning task${parsed.length === 1 ? '' : 's'}`,
     );
     if (ok) setText('');
@@ -2143,12 +2225,13 @@ function CleaningEditor() {
     });
   }
 
-  const taskRow = (t: CleaningTask) => (
+  const taskRow = (t: CleaningTask, day?: ReactNode) => (
     <li key={t.id}>
       <InlineText label="Cleaning task" value={t.name} onSave={(name) => run(supabase.from('cleaning_tasks').update({ name }).eq('id', t.id))} />
       {byShift && <select value={t.shift} aria-label={`Shift for ${t.name}`} onChange={(e) => run(supabase.from('cleaning_tasks').update({ shift: e.target.value }).eq('id', t.id))}>
         {[...new Set([...shiftOptions, t.shift])].map((s) => <option key={s} value={s}>{s === 'Any' ? 'Any shift' : `${s} shift`}</option>)}
       </select>}
+      {day}
       {!t.monthly && (
         <button type="button" className={`photo-chip ${t.days?.length ? 'on' : ''}`} onClick={() => setEditing(t)}>
           <Icon name="calendar" size={16} /> {whenLabel(t)}
@@ -2157,14 +2240,12 @@ function CleaningEditor() {
       {extraLists(t).length > 0 && (
         <button type="button" className="photo-chip on" onClick={() => setEditing(t)}><Icon name="check" size={16} /> Also on {extraLists(t).map((l) => l.name).join(', ')}</button>
       )}
-      <button
-        type="button"
-        className={`photo-chip ${t.requires_photo ? 'on' : ''}`}
-        aria-pressed={t.requires_photo}
-        onClick={() => run(supabase.from('cleaning_tasks').update({ requires_photo: !t.requires_photo }).eq('id', t.id))}
-      >
-        <Icon name="camera" size={16} /> {t.requires_photo ? 'Photo required' : 'Ask for a photo'}
-      </button>
+      <PhotoCount
+        label={`Pictures for ${t.name}`}
+        value={t.requires_photo || always ? t.photo_count ?? 1 : 0}
+        always={always}
+        onChange={(n) => run(supabase.from('cleaning_tasks').update(n ? { requires_photo: true, photo_count: n } : { requires_photo: false }).eq('id', t.id))}
+      />
       <button className="icon-btn" aria-label={`More for ${t.name}`} onClick={() => setEditing(t)}><Icon name="edit" size={18} /></button>
       <button className="icon-btn" aria-label={`Remove ${t.name}`} onClick={() => hide(t)}><Icon name="x" size={18} /></button>
     </li>
@@ -2178,7 +2259,7 @@ function CleaningEditor() {
         </SectionIntro>
         <form className="task-add" onSubmit={add}>
           <Segmented label="What kind of cleaning" value={kind} options={[['pm', pm], ['monthly', 'Monthly']]} onChange={setKind} />
-          <p className="muted small">{kind === 'monthly' ? 'Each night they pick from this list. Once one is done, it’s off the list until next month.' : 'Shows only on the days you pick.'}</p>
+          <p className="muted small">{kind === 'monthly' ? 'Each one gets its own day of the month, the next free one. Change the day in the list below.' : 'Shows only on the days you pick.'}</p>
           {kind === 'pm' && (
             <div className="field">
               <DayPicker label="Days for these tasks" value={days} onChange={setDays} />
@@ -2198,11 +2279,7 @@ function CleaningEditor() {
             </ul>
           )}
           <div className="row-between wrap">
-            <label className={`toggle ${photo ? 'toggle-on' : ''}`}>
-              <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
-              <span className="toggle-track" aria-hidden="true"><span /></span>
-              <span>Ask for a photo</span>
-            </label>
+            <PhotoCount label="Pictures for these tasks" value={always && !photo ? 1 : photo} always={always} onChange={setPhoto} />
             <button className="btn btn-primary" disabled={!parsed.length}><Icon name="plus" size={18} /> Add {parsed.length > 1 ? `${parsed.length} tasks` : 'task'}</button>
           </div>
         </form>
@@ -2210,19 +2287,10 @@ function CleaningEditor() {
 
       <section className="card">
         <SectionIntro title={`1. ${pm} (${daily.length})`}>What gets cleaned on each day. {auto.length ? `Shows on the Closing Lead page and on ${auto.map((l) => l.name).join(', ')}.` : 'Shows on the Closing Lead page.'}</SectionIntro>
-        {daily.length === 0 ? <p className="muted">None yet.</p> : <ul className="edit-list clean-edit-list">{daily.map(taskRow)}</ul>}
+        {daily.length === 0 ? <p className="muted">None yet.</p> : <ul className="edit-list clean-edit-list">{daily.map((t) => taskRow(t))}</ul>}
       </section>
 
-      <section className="card">
-        <SectionIntro title={`2. Monthly cleaning (${monthly.length})`}>They pick from this list each night. A finished one is off the list until the 1st of next month.</SectionIntro>
-        <label className="field">
-          <span>How many to do each night</span>
-          <select value={settings.cleaning_monthly_per_night} onChange={(e) => save({ cleaning_monthly_per_night: Number(e.target.value) }, `Monthly cleaning each night: ${e.target.value}`)}>
-            {[1, 2, 3, 4, 5].map((x) => <option key={x} value={x}>{x} a night</option>)}
-          </select>
-        </label>
-        {monthly.length === 0 ? <p className="muted">None yet. Until there’s one, only part 1 shows.</p> : <ul className="edit-list clean-edit-list">{monthly.map(taskRow)}</ul>}
-      </section>
+      <MonthlyEditor tasks={monthly} row={taskRow} reload={load} />
 
       {hidden.length > 0 && (
         <Fold title={`Removed cleaning tasks (${hidden.length})`} summary="Bring one back">
@@ -2241,6 +2309,58 @@ function CleaningEditor() {
 
       {editing && <CleaningJobSheet task={editing} areas={areas} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
+  );
+}
+
+/** Which day of the month each monthly task is on. Picking a day that's taken swaps the two, so there stays one a day. */
+function MonthlyEditor({ tasks, row, reload }: { tasks: CleaningTask[]; row: (t: CleaningTask, day: ReactNode) => ReactNode; reload: () => Promise<void> }) {
+  const { today, settings, toast } = useApp();
+  const closed = settings.closed_days;
+  const slots = Array.from({ length: monthSlots(closed) }, (_, i) => i + 1);
+  const slotOf = (t: CleaningTask) => t.month_slot ?? 1;
+  const next = firstOfNextMonth(today);
+  const nothingLeft = tasks.every((t) => monthlyDay(slotOf(t), today, closed) < today);
+  const [picked, setPicked] = useState<'this' | 'next' | null>(null);
+  const month = picked ?? (tasks.length > 0 && nothingLeft ? 'next' : 'this');
+  const at = month === 'this' ? today : next;
+  const monthName = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' });
+  const list = [...tasks].sort((a, b) => slotOf(a) - slotOf(b) || a.sort_order - b.sort_order);
+  const wanted = new Map(list.map((t, i) => [t.id, 1 + (i % slots.length)]));
+  const uneven = list.some((t) => wanted.get(t.id) !== slotOf(t));
+
+  async function put(changes: { id: string; month_slot: number }[], message: string) {
+    const before = changes.map((c) => ({ id: c.id, month_slot: slotOf(tasks.find((t) => t.id === c.id)!) }));
+    const write = (rows: typeof changes) => Promise.all(rows.map((c) => supabase.from('cleaning_tasks').update({ month_slot: c.month_slot }).eq('id', c.id)));
+    const bad = (await write(changes)).find((x) => x.error);
+    await reload();
+    if (bad) return toast(errorMessage(bad.error), 'error');
+    toast(message, 'ok', { undo: async () => { await write(before); await reload(); } });
+  }
+  function moveTo(t: CleaningTask, slot: number) {
+    const there = tasks.filter((x) => x.id !== t.id && slotOf(x) === slot);
+    const day = formatDay(monthlyDay(slot, at, closed));
+    if (!there.length) return put([{ id: t.id, month_slot: slot }], `“${t.name}” is on ${day}`);
+    return put([{ id: t.id, month_slot: slot }, ...there.map((x) => ({ id: x.id, month_slot: slotOf(t) }))], `Swapped with “${there[0].name}”`);
+  }
+
+  return (
+    <section className="card">
+      <SectionIntro title={`2. Monthly cleaning (${tasks.length})`}>Every task has its own day, so nobody picks: it shows up by itself that day. They run in the same order every month, one for each day you’re open. The dates move a little because closed days are skipped.</SectionIntro>
+      {tasks.length === 0 ? <p className="muted">None yet. Until there’s one, only part 1 shows.</p> : (
+        <>
+          <Segmented label="Show the dates for" value={month} options={[['this', monthName(today)], ['next', monthName(next)]]} onChange={setPicked} />
+          <p className="muted small">To move a task, pick another day for it. If that day is taken, the two trade places.</p>
+          {uneven && <div className="note-box row-between wrap"><span className="small">Some days are empty or have more than one.</span><button type="button" className="btn btn-primary btn-sm" onClick={() => put(list.filter((t) => wanted.get(t.id) !== slotOf(t)).map((t) => ({ id: t.id, month_slot: wanted.get(t.id)! })), 'One a day, in order')}>Make it one a day</button></div>}
+          <ul className="edit-list clean-edit-list">
+            {list.map((t) => row(t, (
+              <select className="month-pick" aria-label={`Day of the month for ${t.name}`} value={slotOf(t)} onChange={(e) => moveTo(t, Number(e.target.value))}>
+                {slots.map((x) => <option key={x} value={x}>{formatDay(monthlyDay(x, at, closed))}{x > openMonth(at, closed).length ? ' (last open day)' : ''}</option>)}
+              </select>
+            )))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -2277,7 +2397,7 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
     <Modal title={task.name} onClose={onClose}>
       <div className="stack">
         <Segmented label="What kind of cleaning" value={kind} options={[['pm', pm], ['monthly', 'Monthly']]} onChange={setKind} />
-        {monthly && <p className="muted small">On the list to pick from each night. Once it’s done, it’s off the list until next month.</p>}
+        {monthly && <p className="muted small">Done once a month, on its own day. Change the day in the Monthly cleaning list.</p>}
         {!monthly && <Segmented label="When it’s due" value={when} options={[['every', 'Every so often'], ['days', 'Certain days']]} onChange={setWhen} />}
         {monthly ? null : when === 'every' ? <EverySelect value={every} onChange={setEvery} label="How often" /> : (
           <div className="field">
@@ -2510,13 +2630,109 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
   );
 }
 
+/** One position: its name, notes, to-do list and photos. In Setup, and on the position's own page (admins: Edit checklist). */
+export function PositionEditor({ position, files, tasks, subtasks, reload }: { position: Position; files: PositionFile[]; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
+  const { toast, settings } = useApp();
+  const confirm = useConfirm();
+  const [uploading, setUploading] = useState(false);
+
+  async function run(p: PromiseLike<{ error: unknown }>, ok?: string) {
+    const { error } = await p;
+    if (error) return toast(errorMessage(error), 'error'), false;
+    if (ok) toast(ok);
+    await reload();
+    return true;
+  }
+
+  async function attach(list: File[]) {
+    setUploading(true);
+    let added = 0;
+    for (const f of list) {
+      try {
+        const { path, contentType } = await uploadFile(`positions/${position.id}`, f);
+        const { error } = await supabase.from('position_files').insert({ position_id: position.id, path, file_name: f.name || 'Checklist', content_type: contentType });
+        if (error) throw error;
+        added++;
+      } catch (e) {
+        toast(errorMessage(e), 'error');
+      }
+    }
+    setUploading(false);
+    if (added) toast(`Attached ${added} file${added > 1 ? 's' : ''} to ${position.name}`);
+    reload();
+  }
+
+  return (
+    <section className="card">
+      <label className="field">
+        <span>Position name</span>
+        <InlineText className="big-input" label="Position name" value={position.name} onSave={(name) => run(supabase.from('positions').update({ name }).eq('id', position.id), 'Saved')} />
+      </label>
+      <label className="field">
+        <span>Starts at</span>
+        <input type="time" value={position.start_time?.slice(0, 5) ?? ''} onChange={(e) => run(supabase.from('positions').update({ start_time: e.target.value || null }).eq('id', position.id))} />
+        <small className="muted">
+          {position.start_time ? 'Its own start time. Clear it to go by the day again.'
+            : position.closing ? `Empty, so it uses the Closing times: ${positionStart(position, settings)}.`
+            : 'Empty, so it shows the time of each part of the day it has to-dos in. Those are set in Setup → Checklists.'}
+        </small>
+      </label>
+      <label className="field">
+        <span>Notes for this position (optional)</span>
+        <GrowArea
+          rows={2}
+          defaultValue={position.description ?? ''}
+          placeholder="e.g. Ask the HOH Lead for the laminated copy if the printout is missing."
+          onBlur={(e) => {
+            const v = e.target.value.trim() || null;
+            if (v !== (position.description ?? null)) run(supabase.from('positions').update({ description: v }).eq('id', position.id), 'Saved');
+          }}
+        />
+      </label>
+      <PositionTasksEditor closing={!!position.closing} positionId={position.id} tasks={tasks} subtasks={subtasks} reload={reload} />
+      <div className="field">
+        <span>Photo or PDF of the paper checklist</span>
+        <div className="photo-grid">
+          {files.map((f) => (
+            <PhotoThumb
+              key={f.id}
+              path={f.path}
+              contentType={f.content_type}
+              label={f.file_name}
+              onDelete={async () => {
+                if (!(await confirm({ title: `Remove ${f.file_name}?`, confirmLabel: 'Remove', danger: true }))) return;
+                if (await run(supabase.from('position_files').delete().eq('id', f.id), 'File removed')) await removeFiles([f.path]);
+              }}
+            />
+          ))}
+          <PhotoPicker onFiles={attach} busy={uploading} accept="image/*,application/pdf" className="photo-add">
+            Attach photo or PDF
+          </PhotoPicker>
+        </div>
+        <p className="muted small">Tip: lay the paper checklist flat in good light and take the photo straight on.</p>
+      </div>
+      <div className="row-between wrap">
+        <ActiveToggle active={position.active} onChange={(active) => run(supabase.from('positions').update({ active }).eq('id', position.id))} />
+        <button
+          className="btn btn-ghost btn-sm text-danger"
+          onClick={async () => {
+            if (!(await confirm({ title: `Delete ${position.name}?`, body: 'Its to-do list, check-offs and attached files are removed too.', confirmLabel: 'Delete position', danger: true }))) return;
+            const paths = files.map((f) => f.path);
+            if (await run(supabase.from('positions').delete().eq('id', position.id), 'Position deleted')) await removeFiles(paths);
+          }}
+        >
+          <Icon name="trash" size={16} /> Delete position
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function PositionsEditor({ closing }: { closing: boolean }) {
   const { positions: everyone, filesFor, tasksFor, subtasksFor, reload } = usePositions(true);
   const { toast } = useApp();
-  const confirm = useConfirm();
   const positions = everyone.filter((p) => !!p.closing === closing);
   const [selected, setSelected] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
   const current = positions.find((p) => p.id === selected) ?? positions[0] ?? null;
   const files = current ? filesFor(current.id) : [];
 
@@ -2535,25 +2751,6 @@ function PositionsEditor({ closing }: { closing: boolean }) {
     [list[index], list[j]] = [list[j], list[index]];
     const results = await Promise.all(list.map((r, i) => supabase.from('positions').update({ sort_order: i + 1 }).eq('id', r.id)));
     await run(Promise.resolve({ error: results.find((r) => r.error)?.error ?? null }));
-  }
-
-  async function attach(list: File[]) {
-    if (!current) return;
-    setUploading(true);
-    let added = 0;
-    for (const f of list) {
-      try {
-        const { path, contentType } = await uploadFile(`positions/${current.id}`, f);
-        const { error } = await supabase.from('position_files').insert({ position_id: current.id, path, file_name: f.name || 'Checklist', content_type: contentType });
-        if (error) throw error;
-        added++;
-      } catch (e) {
-        toast(errorMessage(e), 'error');
-      }
-    }
-    setUploading(false);
-    if (added) toast(`Attached ${added} file${added > 1 ? 's' : ''} to ${current.name}`);
-    reload();
   }
 
   return (
@@ -2582,61 +2779,7 @@ function PositionsEditor({ closing }: { closing: boolean }) {
         </ul>
       </section>
 
-      {current && (
-        <section className="card" key={current.id}>
-          <label className="field">
-            <span>Position name</span>
-            <InlineText className="big-input" label="Position name" value={current.name} onSave={(name) => run(supabase.from('positions').update({ name }).eq('id', current.id), 'Saved')} />
-          </label>
-          <label className="field">
-            <span>Notes for this position (optional)</span>
-            <GrowArea
-              rows={2}
-              defaultValue={current.description ?? ''}
-              placeholder="e.g. Ask the HOH Lead for the laminated copy if the printout is missing."
-              onBlur={(e) => {
-                const v = e.target.value.trim() || null;
-                if (v !== (current.description ?? null)) run(supabase.from('positions').update({ description: v }).eq('id', current.id), 'Saved');
-              }}
-            />
-          </label>
-          <PositionTasksEditor closing={closing} positionId={current.id} tasks={tasksFor(current.id)} subtasks={subtasksFor(current.id)} reload={reload} />
-          <div className="field">
-            <span>Photo or PDF of the paper checklist</span>
-            <div className="photo-grid">
-              {files.map((f) => (
-                <PhotoThumb
-                  key={f.id}
-                  path={f.path}
-                  contentType={f.content_type}
-                  label={f.file_name}
-                  onDelete={async () => {
-                    if (!(await confirm({ title: `Remove ${f.file_name}?`, confirmLabel: 'Remove', danger: true }))) return;
-                    if (await run(supabase.from('position_files').delete().eq('id', f.id), 'File removed')) await removeFiles([f.path]);
-                  }}
-                />
-              ))}
-              <PhotoPicker onFiles={attach} busy={uploading} accept="image/*,application/pdf" className="photo-add">
-                Attach photo or PDF
-              </PhotoPicker>
-            </div>
-            <p className="muted small">Tip: lay the paper checklist flat in good light and take the photo straight on.</p>
-          </div>
-          <div className="row-between wrap">
-            <ActiveToggle active={current.active} onChange={(active) => run(supabase.from('positions').update({ active }).eq('id', current.id))} />
-            <button
-              className="btn btn-ghost btn-sm text-danger"
-              onClick={async () => {
-                if (!(await confirm({ title: `Delete ${current.name}?`, body: 'Its to-do list, check-offs and attached files are removed too.', confirmLabel: 'Delete position', danger: true }))) return;
-                const paths = files.map((f) => f.path);
-                if (await run(supabase.from('positions').delete().eq('id', current.id), 'Position deleted')) await removeFiles(paths);
-              }}
-            >
-              <Icon name="trash" size={16} /> Delete position
-            </button>
-          </div>
-        </section>
-      )}
+      {current && <PositionEditor key={current.id} position={current} files={files} tasks={tasksFor(current.id)} subtasks={subtasksFor(current.id)} reload={reload} />}
     </div>
   );
 }

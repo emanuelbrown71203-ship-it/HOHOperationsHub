@@ -26,7 +26,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   // Count badges: something is waiting there.
   const { open: requests } = useKitchenRequests();
   const { items: cleaning } = useCleaning(today);
-  const cleaningLeft = tonight(cleaning.filter((i) => onShift(i.task, shift)), settings.cleaning_monthly_per_night).left;
+  const cleaningLeft = tonight(cleaning.filter((i) => onShift(i.task, shift))).left;
   // On the closing shift the cleaning count sits on the Closing Lead page, so it isn't counted twice.
   const closingNow = sectionOn('closing') && shift === shiftNames[shiftNames.length - 1];
   const reads = useToRead();
@@ -36,12 +36,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const openPicker = useCallback(() => setPickerOpen(true), []);
   const needsLead = isKitchen && !actorName && !closedToday;
 
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, closingPictures: settings.closing_photos.on && settings.closing_photos.spots.length > 0 };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
   const { pathname } = useLocation();
   // Sub-pages light up the tab they belong to (fryers, waste and issues live under Kitchen).
-  const KITCHEN = ['/kitchen', '/waste', '/notes'];
+  const KITCHEN = ['/kitchen', '/waste', '/notes', '/shared-table'];
   const tabFor = (to: string) => (to === '/' ? pathname === '/' : to === '/kitchen' ? KITCHEN.includes(pathname) : pathname === to || pathname.startsWith(`${to}/`));
   const moreActive = !tabs.some((t) => tabFor(t.to));
   const inTabs = new Set(tabs.map((t) => t.to));
@@ -135,6 +135,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </button>
         )}
         {children}
+        {settings.made_by && <footer className="made-by"><span>Made by {settings.made_by}</span></footer>}
       </main>
 
       <nav className="tabbar" aria-label="Main">

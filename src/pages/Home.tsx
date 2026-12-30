@@ -22,6 +22,7 @@ import { useAckCount } from '../components/AckList';
 import { READ_EVENT } from '../components/ReadFirst';
 import { useExpectations } from '../lib/useExpectations';
 import { closingLists } from '../lib/closing';
+import { pictures, spotsDone, useNightPhotos, useSharedCount } from '../lib/useNightPhotos';
 import { useNightWastePhotos } from '../lib/useNightWastePhotos';
 import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
@@ -149,7 +150,7 @@ function ShiftView() {
   const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
   const pv = withDefaults(settings.point_values);
   // Sections turned off for the team (Setup → Sections on or off) drop out of the shift cards.
-  const on = { checklists: sectionOn('checklists'), closing: sectionOn('closing'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), points: sectionOn('leaderboard') };
+  const on = { checklists: sectionOn('checklists'), closing: sectionOn('closing'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), shared: sectionOn('shared'), points: sectionOn('leaderboard') };
   const pts = (n: number, each = false) => (on.points && n > 0 ? `+${n}${each ? ' each' : ''}` : undefined);
   const closingShift = shiftNames[shiftNames.length - 1];
   const wastePhotoRow = settings.waste_photo_at_close && on.waste;
@@ -157,6 +158,9 @@ function ShiftView() {
   const closingList = on.closing ? closingLists(progress, settings.closing_page.list_id, closingShift).main?.template.id : undefined;
   const nightPhotos = useNightWastePhotos(today, wastePhotoRow ? closingShift : undefined);
 
+  const sharedPhotos = useSharedCount(today, on.shared);
+  const closingPics = settings.closing_photos;
+  const { photos: closingShots } = useNightPhotos('closing', today, today, on.closing && closingPics.on);
   const tone = shiftTone(shiftNames, shift);
   const current = shiftNames.indexOf(shift);
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
@@ -192,13 +196,13 @@ function ShiftView() {
         done: p.done === p.total,
         icon: 'check',
         title: p.template.name,
-        sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `Starts ${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
+        sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
         to: p.template.id === closingList ? '/closing' : `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
     const onClosing = isClose && on.closing;
-    const jobs = tonight(on.cleaning || onClosing ? cleaning.filter((i) => i.task.shift === s) : [], settings.cleaning_monthly_per_night);
+    const jobs = tonight(on.cleaning || onClosing ? cleaning.filter((i) => i.task.shift === s) : []);
     if (jobs.total) {
       const late = jobs.daily.filter((i) => i.status === 'overdue').length;
       reqs.push({
@@ -224,6 +228,29 @@ function ShiftView() {
         pts: pts(pv.waste_photo),
       });
     }
+    if (isClose && on.closing && closingPics.on && closingPics.spots.length > 0) {
+      const got = spotsDone(closingShots, closingPics.spots);
+      reqs.push({
+        at: 'y5',
+        key: 'closing-pictures',
+        done: got === closingPics.spots.length,
+        icon: 'camera',
+        title: `${closingPics.spots.length} closing picture${closingPics.spots.length === 1 ? '' : 's'} of the entire kitchen`,
+        sub: got === closingPics.spots.length ? 'All in' : `${got} of ${closingPics.spots.length} in`,
+        to: '/closing-pictures',
+      });
+    }
+    if (isClose && on.shared) {
+      reqs.push({
+        at: 'x5',
+        key: 'shared',
+        done: sharedPhotos > 0,
+        icon: 'heart',
+        title: 'Shared Table pictures',
+        sub: sharedPhotos > 0 ? `${pictures(sharedPhotos)} in` : 'Take a picture of what goes to Shared Table tonight. It’s separate from the Waste Log',
+        to: '/shared-table',
+      });
+    }
     if (on.handoff) reqs.push({
       at: 'z',
       key: 'handoff',
@@ -241,7 +268,7 @@ function ShiftView() {
   });
 
   const anyShift = on.checklists && !closedToday ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
-  const anyJobs = tonight(on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift)) : [], settings.cleaning_monthly_per_night);
+  const anyJobs = tonight(on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift)) : []);
 
   // Celebrate when the current shift's whole list gets cleared while the app is open.
   const now = cards.find((c) => c.status === 'now');

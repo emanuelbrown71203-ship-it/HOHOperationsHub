@@ -1,14 +1,15 @@
-import { isClosed } from './handoff';
+import { firstOfNextMonth, isClosed, monthlyDay } from './handoff';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 import { useApp } from './app';
-import { addDays, formatClock } from './dates';
+import { useNightPhotos } from './useNightPhotos';
+import { addDays, formatClock, localDate } from './dates';
 import { daysLabel, runsOn } from './days';
-import type { AppSettings, CleaningCrewMember, CleaningLog, CleaningTask } from './types';
+import type { AppSettings, CleaningCrewMember, CleaningLog, CleaningTask, NightPhoto } from './types';
 
-/** `choose`: a monthly task nobody has done this month, open to pick tonight. */
-export type CleanStatus = 'overdue' | 'due' | 'choose' | 'done' | 'later';
+/** `missed`: a monthly task whose day went by this month. It can still be done until the month ends. */
+export type CleanStatus = 'overdue' | 'due' | 'missed' | 'done' | 'later';
 
 export interface CleanItem {
   task: CleaningTask;
@@ -20,12 +21,11 @@ export interface CleanItem {
   /** When it is next due (today for anything due or overdue). */
   dueOn: string;
   overdueDays: number;
+  /** Pictures that are in for that day (only for a task that needs more than one). */
+  pictures: NightPhoto[];
+  /** Monthly tasks: their day in this month. */
+  monthDay?: string;
 }
-
-const firstOfNextMonth = (date: string) => {
-  const [y, m] = date.split('-').map(Number);
-  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
-};
 
 export const dayDiff = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / 864e5);
 
@@ -48,6 +48,9 @@ export const blockLabel = (s: Pick<AppSettings, 'cleaning_start' | 'cleaning_foc
 
 /** The heading over the closing lead's cleaning. The separate Cleaning Hub page is always called "Cleaning Hub". */
 export const closingCleaningName = (s: Pick<AppSettings, 'cleaning_hub_name'>) => s.cleaning_hub_name?.trim() || 'Cleaning';
+
+/** How many pictures a task needs before it's done. */
+export const photosNeeded = (t: CleaningTask) => (t.requires_photo ? Math.max(1, t.photo_count ?? 1) : 0);
 
 /** Does this job belong to that shift? ('Any' jobs belong to every shift.) */
 export const onShift = (t: CleaningTask, shift: string) => t.shift === shift || t.shift === 'Any';
@@ -75,6 +78,7 @@ export function useCleaning(today: string) {
   }, [load]);
   useRealtime(['cleaning_tasks', 'cleaning_logs', 'cleaning_crew'], load);
 
+  const { photos, reload: reloadPhotos } = useNightPhotos('cleaning', addDays(today, -35), today);
   // With a cleaning crew, every finished job needs a picture (Setup → Cleaning crew).
   const closed = settings.closed_days;
   const byArea = settings.cleaning_split === 'area';
@@ -87,15 +91,19 @@ export function useCleaning(today: string) {
         for (let i = 0; i < 14 && (isClosed(d, closed) || !ok(d)); i++) d = addDays(d, 1);
         return d;
       };
-      return tasks.filter((t) => t.active).map((raw) => {
+      const due = tasks.filter((t) => t.active).map((raw): Omit<CleanItem, 'pictures'> => {
         const task = { ...raw, shift: owner ?? raw.shift, requires_photo: raw.requires_photo || crewPhoto };
         const mine = logs.filter((l) => l.task_id === task.id && l.done_on <= today);
         const todayLog = mine.find((l) => l.done_on === today);
         const last = mine[0];
-        if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0 };
-        if (task.monthly) {
+        const monthDay = task.monthly ? monthlyDay(task.month_slot, today, closed) : undefined;
+        if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0, monthDay };
+        if (monthDay) {
           const doneThisMonth = !!last && last.done_on.slice(0, 7) === today.slice(0, 7);
-          return { task, status: doneThisMonth || isClosed(today, closed) ? 'later' : 'choose', last, dueOn: doneThisMonth ? firstDay(firstOfNextMonth(today), () => true) : firstDay(today, () => true), overdueDays: 0 };
+          // Added after its day had gone by: it starts next month instead of counting as missed.
+          const tooNew = !!task.created_at && localDate(new Date(task.created_at)) > monthDay;
+          if (doneThisMonth || tooNew) return { task, status: 'later', last, dueOn: monthlyDay(task.month_slot, firstOfNextMonth(today), closed), overdueDays: 0, monthDay };
+          return { task, status: monthDay === today ? 'due' : monthDay < today ? 'missed' : 'later', last, dueOn: monthDay, overdueDays: 0, monthDay };
         }
         if (task.days?.length) {
           // Certain days of the week: due on those days only, or on the first of them once it has come around again.
@@ -118,27 +126,32 @@ export function useCleaning(today: string) {
         // A daily job is simply due today; missing yesterday isn't something to act on now.
         return { task, status: late > 0 && task.every_days > 1 ? 'overdue' : 'due', last, dueOn: today, overdueDays: task.every_days > 1 ? late : 0 };
       });
+      return due.map((i) => ({ ...i, pictures: photos.filter((p) => p.task_id === i.task.id && p.log_date === today) }));
     },
-    [tasks, logs, today, owner, crew, crewPhoto, byArea, closed],
+    [tasks, logs, photos, today, owner, crew, crewPhoto, byArea, closed],
   );
 
-  return { tasks, logs, items, crew, loading, reload: load };
+  const reload = useCallback(() => {
+    load();
+    reloadPhotos();
+  }, [load, reloadPhotos]);
+  return { tasks, logs, items, photos, crew, loading, reload };
 }
 
 /**
- * The night's cleaning, the way the closing lead's list says it: today's cleaning, plus so many monthly ones (any of them).
- * Every count on every screen comes from here.
+ * The night's cleaning, the way the closing lead's list says it: today's cleaning, plus the monthly one that is on this day.
+ * A monthly task whose day went by is `missed`: shown, but not counted against tonight. Every count on every screen comes from here.
  */
-export function tonight(items: CleanItem[], perNight: number) {
+export function tonight(items: CleanItem[]) {
   const daily = items.filter((i) => !i.task.monthly && i.status !== 'later');
   const monthly = items.filter((i) => i.task.monthly);
-  const monthlyDone = monthly.filter((i) => i.status === 'done');
-  const picks = monthly.filter((i) => i.status === 'choose');
-  const need = Math.min(perNight, monthlyDone.length + picks.length);
+  const monthNight = monthly.filter((i) => i.status === 'due' || i.status === 'done');
+  const missed = monthly.filter((i) => i.status === 'missed').sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   const dailyDone = daily.filter((i) => i.status === 'done').length;
-  const done = dailyDone + Math.min(monthlyDone.length, need);
-  const total = daily.length + need;
-  return { daily, dailyDone, monthly, monthlyDone, picks, need, stillToPick: Math.max(0, need - monthlyDone.length), done, total, left: total - done };
+  const monthNightDone = monthNight.filter((i) => i.status === 'done').length;
+  const done = dailyDone + monthNightDone;
+  const total = daily.length + monthNight.length;
+  return { daily, dailyDone, monthly, monthNight, monthNightDone, missed, done, total, left: total - done };
 }
 
 /** The cleaning a checklist shows: everything for its shift when it has a cleaning line, otherwise just what was put on it. */

@@ -534,7 +534,7 @@ export function ClosingScope({ children }: { children: ReactNode }) {
   const { pathname, state } = useLocation();
   const { closers, closer, isKitchen, preview, ensureActor, toast } = app;
   const cameFrom = (state as { from?: { path?: string } } | null)?.from?.path;
-  const on = isKitchen && closers.length > 0 && (pathname === '/closing' || pathname === '/expectations' || (cameFrom === '/closing' && pathname !== '/handoff'));
+  const on = isKitchen && closers.length > 0 && (pathname === '/closing' || pathname === '/expectations' || pathname === '/closing-pictures' || pathname === '/shared-table' || (cameFrom === '/closing' && pathname !== '/handoff'));
   const value: AppState = !on ? app : {
     ...app,
     closingMode: true,

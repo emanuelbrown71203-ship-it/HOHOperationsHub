@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 /** Everything that isn't in the phone tab bar, grouped like the menu, each with a line saying what it's for. */
 export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, number>; onNavigate?: () => void }) {
   const { isAdmin, canSchedule, canViewScores, profile, sectionOn, offForTeam, isGuest, settings } = useApp();
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, closingPictures: settings.closing_photos.on && settings.closing_photos.spots.length > 0 };
   const inTabs = new Set(tabItems(ctx).map((t) => t.to));
   const groups = navGroups(ctx)
     .map((g) => ({ ...g, items: g.items.filter((i) => !inTabs.has(i.to)) }))

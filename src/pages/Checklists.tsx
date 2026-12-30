@@ -9,6 +9,7 @@ import DateNav from '../components/DateNav';
 import { ClosedToday } from '../components/ClosedToday';
 import { isClosed } from '../lib/handoff';
 import Icon from '../components/Icon';
+import PositionStarts from '../components/PositionStarts';
 import PartTimes from '../components/PartTimes';
 
 export default function Checklists() {
@@ -38,7 +39,7 @@ export default function Checklists() {
             {current && date === today && <span className="pill pill-accent">Now</span>}
           </div>
           <h2>{p.template.name}</h2>
-          {starts ? <span className="list-start"><Icon name="clock" size={16} /> Starts {starts}</span> : isAdmin && <span className="text-warn small">No start time yet</span>}
+          {starts ? <span className="list-start"><Icon name="clock" size={16} /> {starts}</span> : isAdmin && <span className="text-warn small">No start time yet</span>}
           <span className="muted small">
             {p.total === 0 ? 'No tasks yet' : p.done === p.total ? 'All tasks done' : `${p.total - p.done} of ${p.total} tasks left`}
           </span>
@@ -62,6 +63,7 @@ export default function Checklists() {
             <Link key={p.id} to={`/positions/${p.id}`} className="position-card">
               <span className="position-initial" aria-hidden="true">{p.name.slice(0, 1)}</span>
               <strong>{p.name}</strong>
+              <PositionStarts position={p} tasks={tasks} />
               <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{closing && tasks.length > 0 ? (done === tasks.length ? 'All done tonight' : `${done} of ${tasks.length} done tonight`) : summary ?? 'Nothing here yet'}</span>
             </Link>
           );

@@ -112,9 +112,13 @@ export interface ChecklistItem {
   parent_id?: string | null;
   /** The page where this task's work is logged; the task gets a button to it. */
   opens?: TaskPage | null;
+  /** Or a button to one of the picture pages (its own column: `opens` only takes the first three). */
+  opens_photos?: PhotoPage | null;
 }
 
 export type TaskPage = 'cleaning' | 'waste' | 'handoff';
+/** Shared Table, or the closing pictures of the kitchen. */
+export type PhotoPage = 'shared' | 'closing';
 
 export interface ChecklistCheck {
   id: string;
@@ -274,8 +278,13 @@ export interface CleaningTask {
   shift: string;
   /** Certain days of the week (0 = Sunday); empty = every `every_days` days. */
   days?: number[];
-  /** Monthly cleaning: picked from a list, once per calendar month. `days` and `every_days` don't apply. */
+  /** Monthly cleaning: once per calendar month, on its own day. `days` and `every_days` don't apply. */
   monthly?: boolean;
+  /** Which open day of the month it's on (1 = the first day the store is open). The database gives a new one the next free day. */
+  month_slot?: number | null;
+  /** How many pictures it needs, when it needs any. */
+  photo_count?: number;
+  created_at?: string;
   /** By area only: whose task it is; empty = shared by whoever is on that night. */
   crew_id?: string | null;
   /** 1 = the first part of the night, 2 = the second part, until close. */
@@ -383,6 +392,24 @@ export interface Position {
   active: boolean;
   /** A closing position checklist: in its own area, and every to-do is done once a night. */
   closing: boolean;
+  /** Its own start time; empty = the times of the parts of the day its to-dos are in (a closing position: the Closing part). */
+  start_time?: string | null;
+}
+
+/** A picture taken at the end of the night: what goes to Shared Table, the whole kitchen after closing, or one of several for a cleaning task. */
+export interface NightPhoto {
+  id: string;
+  kind: 'shared' | 'closing' | 'cleaning';
+  log_date: string;
+  shift: string;
+  path: string;
+  note: string | null;
+  /** Closing pictures: which spot (0 = the first). */
+  spot: number | null;
+  task_id: string | null;
+  user_id: string | null;
+  performed_by_name: string;
+  created_at: string;
 }
 
 /** One line of a position's typed to-do list. */
@@ -424,7 +451,7 @@ export interface ShiftDef {
 }
 
 /** Parts of the Closing Lead page that can be left off; the checklist and the cleaning are always there. */
-export type ClosingPart = 'expectations' | 'lists' | 'waste' | 'handoff' | 'crew' | 'positions';
+export type ClosingPart = 'expectations' | 'lists' | 'shared' | 'waste' | 'handoff' | 'crew' | 'positions';
 
 export interface ClosingPage {
   name: string;
@@ -435,6 +462,8 @@ export interface ClosingPage {
 
 export interface AppSettings {
   store_name: string;
+  /** "Made by …" at the bottom of every page; empty = not shown. */
+  made_by: string;
   shifts: ShiftDef[];
   waste_reasons: string[];
   waste_units: string[];
@@ -464,6 +493,8 @@ export interface AppSettings {
   day_parts: DayPart[];
   lead_expectations: LeadExpectations;
   closing_page: ClosingPage;
+  /** The closing pictures: one spot for each, named or not. */
+  closing_photos: { on: boolean; spots: string[] };
   cleaning_owner: 'closing' | 'shifts';
   /** The heading over the closing lead's cleaning, on the Closing Lead page and on checklists. (The separate Cleaning Hub keeps its plain name.) */
   cleaning_hub_name: string;
@@ -477,8 +508,6 @@ export interface AppSettings {
   cleaning_consequences: string;
   /** day: each person has their own day and that day's tasks. area: each area has its person. */
   cleaning_split: 'day' | 'area';
-  /** How many monthly cleanings each night needs. */
-  cleaning_monthly_per_night: number;
   /** While there is a cleaning crew, every finished job needs a picture. */
   cleaning_crew_photo: boolean;
   /** The Waste Log asks whether each entry is already entered on the back end. */
@@ -513,6 +542,7 @@ export type NotifyKind = 'handoff_missed' | 'requests' | 'ratings';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   store_name: 'Our Store',
+  made_by: '',
   shifts: [
     { name: 'AM', start: '05:00' },
     { name: 'PM', start: '14:00' },
@@ -551,10 +581,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
     ],
   },
   closing_page: { name: 'Closing Lead', list_id: null, hide: ['handoff'] },
+  closing_photos: { on: true, spots: ['', '', '', '', ''] },
   cleaning_owner: 'closing',
   cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',
-  cleaning_monthly_per_night: 1,
   waste_ask_back_end: true,
   cleaning_start: '18:00',
   cleaning_focus_start: '20:00',

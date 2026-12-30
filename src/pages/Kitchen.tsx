@@ -4,6 +4,7 @@ import { useApp } from '../lib/app';
 import { supabase } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
 import { timeAgo } from '../lib/dates';
+import { useSharedCount } from '../lib/useNightPhotos';
 import Icon from '../components/Icon';
 import { useKitchenRequests } from './Notes';
 
@@ -25,6 +26,8 @@ export default function Kitchen() {
   const { today, sectionOn } = useApp();
   const showIssues = sectionOn('issues');
   const showWaste = sectionOn('waste');
+  const showShared = sectionOn('shared');
+  const shared = useSharedCount(today, showShared);
   const { open } = useKitchenRequests();
   const waste = useWasteToday(today);
   const broken = open.filter((r) => r.kind === 'broken').length;
@@ -59,6 +62,16 @@ export default function Kitchen() {
             <span className={`hub-status ${open.length ? 'bad' : 'ok'}`}>
               {open.length ? [broken && `${broken} broken`, needed && `${needed} needed`].filter(Boolean).join(' · ') : 'All clear'}
             </span>
+          </Link>
+        )}
+        {showShared && (
+          <Link to="/shared-table" className="hub-tile sec-shared">
+            <span className="kpi-icon"><Icon name="heart" size={22} /></span>
+            <span className="grow">
+              <strong>Shared Table</strong>
+              <small>Pictures of what goes to Shared Table each night</small>
+            </span>
+            <span className="hub-status">{shared} today</span>
           </Link>
         )}
         {showWaste && (

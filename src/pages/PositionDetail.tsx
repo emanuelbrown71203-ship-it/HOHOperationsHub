@@ -1,21 +1,49 @@
-import { Link, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { usePositions } from '../lib/usePositions';
 import { isPdf, useFileUrl } from '../lib/files';
 import type { PositionFile } from '../lib/types';
 import BackLink from '../components/BackLink';
+import { positionStart } from '../components/PositionStarts';
 import Icon from '../components/Icon';
 import PositionTodo from '../components/PositionTodo';
+import { EditBar, EditButton } from '../components/EditInPlace';
+import { PositionEditor } from './Setup';
 
 export default function PositionDetail() {
   const { id } = useParams();
-  const { isAdmin } = useApp();
-  const { positions, filesFor, tasksFor, subtasksFor, loading } = usePositions(true);
+  const { isAdmin, settings } = useApp();
+  const { positions, filesFor, tasksFor, subtasksFor, loading, reload } = usePositions(true);
   const position = positions.find((p) => p.id === id);
   const files = position ? filesFor(position.id) : [];
 
   const tasks = position ? tasksFor(position.id) : [];
+  const start = position ? positionStart(position, settings) : null;
   const both = tasks.length > 0 && files.length > 0;
+
+  // Admins change it right here: the same editor as in Setup, in the checklist's place.
+  const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const editing = isAdmin && params.get('edit') === '1';
+  const setEditing = (on: boolean) => {
+    setParams(on ? { edit: '1' } : {}, { replace: true, state });
+    window.scrollTo(0, 0);
+  };
+  const deleted = editing && !loading && !position;
+  useEffect(() => {
+    if (deleted) navigate('/checklists', { replace: true });
+  }, [deleted, navigate]);
+  if (editing && position) {
+    return (
+      <div className="page narrow sec-positions">
+        <EditBar title="Editing this position" hint="Changes save as you go, and the team sees them right away." onDone={() => setEditing(false)} />
+        <PositionEditor position={position} files={files} tasks={tasks} subtasks={subtasksFor(position.id)} reload={reload} />
+        <EditBar bottom onDone={() => setEditing(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className={`page sec-positions ${both ? '' : 'narrow'}`}>
@@ -31,13 +59,15 @@ export default function PositionDetail() {
             <div>
               <span className="shift-tag">{position.closing ? 'Closing position checklist' : 'Position checklist'}</span>
               <h1>{position.name}</h1>
+              {start && <span className="list-start"><Icon name="clock" size={16} /> {start}</span>}
             </div>
           </div>
           {position.description && <p className="position-desc">{position.description}</p>}
+          {isAdmin && <EditButton label="Edit this checklist" onClick={() => setEditing(true)} />}
           {files.length === 0 && tasks.length === 0 ? (
             <div className="empty">
               Nothing on this checklist yet.
-              {isAdmin ? <> <Link to="/setup?tab=positions">Add a to-do list or a photo in Setup → Position checklists.</Link></> : ' Ask an admin to add it.'}
+              {isAdmin ? ' Tap “Edit this checklist” to add a to-do list or a photo.' : ' Ask an admin to add it.'}
             </div>
           ) : (
             <div className={both ? 'position-split' : undefined}>

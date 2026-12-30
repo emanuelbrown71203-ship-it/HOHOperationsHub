@@ -19,7 +19,7 @@ export const showCleaning = () => document.getElementById('checklist-cleaning')?
 
 /** A checklist's tasks, checked off in place. The same on the checklist's own page and on the Closing Lead page. */
 export default function ChecklistTasks({ p, crew, date, here, reload, cleaningApart = false }: { p: ChecklistProgress; crew: CleaningCrewMember[]; date: string; here: { path: string; name: string }; reload: () => void; cleaningApart?: boolean }) {
-  const { today, ensureActor, actorName, actorLeadId, toast, session, isManager, settings, sectionOn, shiftNames } = useApp();
+  const { today, ensureActor, actorName, actorLeadId, toast, session, isManager, sectionOn, shiftNames } = useApp();
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const confirm = useConfirm();
 
@@ -111,14 +111,15 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
   });
   const dayTag = (it: ChecklistItem) => p.template.frequency !== 'weekly' && !!it.days?.length && <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(it.days)}</span>;
   // The day's cleaning shows right under the task that is about it (Setup → the task → "Shows tonight's cleaning"), otherwise at the end.
-  const clean = tonight(p.cleaning, settings.cleaning_monthly_per_night);
+  const clean = tonight(p.cleaning);
   const cleaningUnder = p.cleaningLine?.id;
   // On the Closing Lead page the cleaning has its own place, so it isn't repeated here.
   const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} shift={p.template.shift} underLine={!!cleaningUnder} reload={reload} from={here} />;
   const pageButton = (it: ChecklistItem) => {
-    if (!it.opens || it.opens === 'cleaning' || !sectionOn(it.opens) || date !== today) return null; // the cleaning itself is on the page
+    const page = it.opens ?? it.opens_photos;
+    if (!page || page === 'cleaning' || !sectionOn(page) || date !== today) return null; // the cleaning itself is on the page
     const at = shiftNames.includes(p.template.shift) ? `?shift=${encodeURIComponent(p.template.shift)}&part=leave` : '';
-    const [to, icon, name] = ({ waste: ['/waste', 'trash', 'the Waste Log'], handoff: [`/handoff${at}`, 'swap', 'Shift Handoff'] } as const)[it.opens];
+    const [to, icon, name] = ({ waste: ['/waste', 'trash', 'the Waste Log'], handoff: [`/handoff${at}`, 'swap', 'Shift Handoff'], shared: ['/shared-table', 'heart', 'Shared Table'], closing: ['/closing-pictures', 'camera', 'the closing pictures'] } as const)[page];
     return <Link className="btn btn-ghost btn-sm task-page" to={to} state={{ from: here }}><Icon name={icon} size={16} /> Open {name}</Link>;
   };
   const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
