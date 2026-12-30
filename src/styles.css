@@ -1440,6 +1440,8 @@ textarea.inline-input { line-height: 1.35; }
 
 /* ================= House style (shared with the owner's other apps, see docs/house-style.md) ================= */
 html, body { overscroll-behavior-y: none; }
+/* No zooming (src/lib/noZoom.ts): scroll in both directions, nothing else. Open again while the page is somehow zoomed in. */
+html:not([data-zoomed]) { touch-action: pan-x pan-y; }
 a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .btn, .todo-row, .card-link, .more-item, .hub-tile, .tab, .post-btn, .chip, .navlink, .any-chip, .lead-option {
   transition: transform 0.12s ease, background 0.15s, border-color 0.15s, box-shadow 0.15s;

@@ -297,6 +297,8 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
    `.shell` clips sideways overflow as a safety net; the script switches that off while measuring so real
    overflow still shows up. Before adding a CSS class, search `src/styles.css` for the name: a second rule with an
    existing name quietly restyles other screens (a new `.plain-list` once changed the Monthly Report lists).
+   **No zooming** (1.29.2, the owner: "you shouldn't be able to zoom in because you don't need to"): a phone keeps a pinch zoom even after a reload, so the app kept opening zoomed in.
+   `src/lib/noZoom.ts`, the viewport tag and `touch-action` lock it (the lock opens while the page is zoomed, so nobody gets stuck). A position's photo or PDF opens on its own page, where zoom works: keep it that way.
    Pop-ups are sized with `dvh`, not `vh`: on phones `vh` counts the space behind the browser's address bar, which hid
    the X of tall sheets (the HOH Lead chooser).
    Rows of buttons wrap on phones instead of scrolling sideways, and every input,

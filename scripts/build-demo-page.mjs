@@ -25,6 +25,6 @@ ${js}
 writeFileSync('dist-demo/hoh-demo.html', page);
 writeFileSync(
   'dist-demo/preview.html',
-  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>${page}</body></html>`,
+  `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"></head><body>${page}</body></html>`,
 );
 console.log(`dist-demo/hoh-demo.html (${Math.round(page.length / 1024)} KB)`);
