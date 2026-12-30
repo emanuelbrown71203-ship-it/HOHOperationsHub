@@ -77,7 +77,7 @@ export default function Handoff() {
   const prevHandoff = byKey.get(key(prev.date, prev.shift));
   const mine = byKey.get(key(today, shift));
   const running = (h: ShiftHandoff) => h.shift_date > today || (h.shift_date === today && shiftNames.indexOf(h.shift) >= shiftNames.indexOf(nowShift));
-  const history = handoffs.filter((h) => !running(h) && !(h.shift_date === today && h.shift === shift) && !(h.shift_date === prev.date && h.shift === prev.shift));
+  const history = handoffs.filter((h) => !running(h) && !(h.shift_date === today && h.shift === shift) && (closedToday || !(h.shift_date === prev.date && h.shift === prev.shift)));
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? history : history.slice(0, 6);
 
