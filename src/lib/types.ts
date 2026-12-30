@@ -42,6 +42,8 @@ export interface ChecklistTemplate {
   part?: string | null;
   /** When to start it; empty = its place's start time. */
   start_time?: string | null;
+  /** Printed: the team works from the paper, and only its pictures go in the app (/pictures/list/<id>). */
+  on_paper?: boolean;
   sort_order: number;
   active: boolean;
 }
@@ -396,6 +398,8 @@ export interface Position {
   closing: boolean;
   /** Its own start time; empty = the times of the parts of the day its to-dos are in (a closing position: the Closing part). */
   start_time?: string | null;
+  /** Printed: only its pictures go in the app (/pictures/position/<id>). */
+  on_paper?: boolean;
 }
 
 /** A picture taken at the end of the night: what goes to Shared Table, the whole kitchen after closing, or one of several for a cleaning task. */
@@ -419,6 +423,8 @@ export interface PositionTask {
   id: string;
   position_id: string;
   label: string;
+  /** Needs a picture to be checked off. */
+  requires_photo?: boolean;
   sort_order: number;
   active: boolean;
   /** Key of the part of the day it belongs to (settings.day_parts); empty = any time, fresh every shift. */
@@ -437,6 +443,7 @@ export interface PositionCheck {
   checked_at: string;
   user_id: string | null;
   performed_by_name: string;
+  photo_path?: string | null;
 }
 
 export interface PositionFile {

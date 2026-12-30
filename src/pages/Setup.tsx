@@ -1,3 +1,5 @@
+import { PrintButton } from '../components/EditInPlace';
+import type { PaperKind } from '../lib/paper';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
@@ -1187,7 +1189,7 @@ function DayPreview() {
   const [day, setDay] = useState(dayOf(orOpenDay(today, 1, settings.closed_days)));
   const date = addDays(today, (day - dayOf(today) + 7) % 7);
   const { progress, loading } = useChecklists(date);
-  const lists = progress.filter((p) => p.total > 0);
+  const lists = progress.filter((p) => p.total > 0 || (p.template.on_paper && p.whole.length > 0));
   const closingLead = offForTeam('closing') ? undefined : closingLists(progress, settings.closing_page.list_id, shiftNames[shiftNames.length - 1]).main;
   const groups = [...shiftNames, 'Any'].map((s) => ({ s, rows: lists.filter((p) => (shiftNames.includes(p.template.shift) ? p.template.shift : 'Any') === s) })).filter((g) => g.rows.length);
   return (
@@ -1207,7 +1209,7 @@ function DayPreview() {
                 {g.rows.map((p) => (
                   <li key={p.template.id}>
                     <strong>{p.template.name}</strong>
-                    <span className="muted small"> {p.items.length} task{p.items.length === 1 ? '' : 's'}{p === closingLead ? ` · on the ${settings.closing_page.name} page` : ''}{p.cleaningLine ? ' · with the night’s cleaning' : p.cleaning.length ? ` + ${p.cleaning.length} cleaning` : ''}{p.template.frequency === 'weekly' ? ' · any day this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}</span>
+                    <span className="muted small"> {p.template.on_paper ? `on paper · ${p.whole.length} task${p.whole.length === 1 ? '' : 's'}, ${p.items.length} with a picture` : `${p.items.length} task${p.items.length === 1 ? '' : 's'}`}{p === closingLead ? ` · on the ${settings.closing_page.name} page` : ''}{p.cleaningLine ? ' · with the night’s cleaning' : p.cleaning.length ? ` + ${p.cleaning.length} cleaning` : ''}{p.template.frequency === 'weekly' ? ' · any day this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -1216,6 +1218,23 @@ function DayPreview() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Done on paper: the team works from the printout and only the pictures go in the app. */
+function PaperSetting({ kind, id, on, photos, onChange }: { kind: PaperKind; id: string; on: boolean; photos: number; onChange: (v: boolean) => void }) {
+  return (
+    <div className="note-box stack-sm paper-setting">
+      <Switch on={on} onChange={onChange}><strong>Done on paper</strong></Switch>
+      <span className="small">
+        {on
+          ? photos === 0
+            ? 'Your team works from the printout. No task asks for a photo yet: tap “Ask for a photo” on the ones that need a picture.'
+            : `Your team works from the printout. In the app they only see the ${photos === 1 ? 'one task that needs' : `${photos} tasks that need`} a picture, and the list counts as finished when ${photos === 1 ? 'it’s' : 'they’re all'} in.`
+          : 'Turn this on when you print the list. Your team then only sees the tasks that need a picture, not the whole list.'}
+      </span>
+      <div><PrintButton kind={kind} id={id} /></div>
+    </div>
   );
 }
 
@@ -1376,6 +1395,8 @@ function TemplateEditor({ template, nightly = false, onChanged, onCreated }: { t
           <div><Link className="btn btn-secondary btn-sm" to="/setup?tab=cleaning"><Icon name="broom" size={16} /> Go to Cleaning tasks</Link></div>
         </div>
       )}
+
+      <PaperSetting kind="list" id={template.id} on={!!template.on_paper} photos={items.filter((i) => i.requires_photo).length} onChange={(on_paper) => updateTemplate({ on_paper })} />
 
       <h3>Tasks {items.length > 0 && <span className="muted small">({items.length})</span>}</h3>
       {items.length === 0 ? (
@@ -1565,7 +1586,7 @@ function CopySheet({ template, items, onClose, onCopied }: { template: Checklist
     setSaving(true);
     const { data, error } = await supabase
       .from('checklist_templates')
-      .insert({ name: name.trim(), shift: template.shift, frequency: template.frequency, part: template.part ?? null, start_time: template.start_time ?? null, days, sort_order: template.sort_order + 1 })
+      .insert({ name: name.trim(), shift: template.shift, frequency: template.frequency, part: template.part ?? null, start_time: template.start_time ?? null, on_paper: !!template.on_paper, days, sort_order: template.sort_order + 1 })
       .select()
       .single();
     if (error || !data) {
@@ -2879,6 +2900,15 @@ function PositionTasksEditor({ position, tasks, subtasks, reload }: { position: 
                     <Icon name="down" size={16} /> {subsOf(t.id).length ? `${subsOf(t.id).length} subtask${subsOf(t.id).length === 1 ? '' : 's'}` : 'Add subtasks'}
                   </button>
                   {!closing && <select className="part-select" aria-label={`Part of the day for ${t.label}`} value={parts.some((p) => p.key === t.part) ? t.part! : ''} onChange={(e) => run(supabase.from('position_tasks').update({ part: e.target.value || null }).eq('id', t.id), `Moved to ${partName(e.target.value)}`)}>{partOptions}</select>}
+                  <button
+                    type="button"
+                    className={`photo-chip ${t.requires_photo ? 'on' : ''}`}
+                    aria-pressed={!!t.requires_photo}
+                    title={t.requires_photo ? 'A photo is required to check this off. Tap to turn off.' : 'Tap to require a photo for this to-do'}
+                    onClick={() => run(supabase.from('position_tasks').update({ requires_photo: !t.requires_photo }).eq('id', t.id))}
+                  >
+                    <Icon name="camera" size={16} /> {t.requires_photo ? 'Photo required' : 'Ask for a photo'}
+                  </button>
                 </span>
                 <button
                   type="button"
@@ -2985,6 +3015,7 @@ export function PositionEditor({ position, files, tasks, subtasks, reload }: { p
           }}
         />
       </label>
+      <PaperSetting kind="position" id={position.id} on={!!position.on_paper} photos={tasks.filter((t) => t.requires_photo).length} onChange={(on_paper) => run(supabase.from('positions').update({ on_paper }).eq('id', position.id))} />
       <PositionTasksEditor position={position} tasks={tasks} subtasks={subtasks} reload={reload} />
       <div className="field">
         <span>Photo or PDF of the paper checklist</span>
@@ -3132,7 +3163,7 @@ function OpenAccessEditor() {
   async function newLink() {
     const ok = await confirm({
       title: 'Make a new link?',
-      body: 'The link you have now stops working right away, and everyone who came in through it sees the sign-in screen until they open the new one. Put the new link in your other app’s menu afterwards.',
+      body: 'The link you have now stops working right away, and everyone who came in through it sees the sign-in screen until they open the new one. Put the new link in your other app’s menu afterwards, and print your checklists again: the QR codes on the old printouts stop working too.',
       confirmLabel: 'Make a new link',
       danger: true,
     });

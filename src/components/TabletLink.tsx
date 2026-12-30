@@ -1,29 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import qrcode from 'qrcode-generator';
+import { useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { teamLink } from '../lib/guest';
 import { accountAction } from '../lib/passkeys';
 import { supabase, errorMessage } from '../lib/supabase';
 import Icon from './Icon';
-
-/** A QR code drawn right here: the link opens the app without a sign-in, so it never goes to a QR service. */
-function QrCode({ text }: { text: string }) {
-  const { d, size } = useMemo(() => {
-    const qr = qrcode(0, 'M');
-    qr.addData(text);
-    qr.make();
-    const n = qr.getModuleCount();
-    let path = '';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) path += `M${x + 3} ${y + 3}h1v1h-1z`;
-    return { d: path, size: n + 6 };
-  }, [text]);
-  return (
-    <svg className="qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="QR code that opens the app on the kitchen iPad" shapeRendering="crispEdges">
-      <rect width={size} height={size} fill="#fff" />
-      <path d={d} fill="#000" />
-    </svg>
-  );
-}
+import QrCode from './QrCode';
 
 /** The link for the HOH Kitchen Tablet, and how to put it on the iPad. The same team link as Setup → Open without signing in. */
 export default function TabletLink() {
@@ -71,7 +52,7 @@ export default function TabletLink() {
       <section className="card tablet-link">
         {failed ? <p className="form-error">{failed}</p> : !link ? <div className="spinner" /> : (
           <>
-            <QrCode text={link} />
+            <QrCode text={link} label="QR code that opens the app on the kitchen iPad" />
             <div className="stack-sm">
               <h2>Point the iPad’s camera at this square</h2>
               <p className="muted">Tap the yellow link that pops up. The app opens on the iPad with no sign-in.</p>

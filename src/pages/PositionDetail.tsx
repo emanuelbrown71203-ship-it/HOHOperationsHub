@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { usePositions } from '../lib/usePositions';
 import { isPdf, useFileUrl } from '../lib/files';
@@ -8,7 +8,8 @@ import BackLink from '../components/BackLink';
 import { positionStart } from '../components/PositionStarts';
 import Icon from '../components/Icon';
 import PositionTodo from '../components/PositionTodo';
-import { EditBar, EditButton } from '../components/EditInPlace';
+import { picturesPath } from '../lib/paper';
+import { EditBar, EditButton, PrintButton } from '../components/EditInPlace';
 import { PositionEditor } from './Setup';
 
 export default function PositionDetail() {
@@ -45,6 +46,9 @@ export default function PositionDetail() {
     );
   }
 
+  // Printed: the team doesn't go through the list here, only its pictures.
+  if (position?.on_paper) return <Navigate to={picturesPath('position', position.id)} replace state={state} />;
+
   return (
     <div className={`page sec-positions ${both ? '' : 'narrow'}`}>
       <BackLink to="/checklists" name="Checklists" />
@@ -63,7 +67,7 @@ export default function PositionDetail() {
             </div>
           </div>
           {position.description && <p className="position-desc">{position.description}</p>}
-          {isAdmin && <EditButton label="Edit this checklist" onClick={() => setEditing(true)} />}
+          {isAdmin && <div className="admin-tools"><EditButton label="Edit this checklist" onClick={() => setEditing(true)} />{tasks.length > 0 && <PrintButton kind="position" id={position.id} />}</div>}
           {files.length === 0 && tasks.length === 0 ? (
             <div className="empty">
               Nothing on this checklist yet.

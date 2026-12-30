@@ -143,7 +143,8 @@ function Body({ d, today, shift, month, through, cats, overdueNow, pv, closedDay
   }
   const days = Math.max(1, Math.round((new Date(through).getTime() - new Date(month).getTime()) / 86400000) + 1);
   const daily = d.templates.filter((t) => t.frequency === 'daily');
-  const dailyItems = d.items.filter((i) => !i.parent_id && daily.some((t) => t.id === i.template_id));
+  // A printed checklist only has its pictures in the app.
+  const dailyItems = d.items.filter((i) => !i.parent_id && daily.some((t) => t.id === i.template_id && (!t.on_paper || i.requires_photo)));
   // How many tasks were due over the month: each counts only on the open days it shows.
   let dailyDue = 0;
   for (let i = 0; i < days; i++) {

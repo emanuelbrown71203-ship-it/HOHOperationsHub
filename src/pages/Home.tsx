@@ -1,3 +1,4 @@
+import { listPath, picturesIn } from '../lib/paper';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
@@ -235,8 +236,8 @@ function ShiftView() {
         done: p.done === p.total,
         icon: 'check',
         title: p.template.name,
-        sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
-        to: `/checklists/${p.template.id}`,
+        sub: p.done === p.total ? (p.template.on_paper ? 'All pictures are in' : 'All tasks done') : `${startOf(p.template, settings) ? `${startOf(p.template, settings)} · ` : ''}${p.template.on_paper ? `On paper · ${picturesIn(p.done, p.total)}` : `${p.done} of ${p.total} tasks`}${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
+        to: listPath(p.template),
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
@@ -399,7 +400,7 @@ function ShiftView() {
             </Link>
           )}
           {anyShift.map((p) => (
-            <Link key={p.template.id} to={`/checklists/${p.template.id}`} className={`any-chip ${p.done === p.total ? 'done' : ''}`}>
+            <Link key={p.template.id} to={listPath(p.template)} className={`any-chip ${p.done === p.total ? 'done' : ''}`}>
               <Icon name={p.done === p.total ? 'done' : 'check'} size={14} /> {p.template.name} <b>{p.done}/{p.total}</b>
             </Link>
           ))}

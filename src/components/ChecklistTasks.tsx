@@ -127,7 +127,8 @@ export default function ChecklistTasks({ p, date, here, reload, cleaningApart = 
 
   return (
     <>
-      {p.items.length === 0 ? !cleaningCard && (
+      {p.template.on_paper && <p className="muted small"><Icon name="file" size={14} /> This list is done on paper. {p.items.length ? 'Only the tasks that need a picture are here.' : 'Nothing on it needs a picture.'}</p>}
+      {p.items.length === 0 ? !cleaningCard && !p.template.on_paper && (
         <div className="empty">This checklist has no items yet.</div>
       ) : (
         <ul className="checklist">

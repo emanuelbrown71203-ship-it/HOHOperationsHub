@@ -550,15 +550,15 @@ const DEFAULTS: Record<string, Row> = {
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
   hoh_leads: { active: true, sort_order: 0, closing_only: false, profile_id: null },
-  checklist_templates: { part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
+  checklist_templates: { on_paper: false, part: null, start_time: null, shift: 'Any', frequency: 'daily', days: [], active: true, sort_order: 0 },
   checklist_items: { parent_id: null, opens: null, opens_photos: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
-  position_tasks: { part: null, start_time: null, parent_id: null, active: true, sort_order: 0 },
+  position_tasks: { requires_photo: false, part: null, start_time: null, parent_id: null, active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
   night_photos: { note: null, spot: null, task_id: null },
   cleaning_tasks: { photo_count: 1, monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },
-  positions: { start_time: null, description: null, active: true, sort_order: 0, closing: false },
+  positions: { on_paper: false, start_time: null, description: null, active: true, sort_order: 0, closing: false },
 };
 
 /* ------------------------------------------------------------------ */
@@ -637,8 +637,13 @@ class Query implements PromiseLike<Result> {
           const row: Row = { ...(DEFAULTS[t] ?? {}), ...raw, id: raw.id ?? uid(), created_at: new Date().toISOString() };
           if (TEST_TABLES.includes(t)) row.is_test = false; // only the seed is test data, like the database trigger
           if (LOG_TABLES.includes(t)) {
-            const name = actorName(row.lead_id ?? null);
+            // A picture from a printed checklist goes under the name typed on the page.
+            const typed = 'taken_by' in row && row.photo_path && me()?.role === 'kitchen' ? String(row.taken_by ?? '').trim().slice(0, 40) : '';
+            if (typed) row.lead_id = null;
+            const name = typed || actorName(row.lead_id ?? null);
             if (typeof name !== 'string') return name;
+            const asks = t === 'checklist_checks' ? db.checklist_items.find((i) => i.id === row.item_id) : t === 'position_checks' ? db.position_tasks.find((i) => i.id === row.task_id) : null;
+            if (asks?.requires_photo && !row.photo_path) return fail('This task needs a photo');
             row.user_id = session.user.id;
             row.performed_by_name = name;
             if (me()?.role !== 'kitchen') row.lead_id = null;

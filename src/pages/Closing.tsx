@@ -1,3 +1,4 @@
+import { listPath, picturesIn, positionPath } from '../lib/paper';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
@@ -87,8 +88,8 @@ export default function Closing() {
   const checked = (list: typeof tasks) => list.filter((i) => main!.checks.has(i.id)).length;
 
   // Closing lists someone else works through; the closing lead keeps an eye on them.
-  const watch: { key: string; to: string; title: string; start: string | null; done: number; total: number }[] = [];
-  if (show('lists') && sectionOn('checklists')) for (const p of others) watch.push({ key: p.template.id, to: `/checklists/${p.template.id}`, title: p.template.name, start: startOf(p.template, settings), done: p.done, total: p.total });
+  const watch: { key: string; to: string; title: string; start: string | null; done: number; total: number; paper?: boolean }[] = [];
+  if (show('lists') && sectionOn('checklists')) for (const p of others) watch.push({ key: p.template.id, to: listPath(p.template), title: p.template.name, start: startOf(p.template, settings), done: p.done, total: p.total, paper: p.template.on_paper });
   const stations = show('positions') && sectionOn('checklists') ? positions.filter((p) => p.closing && (tasksFor(p.id).length > 0 || filesFor(p.id).length > 0)) : [];
 
   const next = nextShift(today, closing, shiftNames, settings.closed_days);
@@ -209,8 +210,8 @@ export default function Closing() {
               <div className="watch">
                 <h3 className="night-sub"><Icon name="users" size={18} /> Keep an eye on</h3>
                 <div className="watch-grid">
-                  {watch.map((w) => <WatchTile key={w.key} to={w.to} title={w.title} start={w.start} done={w.done} total={w.total} from={from} />)}
-                  {stations.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} start={positionStart(p, settings, t)} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
+                  {watch.map((w) => <WatchTile key={w.key} to={w.to} title={w.title} start={w.start} done={w.done} total={w.total} paper={w.paper} from={from} />)}
+                  {stations.map((p) => { const t = tasksFor(p.id).filter((x) => !p.on_paper || x.requires_photo); return <WatchTile key={p.id} paper={p.on_paper} to={positionPath(p)} title={`${p.name} closing`} start={positionStart(p, settings, tasksFor(p.id))} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
                 </div>
               </div>
             )}
@@ -310,13 +311,13 @@ function NightBlock({ id, time, step, icon, now, late = false, className = '', a
   );
 }
 
-function WatchTile({ to, title, start, done, total, from }: { to: string; title: string; start: string | null; done: number; total: number; from: { path: string; name: string } }) {
+function WatchTile({ to, title, start, done, total, paper, from }: { paper?: boolean; to: string; title: string; start: string | null; done: number; total: number; from: { path: string; name: string } }) {
   const all = total > 0 && done === total;
   return (
     <Link to={to} state={{ from }} className={`watch-tile ${all ? 'done' : ''}`}>
       <strong>{title}</strong>
       {start && <small className="watch-start">{start}</small>}
-      <small>{total === 0 ? 'See the list' : all ? 'All done' : `${done} of ${total} done`}</small>
+      <small>{paper ? `On paper · ${picturesIn(done, total)}` : total === 0 ? 'See the list' : all ? 'All done' : `${done} of ${total} done`}</small>
       <Icon name={all ? 'done' : 'chevron'} size={16} />
     </Link>
   );

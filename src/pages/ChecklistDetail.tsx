@@ -1,4 +1,4 @@
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { startOf, useChecklists } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
@@ -12,7 +12,8 @@ import { ClosedToday } from '../components/ClosedToday';
 import { isClosed } from '../lib/handoff';
 import { closingLists } from '../lib/closing';
 import Icon from '../components/Icon';
-import { EditBar, EditButton } from '../components/EditInPlace';
+import { picturesPath } from '../lib/paper';
+import { EditBar, EditButton, PrintButton } from '../components/EditInPlace';
 import { ChecklistEdit } from './Setup';
 
 export default function ChecklistDetail() {
@@ -50,9 +51,11 @@ export default function ChecklistDetail() {
       </div>
     );
   }
-  const editButton = isAdmin && <EditButton label="Edit this checklist" onClick={() => setEditing(true)} />;
+  const editButton = isAdmin && id && <div className="admin-tools"><EditButton label="Edit this checklist" onClick={() => setEditing(true)} /><PrintButton kind="list" id={id} /></div>;
 
   if (loading) return <div className="page sec-checklists"><div className="spinner" /></div>;
+  // Printed: the team doesn't go through the list here, only its pictures.
+  if (p?.template.on_paper) return <Navigate to={`${picturesPath('list', p.template.id)}${date === today ? '' : `?date=${date}`}`} replace state={state} />;
   if (isClosed(date, settings.closed_days)) {
     return (
       <div className="page narrow sec-checklists">

@@ -2019,3 +2019,74 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .boil-opts .field { margin: 0; }
 .boil-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 [data-sorting] .boil-opts { display: none; }
+
+/* ================= Printed checklists and their pictures (1.29) ================= */
+.admin-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.name-first { display: flex; flex-direction: column; gap: 8px; border: 2px solid color-mix(in srgb, var(--c-check) 45%, var(--line)); }
+.name-first strong, .pictures-summary .summary-title { display: flex; align-items: center; gap: 8px; }
+.name-first input { font-size: 1.25rem; font-weight: 700; min-height: 54px; }
+.name-first.needs-name { border-color: var(--danger); background: var(--danger-soft); }
+.step-dot { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--c-check); color: #fff; font-family: var(--font-display); font-size: 0.95rem; font-weight: 850; }
+.pictures-summary { padding: 14px 18px; }
+.picture-tasks > li { display: flex; flex-direction: column; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.picture-tasks .check-row { border-color: transparent; box-shadow: none; }
+.picture-tasks .check-row.needs-photo.checked .checkbox { border-style: solid; color: #fff; }
+.picture-tasks .check-photo .thumb { width: 120px; }
+.picture-tasks .again { align-self: flex-start; margin: 0 0 6px 52px; }
+.read-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.read-list li { display: flex; flex-direction: column; gap: 2px; }
+.read-list svg { vertical-align: -2px; margin-left: 6px; color: var(--c-check); }
+.read-list .todo-start svg { margin-left: 0; }
+.list-card-body .muted svg { vertical-align: -2px; }
+.picture-lists { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 900px) { .picture-lists { grid-template-columns: 1fr 1fr; } }
+.picture-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.picture-list.missing { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.picture-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); min-height: 44px; }
+.picture-list-head h2 { margin: 0; font-size: 1.15rem; }
+.picture-list.done .picture-list-head .icon { color: var(--ok); }
+.picture-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.picture-grid li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.picture-grid .thumb { width: 100%; }
+.picture-grid .thumb figcaption { white-space: normal; overflow: visible; }
+.no-picture { display: flex; flex-direction: column; gap: 4px; font-weight: 650; }
+.picture-left { padding: 10px 14px; border-radius: 14px; background: var(--surface-2); }
+.picture-left strong { display: flex; align-items: center; gap: 6px; }
+.picture-left.missing { background: var(--danger-soft); }
+.picture-left.missing strong { color: var(--danger); }
+.picture-left ul { margin: 4px 0 0; padding-left: 20px; }
+
+/* The printout: always black on white, on screen and on paper. */
+.sheet { background: #fff; color: #111; border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); }
+.sheet header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid #111; padding-bottom: 12px; margin-bottom: 6px; }
+.sheet header > div:first-child { flex: 1; min-width: 0; }
+.sheet small, .sheet p { color: #333; margin: 0; }
+.sheet h2 { margin: 2px 0; font-size: 1.6rem; line-height: 1.1; color: #111; }
+.sheet .sheet-lines { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; }
+.sheet-lines span { flex: 1 1 110px; border-bottom: 1px solid #111; padding-bottom: 2px; font-size: 0.85rem; }
+.sheet-code { flex: none; width: 128px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 0.8rem; line-height: 1.2; }
+.sheet .qr { border: 0; border-radius: 0; }
+.sheet ul { list-style: none; margin: 0; padding: 0; }
+.sheet h3 { margin: 14px 0 2px; font-size: 0.95rem; color: #111; }
+.sheet-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ccc; }
+.sheet-row > i { flex: none; width: 18px; height: 18px; border: 2px solid #111; border-radius: 4px; margin-top: 2px; }
+.sheet-row > div { flex: 1; min-width: 0; }
+.sheet-row > b { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 2px solid #111; border-radius: 999px; font-size: 0.78rem; line-height: 1.15; max-width: 130px; }
+.sheet-row.photo > div > span:first-child { font-weight: 750; }
+.sheet-note { font-size: 0.85rem; color: #333; margin-top: 3px; }
+.sheet-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 300px; margin: 0 auto; text-align: center; }
+.sheet-qr strong { font-size: 1.3rem; line-height: 1.15; }
+.sheet-qr .qr { max-width: 220px; }
+@media print {
+  @page { margin: 12mm; }
+  .made-by, .preview-banner { display: none !important; }
+  .print-page { padding: 0 !important; }
+  .sheet { border: 0; box-shadow: none; padding: 0; border-radius: 0; }
+  .sheet-qr { border: 1px dashed #999; padding: 16px; margin: 0; }
+  .sheet-row { break-inside: avoid; }
+  .sheet h3 { break-after: avoid; }
+}
+@media (max-width: 599px) { .segmented-tall { flex-direction: column; display: flex; border-radius: 16px; } .segmented-tall button { width: 100%; } }
+.picture-tasks .thumb figcaption { display: none; }
+@media print { .sheet-code { width: 40mm; } }
+.paper-setting { margin-bottom: 14px; }

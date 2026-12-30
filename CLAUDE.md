@@ -188,6 +188,11 @@ what the team will see. Never print a note as plain text in a span.
 (hour, minutes, AM/PM buttons); never `<input type="time">`, which follows the phone. Values are still stored as "19:00".
 **Position to-dos by part of the day** (1.17.0): `position_tasks.part` = a `day_parts` key. One with a part is done once that day whichever shift did it; one
 without ("Any time") starts fresh every shift. Pasting a line that is just a part's name puts what follows there (`partLine`).
+**Printed checklists** (1.29.0, "take a picture of this in the app … I don't want them to go through the entire checklist in the app"; "have them enter in their name at the top of it"): `on_paper` on `checklist_templates` and `positions` ("Done on paper" in
+the editor). The team then never sees the list, only its pictures: `/pictures/list/<id>` or `/pictures/position/<id>` (`PictureList`), which the QR code on the printout opens with no sign-in. Name first, then one button per picture task. On a shared account
+the typed name (`taken_by`, `set_attribution()`; only with a photo) is the credit, no HOH Lead is asked for, and `Layout` keeps pop-ups and banners off that page. A paper list's ring, Home row, points (`daily_lists_done`) and report count only its picture tasks. `useChecklists`
+gives `items` (what's done in the app) and `whole` (all of it). `/pictures` shows every picture by day with what's missing. `/print/list|position/<id>` (admins) prints the list, only the picture tasks, or just the QR code; the code holds the team link, so it's drawn on the device
+(`QrCode.tsx`) and a new team link makes old printouts stop working. Position to-dos can ask for a photo too (`position_tasks.requires_photo`, `position_checks.photo_path`).
 **Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste
 in another system too and must not enter it twice.
 **Sections can be turned off for the team** (Setup → Sections on or off, `app_settings.hidden_sections`, list in
@@ -246,7 +251,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0054). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0055). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

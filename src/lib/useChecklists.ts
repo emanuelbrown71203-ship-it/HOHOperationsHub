@@ -10,7 +10,10 @@ import type { AppSettings, ChecklistCheck, ChecklistItem, ChecklistTemplate } fr
 
 export interface ChecklistProgress {
   template: ChecklistTemplate;
+  /** What's done in the app. On a printed checklist that's only the tasks that need a picture. */
   items: ChecklistItem[];
+  /** Everything on the list that day, on paper or not. */
+  whole: ChecklistItem[];
   /** Subtasks by the id of the task they're under. A help, not a requirement: they aren't in done or total. */
   subtasks: Map<string, ChecklistItem[]>;
   checks: Map<string, ChecklistCheck>; // by item_id
@@ -102,6 +105,10 @@ export function useChecklists(date: string) {
     // Only what belongs on this day, plus anything already checked off then (days may have been changed since).
     const daily = template.frequency !== 'weekly';
     const its = inTimeOrder(daily ? all.filter((i) => runsOn(i.days, date) || map.has(i.id)) : all, cleaningAt);
+    if (template.on_paper && (runsOn(template.days, date) || map.size > 0) && (its.length > 0 || all.length === 0)) {
+      const photos = its.filter((i) => i.requires_photo);
+      return [{ template, items: photos, whole: its, subtasks, checks: map, cleaning: [] as CleanItem[], cleaningLine: undefined, done: photos.filter((i) => map.has(i.id)).length, total: photos.length, period }];
+    }
     const cleaningLine = daily ? its.find((i) => i.opens === 'cleaning') : undefined;
     const cleaning = daily ? cleaningFor(jobs.items, template, !!cleaningLine) : [];
     const count = cleaningLine ? { done: 0, total: 0 } : tonight(cleaning);
@@ -110,7 +117,7 @@ export function useChecklists(date: string) {
       return [];
     }
     const done = its.filter((i) => map.has(i.id)).length + count.done;
-    return [{ template, items: its, subtasks, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
+    return [{ template, items: its, whole: its, subtasks, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
   });
 
   /** The lists with the night's cleaning on them: the closing lead's own, whichever day they're for. */

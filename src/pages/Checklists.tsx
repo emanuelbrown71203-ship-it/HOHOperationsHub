@@ -11,6 +11,7 @@ import { isClosed } from '../lib/handoff';
 import { closingLists } from '../lib/closing';
 import Icon from '../components/Icon';
 import PositionStarts from '../components/PositionStarts';
+import { listPath, picturesIn, positionPath } from '../lib/paper';
 import PartTimes from '../components/PartTimes';
 
 export default function Checklists() {
@@ -32,11 +33,13 @@ export default function Checklists() {
   const parts = settings.day_parts.map((part) => ({ part, lists: progress.filter((p) => p.template.part === part.key) }));
   const rest = progress.filter((p) => !settings.day_parts.some((x) => x.key === p.template.part));
 
+  const hasPictures = all.some((p) => p.whole.some((i) => i.requires_photo)) || positions.some((p) => tasksFor(p.id).some((t) => t.requires_photo));
+
   const card = (p: ChecklistProgress) => {
     const starts = startOf(p.template, settings);
     const current = p.template.shift === shift;
     return (
-      <Link key={p.template.id} to={`/checklists/${p.template.id}?date=${date}`} className={`card card-link list-card ${current ? 'card-current' : ''}`}>
+      <Link key={p.template.id} to={`${listPath(p.template)}?date=${date}`} className={`card card-link list-card ${current ? 'card-current' : ''}`}>
         <Ring done={p.done} total={p.total} size={64} stroke={7} />
         <div className="list-card-body">
           <div className="list-card-top">
@@ -49,7 +52,7 @@ export default function Checklists() {
           <h2>{p.template.name}</h2>
           {starts ? <span className="list-start"><Icon name="clock" size={16} /> {starts}</span> : isAdmin && <span className="text-warn small">No start time yet</span>}
           <span className="muted small">
-            {p.total === 0 ? 'No tasks yet' : p.done === p.total ? 'All tasks done' : `${p.total - p.done} of ${p.total} tasks left`}
+            {p.template.on_paper ? <><Icon name="camera" size={14} /> On paper · {picturesIn(p.done, p.total)}</> : p.total === 0 ? 'No tasks yet' : p.done === p.total ? 'All tasks done' : `${p.total - p.done} of ${p.total} tasks left`}
           </span>
         </div>
         <Icon name="chevron" />
@@ -67,12 +70,13 @@ export default function Checklists() {
           const tasks = tasksFor(p.id);
           const summary = positionSummary(tasks.length, filesFor(p.id).length);
           const done = tasks.filter((t) => positionDone.has(t.id)).length;
+          const photos = tasks.filter((t) => t.requires_photo);
           return (
-            <Link key={p.id} to={`/positions/${p.id}`} className="position-card">
+            <Link key={p.id} to={positionPath(p)} className="position-card">
               <span className="position-initial" aria-hidden="true">{p.name.slice(0, 1)}</span>
               <strong>{p.name}</strong>
               <PositionStarts position={p} tasks={tasks} />
-              <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{closing && tasks.length > 0 ? (done === tasks.length ? 'All done tonight' : `${done} of ${tasks.length} done tonight`) : summary ?? 'Nothing here yet'}</span>
+              <span className={`small ${summary ? 'muted' : 'text-warn'}`}>{p.on_paper ? `On paper · ${picturesIn(photos.filter((t) => positionDone.has(t.id)).length, photos.length)}` : closing && tasks.length > 0 ? (done === tasks.length ? 'All done tonight' : `${done} of ${tasks.length} done tonight`) : summary ?? 'Nothing here yet'}</span>
             </Link>
           );
         })}
@@ -86,6 +90,13 @@ export default function Checklists() {
         <span className="page-icon"><Icon name="check" size={22} /></span>
         <h1>Checklists</h1>
       </div>
+      {hasPictures && (
+        <Link to="/pictures" className="todo-row pictures-link">
+          <span className="todo-icon" aria-hidden="true"><Icon name="camera" size={18} /></span>
+          <span className="todo-text"><strong>Checklist pictures</strong><small>Every picture by day, who took it, and what’s missing</small></span>
+          <Icon name="chevron" size={18} />
+        </Link>
+      )}
 
       <section className="stack">
         <div className="row-between wrap">

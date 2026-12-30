@@ -12,6 +12,8 @@ import { inStartOrder, taskStart } from './PositionStarts';
 import { DoneBy } from './NoteText';
 import PartTimes from './PartTimes';
 import SubTasks from './SubTasks';
+import { PhotoPicker, PhotoThumb } from './Photo';
+import { removeFiles, uploadFile } from '../lib/files';
 import { useConfirm } from './Confirm';
 
 /**
@@ -50,10 +52,24 @@ export default function PositionTodo({ tasks, subtasks, position }: { tasks: Pos
     if (c) checks.set(t.id, c);
   }
 
-  async function add(task: PositionTask) {
-    const { error } = await supabase.from('position_checks').insert({ task_id: task.id, check_date: today, shift, lead_id: actorLeadId });
+  /** Photo to-dos: the picture first, then it's checked off with it. */
+  async function addPhoto(task: PositionTask, file: File) {
+    if (busy || !ensureActor()) return;
+    setBusy(task.id);
+    try {
+      const { path } = await uploadFile(`checklists/${today}`, file);
+      if (!(await add(task, path))) await removeFiles([path]);
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+    setBusy(null);
+  }
+
+  async function add(task: PositionTask, photo: string | null = null) {
+    const { error } = await supabase.from('position_checks').insert({ task_id: task.id, check_date: today, shift, lead_id: actorLeadId, photo_path: photo });
     if (error) toast(error.code === '23505' ? 'Already checked off' : errorMessage(error), 'error');
     await load();
+    return !error;
   }
 
   async function toggle(task: PositionTask) {
@@ -74,14 +90,14 @@ export default function PositionTodo({ tasks, subtasks, position }: { tasks: Pos
     const { error } = await supabase.from('position_checks').delete().eq('id', check.id);
     setBusy(null);
     if (error) toast(errorMessage(error), 'error');
-    else toast(`Unchecked “${task.label}”`, 'ok', mine ? { undo: () => add(task) } : undefined);
+    else toast(`Unchecked “${task.label}”`, 'ok', mine ? { undo: () => { add(task, check.photo_path ?? null); } } : undefined);
     load();
   }
 
   /** Ticking off the last subtask finishes the big one too. */
   async function toggleSub(parent: PositionTask, sub: PositionTask) {
     if (busy) return;
-    const last = !checks.has(sub.id) && !checks.has(parent.id) && !!actorName && subsOf(parent.id).every((x) => x.id === sub.id || checks.has(x.id));
+    const last = !checks.has(sub.id) && !checks.has(parent.id) && !!actorName && !parent.requires_photo && subsOf(parent.id).every((x) => x.id === sub.id || checks.has(x.id));
     await toggle(sub);
     if (last) await add(parent);
   }
@@ -113,14 +129,25 @@ export default function PositionTodo({ tasks, subtasks, position }: { tasks: Pos
                 const subs = subsOf(task.id);
                 return (
                   <li key={task.id}>
-                    <button className={`check-row ${check ? 'checked' : ''}`} onClick={() => toggle(task)} disabled={loading || busy === task.id} aria-pressed={!!check}>
+                    {task.requires_photo && !check ? (
+                      <div className="check-row needs-photo">
+                        <span className="checkbox"><Icon name="camera" size={16} /></span>
+                        <span className="check-text">
+                          {closing && <span className="todo-start"><Icon name="clock" size={14} /> Start at {formatClock(taskStart(task, position, settings))}</span>}
+                          <span className="check-label">{task.label}</span>
+                          <span className="check-meta photo-note">Photo required</span>
+                        </span>
+                        <PhotoPicker multiple={false} before={ensureActor} busy={busy === task.id} onFiles={(f) => addPhoto(task, f[0])} className="btn btn-primary btn-sm">Take photo</PhotoPicker>
+                      </div>
+                    ) : <button className={`check-row ${check ? 'checked' : ''}`} onClick={() => toggle(task)} disabled={loading || busy === task.id} aria-pressed={!!check}>
                       <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
                       <span className="check-text">
                         {closing && <span className="todo-start"><Icon name="clock" size={14} /> Start at {formatClock(taskStart(task, position, settings))}</span>}
                         <span className="check-label">{task.label}</span>
                         {check && <DoneBy name={check.performed_by_name} at={check.checked_at} />}
                       </span>
-                    </button>
+                    </button>}
+                    {check?.photo_path && <div className="check-photo"><PhotoThumb path={check.photo_path} label={task.label} /></div>}
                     {subs.length > 0 && <SubTasks label={task.label} subs={subs} isDone={(id) => checks.has(id)} busy={busy} onToggle={(sub) => toggleSub(task, sub)} />}
                   </li>
                 );

@@ -44,7 +44,7 @@ export const areaOf = (area: string): Area => AREAS[area] ?? { group: 'Other', n
 
 const FIELDS: Record<string, string> = {
   label: 'Wording', name: 'Name', title: 'Title', full_name: 'Name', file_name: 'File', body: 'Message', description: 'Description', details: 'How-to note', instructions: 'How-to note',
-  due_time: 'Start by', start_time: 'Start time', days: 'Days', shift: 'Shift', part: 'Part of the day', frequency: 'How often', requires_photo: 'Needs a photo', photo_count: 'How many photos',
+  due_time: 'Start by', start_time: 'Start time', days: 'Days', shift: 'Shift', part: 'Part of the day', frequency: 'How often', requires_photo: 'Needs a photo', on_paper: 'Done on paper', photo_count: 'How many photos',
   opens: 'Button', opens_photos: 'Button', parent_id: 'Under', active: 'Shown', closing: 'Closing position', area: 'Area', every_days: 'How often', checklist_ids: 'Also on', crew_id: 'Whose', time_block: 'Hours',
   monthly: 'Once a month', month_slot: 'Day of the month', month_slots: 'Day for one month', lead_id: 'Person', profile_id: 'Linked account', role: 'Role', is_admin: 'Admin', audience: 'Who sees it', version: 'Asked everyone again',
   default_unit: 'Unit', kind: 'Type', spicy: 'Spicy', count_from: 'Its days count from', every_weeks: 'Set day', next_on: 'Next one on', out_of_service: 'Out of service',

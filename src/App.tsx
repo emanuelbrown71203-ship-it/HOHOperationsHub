@@ -26,6 +26,8 @@ import Cleaning from './pages/Cleaning';
 import Closing from './pages/Closing';
 import Leaderboard from './pages/Leaderboard';
 import Tablet from './pages/Tablet';
+import Pictures, { PictureList } from './pages/Pictures';
+import PrintList from './pages/PrintList';
 import Account from './pages/Account';
 import ResetPassword from './pages/ResetPassword';
 import OpenDayGate from './components/ClosedToday';
@@ -58,6 +60,9 @@ export default function App() {
         <Route path="/boil-outs" element={<SectionGate section="boilout"><BoilOuts /></SectionGate>} />
         <Route path="/notes" element={<SectionGate section="issues"><Notes /></SectionGate>} />
         <Route path="/equipment" element={<Navigate to="/notes" replace />} />
+        <Route path="/pictures" element={<Pictures />} />
+        <Route path="/pictures/:kind/:id" element={<PictureList />} />
+        <Route path="/print/:kind/:id" element={isAdmin ? <PrintList /> : <Navigate to="/checklists" replace />} />
         <Route path="/positions/:id" element={<SectionGate section="checklists"><PositionDetail /></SectionGate>} />
         <Route path="/announcements" element={<SectionGate section="announcements"><Announcements /></SectionGate>} />
         <Route path="/expectations" element={<Expectations />} />

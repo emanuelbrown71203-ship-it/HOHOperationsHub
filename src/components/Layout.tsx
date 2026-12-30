@@ -32,17 +32,19 @@ export default function Layout({ children }: { children: ReactNode }) {
   const reads = useToRead();
   const openRequests = sectionOn('issues') ? requests.length : 0;
   const badges: Record<string, number> = { '/closing': closingNow ? cleaningLeft : 0, '/cleaning': sectionOn('cleaning') && !closingNow ? cleaningLeft : 0, '/notes': openRequests, '/kitchen': openRequests, '/announcements': actorName ? reads.items.length : 0 };
+  const { pathname } = useLocation();
   const [pickerOpen, setPickerOpen] = useState(false);
   const openPicker = useCallback(() => setPickerOpen(true), []);
-  const needsLead = isKitchen && !actorName && !closedToday;
+  // The page behind the QR code on a printed checklist asks for a name itself, so nothing else gets in the way there.
+  const onPictures = pathname === '/pictures' || pathname.startsWith('/pictures/');
+  const needsLead = isKitchen && !actorName && !closedToday && !onPictures;
 
   const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, offForTeam };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
-  const { pathname } = useLocation();
   // Sub-pages light up the tab they belong to (fryers, waste and issues live under Kitchen).
   const KITCHEN = ['/kitchen', '/waste', '/notes', '/shared-table'];
-  const tabFor = (to: string) => (to === '/' ? pathname === '/' : to === '/kitchen' ? KITCHEN.includes(pathname) : pathname === to || pathname.startsWith(`${to}/`));
+  const tabFor = (to: string) => (to === '/' ? pathname === '/' : to === '/kitchen' ? KITCHEN.includes(pathname) : to === '/checklists' ? /^\/(checklists|positions|pictures|print)(\/|$)/.test(pathname) : pathname === to || pathname.startsWith(`${to}/`));
   const moreActive = !tabs.some((t) => tabFor(t.to));
   const inTabs = new Set(tabs.map((t) => t.to));
   const moreBadge = Object.entries(badges).filter(([to]) => to !== '/kitchen' && !inTabs.has(to) && !(to === '/notes' && inTabs.has('/kitchen'))).reduce((n, [, v]) => n + v, 0);
@@ -69,7 +71,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </select>
           </label>
 
-          {isKitchen ? (
+          {isKitchen ? !onPictures && (
             <button className={`lead-chip ${needsLead ? 'lead-chip-warn' : ''}`} onClick={() => setPickerOpen(true)}>
               <Icon name="user" />
               <span>
@@ -158,7 +160,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <MoreList badges={badges} onNavigate={() => setMoreOpen(false)} />
         </Modal>
       )}
-      {!pickerOpen && <ReadFirst reads={reads} onNeedName={openPicker} />}
+      {!pickerOpen && !onPictures && <ReadFirst reads={reads} onNeedName={openPicker} />}
       <PullToRefresh />
       <Celebrations />
     </div>
