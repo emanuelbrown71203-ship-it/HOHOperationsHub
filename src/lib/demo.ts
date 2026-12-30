@@ -421,7 +421,7 @@ const VIEWS: Record<string, () => Row[]> = {
       return [{
         handoff_id: h.id, shift_date: h.shift_date, shift: h.shift, lead_id: h.lead_id, lead_name: h.lead_name,
         rating: r.rating, comment: r.comment, rated_by_name: r.rated_by_name, rated_at: r.rated_at,
-        handoff_submitted: !!h.submitted_at, photo_count: db.handoff_photos.filter((p) => p.handoff_id === h.id).length,
+        handoff_submitted: !!h.submitted_at, photo_count: db.handoff_photos.filter((p) => p.handoff_id === h.id).length + db.night_photos.filter((p) => p.kind === 'closing' && p.log_date === h.shift_date && p.shift === h.shift).length,
       }];
     }),
 };
@@ -473,8 +473,9 @@ const canChange = (t: string) => (DIRECTOR_TABLES.includes(t) ? me()?.role === '
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
 /** Only directors and admins write these (`can_schedule()`), and nobody deletes them. */
 const DIRECTOR_TABLES = ['announcements'];
-const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
+const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'kitchen_requests', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
 const DEFAULTS: Record<string, Row> = {
+  kitchen_requests: { status: 'open', details: null, photo_path: null, resolved_at: null, resolved_by_name: null, resolution_note: null },
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
   hoh_leads: { active: true, sort_order: 0, closing_only: false, profile_id: null },
@@ -537,6 +538,7 @@ class Query implements PromiseLike<Result> {
     let rows = VIEWS[this.table] ? VIEWS[this.table]() : shown(this.table);
     if (!isActive()) rows = this.table === 'profiles' ? rows.filter((r) => r.id === session!.user.id) : [];
     if (SCORE_TABLES.includes(this.table) && !canViewScores()) rows = [];
+    if (this.table === 'attention_cleared') rows = rows.filter((r) => r.user_id === session!.user.id);
     return rows.filter((r) => this.filters.every((f) => f(r)));
   }
 
@@ -591,6 +593,7 @@ class Query implements PromiseLike<Result> {
               resolved_at: null, resolved_by_name: null, resolution_notes: null,
             });
           }
+          if (t === 'attention_cleared') row.user_id = session.user.id;
           if (t === 'cleaning_crew') linkCloser(row);
           if (t === 'cleaning_tasks') giveMonthSlot(row, [...(db[t] ?? []), ...created]);
           created.push(row);

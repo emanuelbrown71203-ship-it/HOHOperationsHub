@@ -51,7 +51,7 @@ export default function App() {
         <Route path="/checklists" element={<SectionGate section="checklists"><Checklists /></SectionGate>} />
         <Route path="/checklists/:id" element={<SectionGate section="checklists"><ChecklistDetail /></SectionGate>} />
         <Route path="/waste" element={<SectionGate section="waste"><Waste /></SectionGate>} />
-        <Route path="/closing-pictures" element={<SectionGate section="closing"><ClosingPictures /></SectionGate>} />
+        <Route path="/closing-pictures" element={<SectionGate section="handoff"><ClosingPictures /></SectionGate>} />
         <Route path="/shared-table" element={<SectionGate section="shared"><SharedTable /></SectionGate>} />
         <Route path="/handoff" element={<SectionGate section="handoff"><Handoff /></SectionGate>} />
         <Route path="/notes" element={<SectionGate section="issues"><Notes /></SectionGate>} />

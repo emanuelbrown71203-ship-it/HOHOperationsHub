@@ -36,7 +36,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const openPicker = useCallback(() => setPickerOpen(true), []);
   const needsLead = isKitchen && !actorName && !closedToday;
 
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, closingPictures: settings.closing_photos.on && settings.closing_photos.spots.length > 0 };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, offForTeam };
   const groups = navGroups(ctx);
   const tabs = tabItems(ctx);
   const { pathname } = useLocation();
@@ -101,7 +101,6 @@ export default function Layout({ children }: { children: ReactNode }) {
               <NavLink key={n.to} to={n.to} className={`navlink sec-${n.section}`}>
                 <Icon name={n.icon} />
                 <span>{n.label}</span>
-                {n.sectionKey && offForTeam(n.sectionKey) && <span className="off-tag" title="Turned off for the team in Setup → Sections on or off">Off</span>}
                 {!!badges[n.to] && <span className="count-badge">{badges[n.to]}</span>}
               </NavLink>
             ))}

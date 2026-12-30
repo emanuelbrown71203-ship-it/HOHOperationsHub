@@ -20,7 +20,7 @@ export const SECTIONS: SectionDef[] = [
   { key: 'checklists', label: 'Checklists', hint: 'The Checklists page, position checklists, and the checklist rows on Home', icon: 'check' },
   { key: 'closing', label: 'Closing Lead', hint: 'The closing lead’s night in order: cleaning, closing, and what’s left before leaving', icon: 'moon' },
   { key: 'cleaning', label: 'Cleaning Hub', hint: 'The separate page with all the kitchen’s cleaning by area, for every shift. With it off, tonight’s cleaning still shows on the Closing Lead page and on the checklists', icon: 'broom' },
-  { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift, and their rows on Home', icon: 'swap' },
+  { key: 'handoff', label: 'Shift Handoff', hint: 'Rating the shift before, pictures and notes for the next shift (the closing pictures too), and their rows on Home', icon: 'swap' },
   { key: 'issues', label: 'Equipment & Supplies', hint: 'Posting something broken or needed, and its card on Home', icon: 'wrench' },
   { key: 'waste', label: 'Waste Log', hint: 'Logging waste, and the night waste photo row on Home', icon: 'trash' },
   { key: 'shared', label: 'Shared Table', hint: 'The pictures of what goes to Shared Table each night, and their rows on Home and the Closing Lead page', icon: 'heart' },

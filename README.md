@@ -7,7 +7,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 ## Features
 
 - **Home**: for anyone allowed to see lead scores, the **lead score record comes first** (store average, each HOH Lead's last-30-day score, the latest rating). Then the current shift (AM or PM), the **focus of the week**, **shoutouts** for HOH Leads, the shift handoff status, and pinned kitchen notes.
-- **Shift handoff**: each shift rates the one before it. A strip at the top shows who rates whom (Mon PM ← Tue AM ← Tue PM), then two numbered steps: **1. When you come in**, rate how the shift before left the kitchen (1 to 5 stars, credited to the HOH Lead who ran that shift); **2. Before you leave**, take pictures (required) and leave notes for the next shift. Shifts are always named by day and shift. Closed days are skipped (Setup → Store name & shift times), and the lead's name can be left off the rating card (Setup → Shift ratings).
+- **Shift handoff**: each shift rates the one before it. A strip at the top shows who rates whom (Mon PM ← Tue AM ← Tue PM), then two numbered steps: **1. When you come in**, rate how the shift before left the kitchen (1 to 5 stars, credited to the HOH Lead who ran that shift); **2. Before you leave**, take pictures (required) and leave notes for the next shift. Shifts are always named by day and shift. Closed days are skipped (Setup → Store name & shift times), and the lead's name can be left off the rating card (Setup → Shift Handoff & ratings).
 - **Cleaning on checklists**: a cleaning task can repeat on certain days of the week and show on HOH Lead checklists; checking it off in one place checks it off in the other (Setup → Checklists or Cleaning tasks). A checklist task can also have a button that opens the Cleaning Hub, Waste Log or Shift Handoff).
 - **Closing leads**: 4 to 5 hand-picked people (HOH Leads or not) with their own nights, each day with its own cleaning tasks (or one person per area), two parts of the night (6 to 8, 8 to close), a picture of every finished task, written expectations and consequences, and a done/missed record that only directors and admins see (Setup → Cleaning crew).
 - **Back-end question**: the Waste Log asks if each item is already entered on the back end, and each entry can be marked later (switch in Setup → Waste Log).
@@ -17,7 +17,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **iPad link**: a page for admins with the kitchen tablet's link and a QR code to scan.
 - **Subtasks**: a checklist task or position to-do can have smaller tasks tucked inside it. The team sees only the big task and opens the rest if they want; only the big task counts.
 - **Checklists by day**: a whole checklist (Monday Closing) or a single task can show only on certain days (Setup → Checklists). "Make a copy" builds a version for chosen days and can take over from the original on those days; pasting "Monday: Clean the hoods" sets a task's day; "What shows on each day" previews any day.
-- **HOH Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift ratings.
+- **HOH Lead Scores**: each HOH Lead's average rating, change versus the previous period, weekly trend against the store average, star breakdown, handoff completion and every comment. Ratings export to CSV. Admins and directors always see scores; an admin can also open them to HOH Leads or everyone in Setup → Shift Handoff & ratings.
 - **Kitchen notes**: notes on any equipment (or the kitchen in general), with an optional photo, pinned on Home until someone marks them fixed.
 - **Checklists**: a few required **HOH Lead checklists** checked off in the app (daily or weekly), and **position checklists** where the paper checklist for each position is attached as a photo or PDF.
 - **Waste log**: quick-pick items, reasons and units, with summaries and CSV export.
@@ -25,7 +25,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Open without signing in**: the team can open the app straight from a button in another app, with no sign-in screen. An admin copies the store's private **team link** in Setup → Open without signing in and uses it as that button's address. People who come in this way see what the store tablet sees and pick the HOH Lead at the top; leaders tap **More → Sign in** to get to their own scores and points. The admin can also open the app to anyone, or switch it off so everyone signs in.
 - **Passkey sign-in**: people create an account with just their name and sign in with Face ID, a fingerprint or the device passcode. No email address needed.
 - **HOH Lead Schedule**: directors and admins pick who leads each shift (type a new name if they aren't on the list; no account needed). The store tablet selects the scheduled lead by itself and ratings are credited to them.
-- **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Shift ratings). The lead's score is the average.
+- **Ratings by category**: the incoming shift gives separate stars for each category (Stocked, Clean, Prepped, Organized by default; edit them in Setup → Shift Handoff & ratings). The lead's score is the average.
 - **Lead of the Month and streaks**: last month's top-rated lead (3 rated shifts minimum) shows on Home for everyone; streaks count shifts in a row at 4 stars or better.
 - **Monthly Report** (directors and admins): one printable page with scores, handoffs, checklists, waste, equipment and training.
 - **Lead points**: every shift earns points for its HOH Lead, and they add up: each daily HOH Lead checklist finished, the handoff submitted, each star of the setup rating, each cleaning job checked off, and the photo of the night's waste. Points rank the leads on Lead Scores, show on each lead's page, the Overview and the Monthly Report, and each item on Home shows what it's worth. Point values are set in Setup → Points.
@@ -38,7 +38,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Closing expectations**: a page HOH Leads read and acknowledge from Home; directors and admins see who has (Setup → Closing expectations).
 - **Start time on every checklist**: on the front of each HOH Lead list and position card (its own time, or the time of its part of the day).
 - **Start time on every closing position to-do**: each says when to start it, earliest first; set on the to-do itself or by pasting “8:30 PM Clean the bun toaster”.
-- **Closing pictures**: five pictures of the entire kitchen at the end of the night (how many, and what each shows, in Setup → Closing Lead page), kept by night.
+- **Closing pictures**: five pictures of the entire kitchen at the end of the night taken by the HOH Lead in the closing shift's Shift Handoff, before handing off, with a camera that stays open for all of them (how many, and what each shows, in Setup → Shift Handoff & ratings), kept by night.
 - **Shared Table**: pictures of what goes to Shared Table each night, by day, apart from the Waste Log.
 - **Photos per cleaning task**: each task can need 1 to 12 photos (Setup → Cleaning tasks); it's done when the last one is in.
 - **Edit a checklist where it is** (admins): “Edit this checklist” on any checklist or position page changes its tasks right there.
@@ -52,8 +52,8 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 
 ## How the app is organized
 
-- **Shift ready first**: everyone's Home opens on today's AM and PM requirements side by side (rate the last shift's setup, that shift's checklists, handoff photos and notes), with the current shift highlighted and anything left from an earlier shift marked "Not finished". For HOH Leads, team members and the store tablet the phone tab bar is Home, Checklists, Handoff, Kitchen (equipment & supplies, waste) and More.
-- **Managing** (directors and admins): a switch on Home opens the **Overview**: the lead score record, a "Needs attention" list (unscheduled shifts, broken equipment and supply requests, coaching follow-ups, handoffs not submitted, shifts not rated, low scores, accounts waiting for approval) and today shift by shift. The phone tab bar is Home, Scores, Schedule, Kitchen and More.
+- **Shift ready first**: everyone's Home opens on what this shift has to do; around the shift change it shows AM and PM side by side (times in Setup → Store name & shift times, the other shift always one tap away) (rate the last shift's setup, that shift's checklists, handoff photos and notes), with the current shift highlighted and anything left from an earlier shift marked "Not finished". For HOH Leads, team members and the store tablet the phone tab bar is Home, Checklists, Handoff, Kitchen (equipment & supplies, waste) and More.
+- **Managing** (directors and admins): a switch on Home opens the **Overview**: the lead score record, a "Needs attention" list (unscheduled shifts, broken equipment and supply requests, coaching follow-ups, handoffs not submitted, shifts not rated, low scores, accounts waiting for approval) and today shift by shift. The phone tab bar is Home, Scores, Schedule, Kitchen and More. Each line under Needs attention can be cleared with its X (or Clear all); anything new still shows, and cleared lines can be put back.
 - The menu is grouped (Performance, Team, Run the shift, Kitchen, Admin), in the order that fits the person's role.
 - **Setup** tabs: Store, People, HOH Leads, Lead scores, Checklists, Cleaning, Positions, Waste Log.
 - **Feels like the owner's other apps** (see `docs/house-style.md`): pull down to refresh, pop-ups slide up from the bottom with a handle, Undo after everyday changes, count badges on the tab bar, folded detail, a celebration when a list is cleared (switch it off in Account), and the version number in Account.
@@ -157,6 +157,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0043_monthly_cleaning_on_set_days.sql`: every monthly cleaning task has its own day of the month, one a day
 - `0044_night_pictures_and_position_start.sql`: Shared Table pictures, closing pictures, several photos for a cleaning task, a start time for positions, and the “Made by” tag
 - `0045_position_task_start_times.sql`: a start time for each to-do on a closing position checklist
+- `0046_closing_pictures_count_on_the_handoff.sql`: a rated shift's picture count includes the closing pictures
+- `0047_clear_attention_and_home_shift_times.sql`: what each person cleared from Needs attention, and when Home changes from one shift to the next
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead

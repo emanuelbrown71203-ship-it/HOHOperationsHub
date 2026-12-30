@@ -1622,8 +1622,6 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
   background: var(--warn-soft); color: var(--ink); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
   font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
 }
-.navlink .off-tag { margin-left: auto; }
-.navlink .off-tag + .count-badge { margin-left: 6px; }
 .section-switches .toggle:not(.toggle-on) strong { color: var(--ink); }
 .banner-off { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 40%, transparent); font-size: 0.92rem; }
 .banner-off .icon { color: var(--warn); flex: none; }
@@ -1885,3 +1883,47 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .check-row.checked .todo-start { color: var(--muted); }
 .start-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 750; }
 .start-pick input { width: auto; min-height: 40px; padding: 6px 10px; }
+
+/* The app's own camera: stays open, so several pictures can be taken in a row. Always dark, like any camera. */
+.camera { position: fixed; inset: 0; z-index: 68; display: flex; flex-direction: column; background: #0b0f1a; color: #fff; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); overscroll-behavior: contain; }
+.camera-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.camera-head > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.camera-head strong { font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
+.camera-head small { color: rgba(255, 255, 255, 0.78); font-size: 0.86rem; }
+.camera-x { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.15); color: #fff; }
+.camera-view { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #000; }
+.camera-view video { width: 100%; height: 100%; object-fit: contain; }
+.camera-view video[hidden] { display: none; }
+.camera-view .spinner { position: absolute; }
+.camera-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: camera-flash 0.25s ease-out; pointer-events: none; }
+@keyframes camera-flash { from { opacity: 0.85; } to { opacity: 0; } }
+.camera-blocked { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; padding: 20px; text-align: center; }
+.camera-blocked p { margin: 0; color: rgba(255, 255, 255, 0.85); }
+.camera-shots { list-style: none; margin: 0; padding: 10px 14px 4px; display: flex; gap: 10px; overflow-x: auto; }
+.camera-shots li { flex: none; width: 64px; display: flex; flex-direction: column; gap: 4px; }
+.camera-shots button { position: relative; padding: 0; border: 0; border-radius: 10px; background: none; }
+.camera-shots img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 10px; }
+.camera-shots button span { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, 0.7); color: #fff; }
+.camera-shots small { font-size: 0.72rem; line-height: 1.2; text-align: center; color: rgba(255, 255, 255, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camera-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; min-height: 104px; padding: 12px 14px; }
+.camera-side { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.14); color: #fff; font: inherit; font-size: 0.95rem; font-weight: 750; }
+.camera-save { background: #12805c; }
+.camera-snap { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: #fff; background-clip: content-box; padding: 4px; }
+.camera-snap:active { transform: scale(0.92); }
+.camera button:disabled { opacity: 0.4; }
+.camera-leave { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.camera-leave strong { flex-basis: 100%; text-align: center; }
+.camera .btn-ghost { background: rgba(255, 255, 255, 0.14); border-color: transparent; color: #fff; }
+.spots .photo-add { aspect-ratio: auto; min-height: 60px; flex-direction: row; }
+.spot-none { color: var(--muted); font-size: 0.88rem; }
+
+/* Needs attention: each line can be cleared */
+.attn-item { display: flex; align-items: center; gap: 4px; }
+.attn-item .todo-row { flex: 1; min-width: 0; }
+.attn-clear { margin-right: -8px; }
+.attn-clear:hover { background: var(--surface-2); color: var(--ink); }
+.attn-all { margin-left: auto; }
+.attn-hidden { display: block; margin: 6px auto 0; }
+.other-shifts { display: block; margin: -4px auto 0; min-height: 44px; }
+.home-times { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.dash-grid > .notes-panel { align-self: start; }

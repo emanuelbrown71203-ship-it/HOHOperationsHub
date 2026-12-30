@@ -8,12 +8,14 @@ import { nextShift, previousShift, shiftName, shiftWhen, type ShiftRef } from '.
 import { removeFiles, uploadFile } from '../lib/files';
 import { shiftTone } from '../lib/tone';
 import { useSchedule } from '../lib/useSchedule';
-import type { HandoffPhoto, ShiftHandoff, ShiftRating } from '../lib/types';
+import type { HandoffPhoto, NightPhoto, ShiftHandoff, ShiftRating } from '../lib/types';
 import { ClosedToday } from '../components/ClosedToday';
 import Icon from '../components/Icon';
 import Stars, { RATING_WORDS } from '../components/Stars';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
-import { ClosingPhotosOf } from '../components/NightPhotos';
+import { ClosingPhotosOf, ClosingSpots } from '../components/NightPhotos';
+import Fold from '../components/Fold';
+import { pictures, spotsDone, useNightPhotos } from '../lib/useNightPhotos';
 import { useConfirm } from '../components/Confirm';
 
 const key = (date: string, shift: string) => `${date}|${shift}`;
@@ -67,6 +69,11 @@ export default function Handoff() {
   const shift = asked && shiftNames.includes(asked) ? asked : nowShift;
   const timing: Timing = shift === nowShift ? 'now' : shiftNames.indexOf(shift) < shiftNames.indexOf(nowShift) ? 'past' : 'later';
   const { handoffs, byKey, photosFor, ratingFor, loading, reload } = useHandoffs(today);
+  // The closing shift's pictures are the closing pictures: one for each part of the kitchen.
+  const { photos: closingShots, reload: reloadShots } = useNightPhotos('closing', addDays(today, -14), today);
+  const closing = shiftNames[shiftNames.length - 1];
+  const closingOf = (date: string, s: string) => (s === closing ? closingShots.filter((p) => p.log_date === date) : []);
+  const askClosing = settings.closing_photos.on && settings.closing_photos.spots.length > 0;
   const prev = previousShift(today, shift, shiftNames, settings.closed_days);
   const next = nextShift(today, shift, shiftNames, settings.closed_days);
   const { entryFor } = useSchedule(prev.date, next.date);
@@ -102,20 +109,20 @@ export default function Handoff() {
             </div>
           )}
           {!closedToday && <><Relay prev={prev} mine={{ date: today, shift }} next={next} leadOf={leadOf} yours={timing === 'now'} />
-          <RateCard key={`rate-${prev.date}-${prev.shift}`} date={prev.date} shift={prev.shift} from={{ date: today, shift }} handoff={prevHandoff} rating={ratingFor(prevHandoff)} photos={photosFor(prevHandoff)} onSaved={reload} />
+          <RateCard key={`rate-${prev.date}-${prev.shift}`} date={prev.date} shift={prev.shift} from={{ date: today, shift }} handoff={prevHandoff} rating={ratingFor(prevHandoff)} photos={photosFor(prevHandoff)} closing={closingOf(prev.date, prev.shift)} onSaved={reload} />
           <div ref={leaveRef} className="scroll-target">
-            <LeaveCard key={`leave-${shift}`} date={today} shift={shift} next={next} timing={timing} lead={leadOf({ date: today, shift })} handoff={mine} photos={photosFor(mine)} onSaved={reload} />
+            <LeaveCard key={`leave-${shift}`} date={today} shift={shift} next={next} timing={timing} lead={leadOf({ date: today, shift })} handoff={mine} photos={photosFor(mine)} closing={shift === closing && askClosing ? closingOf(today, shift) : undefined} onPhotos={reloadShots} onSaved={reload} />
           </div></>}
 
           <section className="stack">
             <h2 className="section-title">Earlier shifts</h2>
-            <p className="muted small">What each shift left behind, and whether the shift after it rated them.</p>
+            <p className="muted small">What each shift left behind, and whether the shift after it rated them. {(askClosing || closingShots.length > 0) && <Link to="/closing-pictures" state={{ from: { path: '/handoff', name: 'Shift Handoff' } }}>See the closing pictures night by night</Link>}</p>
             {history.length === 0 ? (
               <div className="empty">No earlier handoffs yet.</div>
             ) : (
               <div className="handoff-history">
                 {shown.map((h) => (
-                  <HistoryRow key={h.id} handoff={h} rating={ratingFor(h)} photos={photosFor(h)} tone={shiftTone(shiftNames, h.shift)} />
+                  <HistoryRow key={h.id} handoff={h} rating={ratingFor(h)} photos={photosFor(h)} closing={closingOf(h.shift_date, h.shift)} tone={shiftTone(shiftNames, h.shift)} />
                 ))}
                 {history.length > shown.length && (
                   <button className="btn btn-ghost btn-block" onClick={() => setShowAll(true)}>Show all {history.length} from the last two weeks</button>
@@ -166,6 +173,7 @@ export function RateCard({
   handoff,
   rating: existing,
   photos,
+  closing,
   onSaved,
 }: {
   date: string;
@@ -175,6 +183,8 @@ export function RateCard({
   handoff?: ShiftHandoff;
   rating?: ShiftRating;
   photos: HandoffPhoto[];
+  /** The closing pictures, when that shift closed the kitchen. */
+  closing: NightPhoto[];
   onSaved: () => void;
 }) {
   const { ensureActor, actorLeadId, actorName, toast, leads, myLeadId, canViewScores, isManager, isKitchen, settings, today, shiftNames } = useApp();
@@ -200,7 +210,7 @@ export function RateCard({
   }, [handoff?.rated_at]);
 
   const leadName = handoff?.lead_name ?? scheduled?.name ?? leads.find((l) => l.id === pickedLead)?.name ?? null;
-  // The name can be left off the card (Setup → Shift ratings); the shift is always named.
+  // The name can be left off the card (Setup → Shift Handoff & ratings); the shift is always named.
   const shownLead = settings.show_rated_lead ? leadName : null;
   const them = shiftName({ date, shift });
   const when = shiftWhen({ date, shift }, today, shiftNames);
@@ -229,6 +239,23 @@ export function RateCard({
     onSaved();
   }
 
+  const count = photos.length + closing.length;
+  const hasLeft = count > 0 || !!handoff?.notes;
+  const leftSummary = [count ? pictures(count) : '', handoff?.notes ? 'a note' : ''].filter(Boolean).join(' and ');
+  const leftForYou = (
+    <>
+      {handoff?.notes && (
+        <blockquote className="handoff-note">
+          {handoff.notes}
+          <cite>{handoff.notes_by_name}{handoff.notes_at ? ` · ${formatTime(handoff.notes_at)}` : ''}</cite>
+        </blockquote>
+      )}
+      {photos.length > 0 && <div className="photo-grid">{photos.map((p) => <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} />)}</div>}
+      <ClosingPhotosOf photos={closing} />
+      {!hasLeft && <p className="muted small">They didn’t leave any pictures or notes. You can still rate how you found the kitchen.</p>}
+    </>
+  );
+
   return (
     <section className="card rate-card">
       <span className="step-tag"><b>1</b> When you come in</span>
@@ -244,18 +271,12 @@ export function RateCard({
         </div>
       )}
 
-      <div className="left-for-you">
-        <span className="eyebrow">What {them} left for you</span>
-        {handoff?.notes ? (
-          <blockquote className="handoff-note">
-            {handoff.notes}
-            <cite>{handoff.notes_by_name}{handoff.notes_at ? ` · ${formatTime(handoff.notes_at)}` : ''}</cite>
-          </blockquote>
-        ) : null}
-        {photos.length > 0 && <div className="photo-grid">{photos.map((p) => <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} />)}</div>}
-        <ClosingPhotosOf date={date} shift={shift} />
-        {!handoff?.notes && photos.length === 0 && <p className="muted small">They didn’t leave any handoff pictures or notes. You can still rate how you found the kitchen.</p>}
-      </div>
+      {rated && !editing ? hasLeft && <Fold title={`What ${them} left for you`} summary={leftSummary}>{leftForYou}</Fold> : (
+        <div className="left-for-you">
+          <span className="eyebrow">What {them} left for you</span>
+          {leftForYou}
+        </div>
+      )}
 
       {ownShift && !rated ? (
         <p className="own-shift">
@@ -340,8 +361,10 @@ export function CategoryChips({ scores }: { scores: Record<string, number> | nul
 }
 
 /* ---------------- 2. Leaving: pictures + notes for the next shift ---------------- */
-function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }: { date: string; shift: string; next: ShiftRef; timing: Timing; lead: string | null; handoff?: ShiftHandoff; photos: HandoffPhoto[]; onSaved: () => void }) {
-  const { ensureActor, actorLeadId, actorName, toast, session, isManager, isKitchen, leads, myLeadId } = useApp();
+function LeaveCard({ date, shift, next, timing, lead, handoff, photos, closing, onPhotos, onSaved }: { date: string; shift: string; next: ShiftRef; timing: Timing; lead: string | null; handoff?: ShiftHandoff; photos: HandoffPhoto[]; /** Tonight's closing pictures, when this shift closes and they're asked for: they take the place of its own pictures. */ closing?: NightPhoto[]; onPhotos: () => void; onSaved: () => void }) {
+  const { ensureActor, actorLeadId, actorName, toast, session, isManager, isKitchen, leads, myLeadId, settings } = useApp();
+  const spots = settings.closing_photos.spots;
+  const got = spotsDone(closing ?? [], spots);
   const confirm = useConfirm();
   const [notes, setNotes] = useState(handoff?.notes ?? '');
   const [saving, setSaving] = useState(false);
@@ -384,7 +407,8 @@ function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }
 
   async function save(submit: boolean) {
     if (!ensureActor()) return;
-    if (submit && photos.length === 0) return toast('Take at least one picture of the kitchen first', 'error');
+    if (submit && closing && got < spots.length) return toast(`Take all ${spots.length} pictures of the kitchen first. ${spots.length - got} to go`, 'error');
+    if (submit && !closing && photos.length === 0) return toast('Take at least one picture of the kitchen first', 'error');
     if (submit && isKitchen && !handoffLeadId) return toast(`Nobody is down as HOH Lead for ${me}. Add them in the HOH Lead Schedule first.`, 'error');
     setSaving(true);
     const { error } = await supabase.rpc('save_handoff', { p_date: date, p_shift: shift, p_notes: notes.trim() || null, p_lead_id: handoffLeadId ?? actorLeadId, p_submit: submit });
@@ -408,7 +432,7 @@ function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }
     <section className={`card my-handoff ${submitted ? 'is-done' : ''}`}>
       <span className="step-tag"><b>2</b> Before you leave</span>
       <h2>Show {them} how you’re leaving the kitchen</h2>
-      <p className="step-lede">Take pictures of the kitchen the way you’re leaving it. {them} sees them when they come in, then rates how {me} left it.</p>
+      <p className="step-lede">{closing ? `Take ${pictures(spots.length)} that show the entire kitchen.` : 'Take pictures of the kitchen the way you’re leaving it.'} {them} sees them when they come in, then rates how {me} left it.</p>
       {leadName && (
         <div className="rated-lead">
           <span className="avatar sm" aria-hidden="true">{leadName.slice(0, 1).toUpperCase()}</span>
@@ -425,17 +449,25 @@ function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }
         </div>
       )}
 
-      <div className="field">
-        <span>Pictures of the kitchen {photos.length > 0 ? `(${photos.length})` : '(at least one)'}</span>
-        <div className="photo-grid">
-          {photos.map((p) => (
-            <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} onDelete={p.user_id === session?.user.id || isManager ? () => deletePhoto(p) : undefined} />
-          ))}
-          <PhotoPicker onFiles={addPhotos} busy={uploading} className="photo-add">
-            {photos.length ? 'Add more' : 'Take pictures'}
-          </PhotoPicker>
+      {closing && (
+        <div className="field">
+          <span>Pictures of the kitchen ({got} of {spots.length} in)</span>
+          <ClosingSpots date={date} photos={closing} reload={onPhotos} leadId={handoffLeadId} />
         </div>
-      </div>
+      )}
+      {(!closing || photos.length > 0) && (
+        <div className="field">
+          <span>{closing ? 'More pictures' : 'Pictures of the kitchen'} {photos.length > 0 ? `(${photos.length})` : '(at least one)'}</span>
+          <div className="photo-grid">
+            {photos.map((p) => (
+              <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} onDelete={p.user_id === session?.user.id || isManager ? () => deletePhoto(p) : undefined} />
+            ))}
+            {!closing && <PhotoPicker onFiles={addPhotos} before={ensureActor} busy={uploading} className="photo-add">
+              {photos.length ? 'Add more' : 'Take pictures'}
+            </PhotoPicker>}
+          </div>
+        </div>
+      )}
 
       <label className="field">
         <span>Notes for {them} (optional)</span>
@@ -452,7 +484,7 @@ function LeaveCard({ date, shift, next, timing, lead, handoff, photos, onSaved }
   );
 }
 
-function HistoryRow({ handoff, rating, photos, tone }: { handoff: ShiftHandoff; rating?: ShiftRating; photos: HandoffPhoto[]; tone: string }) {
+function HistoryRow({ handoff, rating, photos, closing, tone }: { handoff: ShiftHandoff; rating?: ShiftRating; photos: HandoffPhoto[]; closing: NightPhoto[]; tone: string }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={`history-row tone-${tone}`}>
@@ -462,7 +494,7 @@ function HistoryRow({ handoff, rating, photos, tone }: { handoff: ShiftHandoff; 
           <strong>{formatDay(handoff.shift_date)}</strong>
           <span className="muted small">
             {handoff.lead_name ? `Led by ${handoff.lead_name} · ` : ''}
-            {handoff.submitted_at ? 'Handed off' : 'Didn’t hand off'} · {photos.length} picture{photos.length === 1 ? '' : 's'}
+            {handoff.submitted_at ? 'Handed off' : 'Didn’t hand off'} · {pictures(photos.length + closing.length)}
           </span>
         </span>
         {rating ? <Stars value={rating.rating} size="sm" /> : handoff.rated_at ? <span className="pill pill-ok">Rated</span> : <span className="pill">Not rated</span>}
@@ -487,10 +519,10 @@ function HistoryRow({ handoff, rating, photos, tone }: { handoff: ShiftHandoff; 
           ) : null}
           {photos.length > 0 ? (
             <div className="photo-grid">{photos.map((p) => <PhotoThumb key={p.id} path={p.path} label={p.uploaded_by_name} />)}</div>
-          ) : (
+          ) : closing.length === 0 && (
             <p className="muted small">No pictures.</p>
           )}
-          <ClosingPhotosOf date={handoff.shift_date} shift={handoff.shift} />
+          <ClosingPhotosOf photos={closing} />
         </div>
       )}
     </article>

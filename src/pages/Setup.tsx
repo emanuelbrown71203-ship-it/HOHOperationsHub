@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
-import { addDays, formatClock, formatDay } from '../lib/dates';
+import { addDays, formatClock, formatDay, minutesOf } from '../lib/dates';
 import type { PhotoPage, TaskPage, CleaningCrewMember, ClosingPage, ClosingPart, Position, PositionFile, PositionTask } from '../lib/types';
 import {
   ROLE_LABELS,
@@ -136,14 +136,14 @@ export default function Setup() {
           key: 'expectations', label: 'Closing expectations', hint: 'What every closing lead reads and acknowledges', icon: 'megaphone',
           status: settings.lead_expectations.show ? { text: 'On', tone: 'ok' } : { text: 'Not shown yet', tone: 'warn' },
         },
-        { key: 'closing', label: 'Closing Lead page', hint: 'The one page with everything for the close: its name, which checklist it shows, how many closing pictures, and what else is on it', icon: 'moon' },
+        { key: 'closing', label: 'Closing Lead page', hint: 'The one page with everything for the close: its name, which checklist it shows, and what else is on it', icon: 'moon' },
         { key: 'closingpositions', label: 'Closing position checklists', hint: 'What each position does to close: a to-do list and its photo', icon: 'file' },
       ],
     },
     {
       title: 'Scores & points',
       pages: [
-        { key: 'scores', label: 'Shift ratings', hint: 'What a shift rates when it comes in, whether the lead is named, and who can see scores', icon: 'star' },
+        { key: 'scores', label: 'Shift Handoff & ratings', hint: 'What a shift rates when it comes in, how many closing pictures the HOH Lead takes, and who can see scores', icon: 'star' },
         { key: 'points', label: 'Points', hint: 'How many points a HOH Lead earns for each thing their shift gets done', icon: 'trophy' },
       ],
     },
@@ -661,6 +661,7 @@ function RatingsSettings() {
         </SectionIntro>
         <ListEditor items={settings.rating_categories} noun="category" onChange={(rating_categories) => save({ rating_categories })} />
       </section>
+      <ClosingPhotosEditor />
       <ShowRatedLeadSetting />
       <ScoresVisibilityEditor />
     </div>
@@ -758,7 +759,7 @@ function ScoresVisibilityEditor() {
 const NOTIFY_KINDS: [NotifyKind, string, string][] = [
   ['handoff_missed', 'Handoff reminder', 'If a shift’s handoff isn’t submitted 30 minutes after the shift ends, its lead gets a reminder.'],
   ['requests', 'Broken or needed', 'Directors and admins hear when someone posts something broken or something the kitchen needs.'],
-  ['ratings', 'Shift rated', 'A lead hears when their shift is rated. The stars are included only if leads can see scores (Setup → Shift ratings).'],
+  ['ratings', 'Shift rated', 'A lead hears when their shift is rated. The stars are included only if leads can see scores (Setup → Shift Handoff & ratings).'],
 ];
 
 function NotificationsEditor() {
@@ -853,7 +854,35 @@ function ShiftsEditor() {
         </li>
       </ul>
       <p className="muted small">The last shift ends at close-out. Used for the handoff reminder and to show each shift’s hours on Home.</p>
+      {settings.shifts.length > 1 && <HomeShiftTimes />}
     </section>
+  );
+}
+
+/** When Home changes from one shift's card to the next. Kept as time around the change, so it follows when a start time moves. */
+function HomeShiftTimes() {
+  const { settings } = useApp();
+  const save = useSaveSettings();
+  const [first, second] = [...settings.shifts].sort((a, b) => a.start.localeCompare(b.start));
+  const change = minutesOf(second.start);
+  const at = (m: number) => formatClock(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+  const options = (now: number, dir: 1 | -1) => [...new Set([0, 30, 60, 90, 120, 180, 1440, now])].sort((a, b) => a - b).filter((m) => m === 1440 || (change + dir * m >= 0 && change + dir * m < 1440));
+  return (
+    <div className="stack-sm home-times">
+      <SectionIntro title="What Home shows, and when">Home starts the day with only the {first.name} shift, shows both around the change, then only the {second.name} shift. The other one is always one tap away.</SectionIntro>
+      <label className="field">
+        <span>Show the {second.name} shift from</span>
+        <select value={settings.home_next_before} onChange={(e) => save({ home_next_before: Number(e.target.value) }, 'Saved')}>
+          {options(settings.home_next_before, -1).map((m) => <option key={m} value={m}>{m === 1440 ? 'All day' : at(change - m)}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span>Take the {first.name} shift off at</span>
+        <select value={settings.home_prev_after} onChange={(e) => save({ home_prev_after: Number(e.target.value) }, 'Saved')}>
+          {options(settings.home_prev_after, 1).map((m) => <option key={m} value={m}>{m === 1440 ? 'Never, keep it all day' : at(change + m)}</option>)}
+        </select>
+      </label>
+    </div>
   );
 }
 
@@ -1674,7 +1703,7 @@ function TaskSheet({ item, template, onClose, onSaved }: { item: ChecklistItem; 
             <option value="waste">Opens the Waste Log</option>
             <option value="handoff">Opens Shift Handoff</option>
             <option value="shared">Opens Shared Table (pictures)</option>
-            <option value="closing">Opens the closing pictures of the kitchen</option>
+            <option value="closing">Opens the closing pictures (on Shift Handoff)</option>
           </select>
           <small className="muted">
             {opens === 'cleaning' ? 'The night’s cleaning shows right under this task, and this task checks itself off when the cleaning is done.' : 'For a task that is logged on another page, so nobody has to look for it.'}
@@ -2041,7 +2070,6 @@ function ClosingEditor() {
           <small className="muted">The first choice switches by itself when you make a Monday list, a Tuesday list and so on.</small>
         </label>
       </section>
-      <ClosingPhotosEditor />
       <section className="card">
         <SectionIntro title="What else is on it">The checklist and tonight’s cleaning are always there. Turn the rest on or off.</SectionIntro>
         <ul className="notify-kinds section-switches">
@@ -2071,11 +2099,11 @@ function ClosingPhotosEditor() {
   const put = (change: Partial<typeof settings.closing_photos>, message: string) => save({ closing_photos: { on, spots, ...change } }, message);
   return (
     <section className="card stack">
-      <SectionIntro title="Closing pictures of the kitchen">Pictures taken at the end of the night so you can see the entire kitchen. They’re on the Closing Lead page under “Before you leave”, and whoever rates that close sees them.</SectionIntro>
+      <SectionIntro title="Closing pictures of the kitchen">Pictures taken at the end of the night so you can see the entire kitchen. The HOH Lead takes them on Shift Handoff before leaving, in place of that shift’s other pictures, and the next shift sees them when it rates the close. All of them have to be in before the shift can hand off.</SectionIntro>
       <label className={`toggle ${on ? 'toggle-on' : ''}`}>
         <input type="checkbox" checked={on} onChange={(e) => put({ on: e.target.checked }, e.target.checked ? 'Closing pictures are asked for' : 'Closing pictures are off')} />
         <span className="toggle-track" aria-hidden="true"><span /></span>
-        <span>{on ? 'Asked for every night' : 'Not asked for'}</span>
+        <span>{on ? 'Asked for every night' : 'Not asked for. The closing shift takes its own handoff pictures, like every other shift'}</span>
       </label>
       {on && (
         <>
@@ -2932,7 +2960,7 @@ function OpenAccessEditor() {
         <ul className="guest-rules small">
           <li><strong>They can</strong> use the shift tools you have switched on: checklists, cleaning, handoff, the schedule, the leaderboard.</li>
           <li><strong>They pick the HOH Lead</strong> at the top of the screen, and everything they log is credited to that lead.</li>
-          <li><strong>They can’t</strong> open Setup, coaching notes or the monthly report, or see lead scores (unless you opened scores to everyone in <Link to="/setup?tab=scores">Setup → Shift ratings</Link>).</li>
+          <li><strong>They can’t</strong> open Setup, coaching notes or the monthly report, or see lead scores (unless you opened scores to everyone in <Link to="/setup?tab=scores">Setup → Shift Handoff &amp; ratings</Link>).</li>
           <li><strong>Leaders</strong> tap More → Sign in to see their own scores and points. Their sign-in works exactly as before.</li>
         </ul>
       </section>

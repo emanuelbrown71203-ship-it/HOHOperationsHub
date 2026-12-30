@@ -9,8 +9,7 @@ import type { ClosingPart } from '../lib/types';
 import { clockKey, taskTimes, useChecklists, startOf } from '../lib/useChecklists';
 import { cleaningFor, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
 import { useExpectations } from '../lib/useExpectations';
-import { pictures, spotsDone, useNightPhotos, useSharedCount } from '../lib/useNightPhotos';
-import { ClosingSpots } from '../components/NightPhotos';
+import { pictures, useSharedCount } from '../lib/useNightPhotos';
 import { positionStart } from '../components/PositionStarts';
 import { useNightWastePhotos } from '../lib/useNightWastePhotos';
 import { usePositionDone, usePositions } from '../lib/usePositions';
@@ -46,10 +45,6 @@ export default function Closing() {
   const positionDone = usePositionDone(today);
   const wastePhoto = settings.waste_photo_at_close;
   const sharedPhotos = useSharedCount(today, show('shared') && sectionOn('shared'));
-  const spots = settings.closing_photos.spots;
-  const askPics = settings.closing_photos.on && spots.length > 0;
-  const { photos: closingShots, reload: reloadShots } = useNightPhotos('closing', today, today, askPics);
-  const picsDone = spotsDone(closingShots, spots);
   const nightPhotos = useNightWastePhotos(today, show('waste') && wastePhoto ? closing : undefined);
   const [open, setOpen] = useState<CleanItem | null>(null);
   const [clock, setClock] = useState(() => new Date());
@@ -116,8 +111,8 @@ export default function Closing() {
 
   const clean: Step = { key: 'clean', time: `${short(starts)}–${short(focus)}`, title: 'Cleaning', done: a.done + checked(early), total: a.total + early.length };
   const close: Step = { key: 'close', time: `${short(focus)}–close`, title: 'Closing', done: b.done + checked(later), total: b.total + later.length };
-  const leave: Step = { key: 'leave', time: 'Last', title: 'Before you leave', done: tracked.filter((r) => r.done).length + (askPics ? picsDone : 0), total: tracked.length + (askPics ? spots.length : 0) };
-  const steps = [clean, close, ...(rest.length || askPics ? [leave] : [])];
+  const leave: Step = { key: 'leave', time: 'Last', title: 'Before you leave', done: tracked.filter((r) => r.done).length, total: tracked.length };
+  const steps = [clean, close, ...(rest.length ? [leave] : [])];
   const finished = (s: Step) => s.total > 0 && s.done === s.total;
   const nowKey = clockKey(`${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`);
   const second = nowKey >= clockKey(focus);
@@ -148,7 +143,6 @@ export default function Closing() {
           <span className="page-icon"><Icon name="moon" size={22} /></span>
           <h1>{cfg.name}</h1>
         </div>
-        {isAdmin && <Link to="/setup?tab=closing" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Change this page</Link>}
       </div>
 
       {!ready ? <div className="spinner" /> : (
@@ -223,15 +217,8 @@ export default function Closing() {
             )}
           </NightBlock>
 
-          {(rest.length > 0 || askPics) && (
+          {rest.length > 0 && (
             <NightBlock id="closing-leave" time="Last thing" step={leave} icon="swap" now={current === 'leave'}>
-              {askPics && (
-                <div className="stack-sm">
-                  <h3 className="night-sub"><Icon name="camera" size={18} /> {spots.length === 1 ? 'One closing picture' : `${spots.length} closing pictures`} of the entire kitchen <span className="muted small">{picsDone === spots.length ? 'All in' : `${picsDone} of ${spots.length} in`}</span></h3>
-                  <ClosingSpots date={today} photos={closingShots} reload={reloadShots} />
-                  <Link to="/closing-pictures" state={{ from }} className="link-btn small">See the nights before</Link>
-                </div>
-              )}
               <ul className="todo-list">
                 {rest.map((r) => (
                   <li key={r.key}>
@@ -269,6 +256,7 @@ export default function Closing() {
             )}
             <MonthlyPlan items={items} onOpen={setOpen} />
             {!offForTeam('cleaning') && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> See all cleaning in the Cleaning Hub</Link>}
+            {isAdmin && <div><Link to="/setup?tab=closing" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Change what’s on this page</Link></div>}
             {show('crew') && canSchedule && crew.length > 0 && <CrewRecord crew={crew} logs={cleaning.logs} photos={cleaning.photos} tasks={cleaning.tasks} today={today} />}
           </section>
 

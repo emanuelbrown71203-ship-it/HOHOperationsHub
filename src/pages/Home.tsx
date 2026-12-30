@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
-import { usePendingCount } from '../lib/usePendingCount';
+import { usePendingPeople } from '../lib/usePendingCount';
+import { useAttentionCleared } from '../lib/useAttention';
 import { startOf, useChecklists } from '../lib/useChecklists';
-import { addDays, formatClock, formatDay, formatTime, timeAgo } from '../lib/dates';
+import { addDays, formatClock, formatDay, formatTime, minutesOf, timeAgo } from '../lib/dates';
 import { daysLabel } from '../lib/days';
 import { shiftTone } from '../lib/tone';
 import { ClosedToday } from '../components/ClosedToday';
@@ -28,7 +29,7 @@ import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
 import { RequestCard, useKitchenRequests } from './Notes';
 import { NoteCard as CoachNoteCard, followUpDue, useCoachingNotes } from './Coaching';
-import type { KitchenRequest } from '../lib/types';
+import type { ClosingPart, KitchenRequest } from '../lib/types';
 import { useHandoffs } from './Handoff';
 
 type HomeView = 'overview' | 'shift';
@@ -93,11 +94,13 @@ interface Req {
   pts?: string;
 }
 
-/** What still has to be read and acknowledged; then, a slim line to read it again or, for directors, to see who has. */
+/** What still has to be read and acknowledged and, for directors, who has. Once read, it's on the Announcements page. */
 function ToReadCards() {
   const { isKitchen, actorName, canSchedule, closedToday } = useApp();
-  const { items, loading } = useToRead();
-  const { exp, due, done, mine, visible, signHere, who } = useExpectations();
+  const { items: all, loading } = useToRead();
+  const { exp, due, signHere, who } = useExpectations();
+  // Nobody picked yet: the bar at the top already asks for a name, and what there is to read pops up right after.
+  const items = isKitchen && !actorName ? [] : all;
   const { items: posts, acksFor } = useAnnouncements();
   const count = useAckCount();
   if (loading) return null;
@@ -109,16 +112,16 @@ function ToReadCards() {
         <button type="button" className="card card-link ack-card" onClick={() => window.dispatchEvent(new Event(READ_EVENT))}>
           <span className="todo-icon" aria-hidden="true"><Icon name="megaphone" size={22} /></span>
           <span className="grow">
-            <strong>{isKitchen && !actorName ? 'Pick your name, there’s something to read' : items.length === 1 ? items[0].title : `${items.length} things to read and acknowledge`}</strong>
-            <small>{items.length > 1 || (isKitchen && !actorName) ? items.map((i) => i.title).join(' · ') : 'Read it, then acknowledge it under your name.'}</small>
+            <strong>{items.length === 1 ? items[0].title : `${items.length} things to read and acknowledge`}</strong>
+            <small>{items.length > 1 ? items.map((i) => i.title).join(' · ') : 'Read it, then acknowledge it under your name.'}</small>
           </span>
-          <span className="btn btn-primary btn-sm">{isKitchen && !actorName ? 'Pick your name' : 'Read and acknowledge'}</span>
+          <span className="btn btn-primary btn-sm">Read and acknowledge</span>
         </button>
       )}
-      {canSchedule && (
+      {canSchedule && up.length > 0 && (
         <Link to="/announcements" className="card card-link ack-line">
           <Icon name="megaphone" size={18} />
-          <span className="grow"><strong>Announcements</strong> <span className="muted small">{newest ? `“${up[0].title}”: ${newest.signed} of ${newest.total} HOH Leads have acknowledged${up.length > 1 ? ` · ${up.length} posted` : ''}` : 'Post something for your team to read and acknowledge'}</span></span>
+          <span className="grow"><strong>Announcements</strong> <span className="muted small">{`“${up[0].title}”: ${newest?.signed} of ${newest?.total} HOH Leads have acknowledged${up.length > 1 ? ` · ${up.length} posted` : ''}`}</span></span>
           <Icon name="chevron" size={18} />
         </Link>
       )}
@@ -129,19 +132,12 @@ function ToReadCards() {
           <span className="btn btn-primary btn-sm">Read and acknowledge</span>
         </Link>
       )}
-      {visible && !due && (
-        <Link to="/expectations" className="card card-link ack-line">
-          <Icon name={done ? 'done' : 'file'} size={18} />
-          <span className="grow"><strong>{exp.title}</strong> <span className="muted small">{!exp.show ? 'Only directors and admins see this until it’s turned on' : done && mine ? `${mine.performed_by_name} acknowledged ${formatDay(mine.work_date)}` : 'Read it, and see who has acknowledged'}</span></span>
-          <Icon name="chevron" size={18} />
-        </Link>
-      )}
     </>
   );
 }
 
 function ShiftView() {
-  const { today, closedToday, shift, shiftNames, settings, actorName, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
+  const { today, closedToday, shift, shiftNames, settings, isKitchen, leads, myLeadId, canViewScores, sectionOn } = useApp();
   const { progress, loading: loadingLists } = useChecklists(today);
   const { open: requests } = useKitchenRequests();
   const { byKey, photosFor, loading: loadingHandoffs } = useHandoffs(today);
@@ -160,11 +156,28 @@ function ShiftView() {
 
   const sharedPhotos = useSharedCount(today, on.shared);
   const closingPics = settings.closing_photos;
-  const { photos: closingShots } = useNightPhotos('closing', today, today, on.closing && closingPics.on);
+  const askPics = closingPics.on && closingPics.spots.length > 0;
+  const { photos: closingShots } = useNightPhotos('closing', today, today, on.handoff && askPics);
   const tone = shiftTone(shiftNames, shift);
   const current = shiftNames.indexOf(shift);
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
   const sorted = [...settings.shifts].sort((a, b) => a.start.localeCompare(b.start));
+
+  // Home follows the clock: the shift before drops off and the next one appears around the change (Setup → Store name & shift times).
+  const [now24, setNow24] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow24(new Date()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const [allShifts, setAllShifts] = useState(false);
+  const minutes = now24.getHours() * 60 + now24.getMinutes();
+  const startsAt = (s: string) => minutesOf(settings.shifts.find((x) => x.name === s)?.start ?? '00:00');
+  const inView = (s: string, j: number) => {
+    if (allShifts || j === current) return true;
+    if (j > current) return minutes >= startsAt(s) - settings.home_next_before && j === current + 1 || settings.home_next_before >= 1440;
+    const changed = startsAt(shift);
+    return j === current - 1 && minutes >= changed && minutes < changed + settings.home_prev_after || settings.home_prev_after >= 1440;
+  };
 
   const cards = closedToday ? [] : shiftNames.map((s, j) => {
     const def = sorted.find((x) => x.name === s);
@@ -189,7 +202,31 @@ function ShiftView() {
       sub: prevH?.rated_at ? `Rated by ${prevH.rated_by_name}` : `The shift before this one (${shiftWhen(prev, today, shiftNames)})${prevLead ? ` · led by ${prevLead}` : ''}`,
       to: `/handoff?shift=${encodeURIComponent(s)}&part=rate`,
     });
-    for (const p of progress.filter((x) => x.template.shift === s && x.total > 0 && (on.checklists || x.template.id === closingList))) {
+    // What the closing lead does is one row: it all lives on one page, in the order of the night.
+    const onClosing = isClose && on.closing;
+    const onPage = (part: ClosingPart) => onClosing && !settings.closing_page.hide.includes(part);
+    const jobs = tonight(on.cleaning || onClosing ? cleaning.filter((i) => i.task.shift === s) : []);
+    if (onClosing) {
+      const list = progress.find((x) => x.template.id === closingList && x.total > 0);
+      const steps = [
+        jobs.total > 0 && { done: jobs.left === 0, text: `Cleaning ${jobs.done} of ${jobs.total}`, pts: jobs.total * pv.cleaning },
+        list && { done: list.done === list.total, text: `${list.template.name} ${list.done} of ${list.total}`, pts: list.template.frequency === 'daily' ? pv.checklist : 0 },
+        onPage('shared') && on.shared && { done: sharedPhotos > 0, text: 'Shared Table pictures', pts: 0 },
+        onPage('waste') && wastePhotoRow && { done: nightPhotos > 0, text: 'waste picture', pts: pv.waste_photo },
+      ].filter((x) => !!x);
+      const todo = steps.filter((x) => !x.done);
+      if (steps.length) reqs.push({
+        at: settings.cleaning_start,
+        key: 'closing-lead',
+        done: todo.length === 0,
+        icon: 'moon',
+        title: `${settings.closing_page.name}: cleaning and closing`,
+        sub: todo.length ? `Starts ${formatClock(settings.cleaning_start)} · ${todo.map((x) => x.text).join(' · ')}` : 'Everything for the close is done',
+        to: '/closing',
+        pts: pts(steps.reduce((n, x) => n + x.pts, 0)),
+      });
+    }
+    for (const p of progress.filter((x) => x.template.shift === s && x.total > 0 && on.checklists && !(onClosing && x.template.id === closingList))) {
       reqs.push({
         at: p.template.start_time?.slice(0, 5) ?? settings.day_parts.find((x) => x.key === p.template.part)?.start ?? '',
         key: p.template.id,
@@ -197,26 +234,24 @@ function ShiftView() {
         icon: 'check',
         title: p.template.name,
         sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
-        to: p.template.id === closingList ? '/closing' : `/checklists/${p.template.id}`,
+        to: `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
-    const onClosing = isClose && on.closing;
-    const jobs = tonight(on.cleaning || onClosing ? cleaning.filter((i) => i.task.shift === s) : []);
-    if (jobs.total) {
+    if (jobs.total && !onClosing) {
       const late = jobs.daily.filter((i) => i.status === 'overdue').length;
       reqs.push({
-        at: onClosing ? settings.cleaning_start : 'x',
+        at: 'x',
         key: 'cleaning',
         done: jobs.left === 0,
         icon: 'broom',
         title: 'Cleaning',
-        sub: `${onClosing && jobs.left ? `Starts ${formatClock(settings.cleaning_start)} · ` : ''}` + (jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`),
-        to: onClosing ? '/closing?part=cleaning' : `/cleaning?shift=${encodeURIComponent(s)}`,
+        sub: jobs.left === 0 ? 'All cleaning tasks done' : `${jobs.done} of ${jobs.total} cleaning tasks done${late ? ` · ${late} overdue` : ''}`,
+        to: `/cleaning?shift=${encodeURIComponent(s)}`,
         pts: pts(pv.cleaning, true),
       });
     }
-    if (isClose && wastePhotoRow) {
+    if (isClose && wastePhotoRow && !onPage('waste')) {
       reqs.push({
         at: 'y',
         key: 'waste-photo',
@@ -228,19 +263,7 @@ function ShiftView() {
         pts: pts(pv.waste_photo),
       });
     }
-    if (isClose && on.closing && closingPics.on && closingPics.spots.length > 0) {
-      const got = spotsDone(closingShots, closingPics.spots);
-      reqs.push({
-        at: 'y5',
-        key: 'closing-pictures',
-        done: got === closingPics.spots.length,
-        icon: 'camera',
-        title: `${closingPics.spots.length} closing picture${closingPics.spots.length === 1 ? '' : 's'} of the entire kitchen`,
-        sub: got === closingPics.spots.length ? 'All in' : `${got} of ${closingPics.spots.length} in`,
-        to: '/closing-pictures',
-      });
-    }
-    if (isClose && on.shared) {
+    if (isClose && on.shared && !onPage('shared')) {
       reqs.push({
         at: 'x5',
         key: 'shared',
@@ -251,13 +274,15 @@ function ShiftView() {
         to: '/shared-table',
       });
     }
+    const spots = isClose && askPics ? closingPics.spots : [];
+    const got = spotsDone(closingShots, spots);
     if (on.handoff) reqs.push({
       at: 'z',
       key: 'handoff',
       done: !!h?.submitted_at,
       icon: 'camera',
-      title: `Leaving: pictures and notes for ${shiftName(next)}`,
-      sub: h?.submitted_at ? `Submitted by ${h.submitted_by_name} at ${formatTime(h.submitted_at)}` : photos ? `${photos} picture${photos === 1 ? '' : 's'} so far · not submitted yet` : `Show how you’re leaving the kitchen. ${shiftName(next)} rates it.`,
+      title: `Leaving: ${spots.length ? pictures(spots.length) : 'pictures'} and notes for ${shiftName(next)}`,
+      sub: h?.submitted_at ? `Submitted by ${h.submitted_by_name} at ${formatTime(h.submitted_at)}` : spots.length ? `${got ? `${got} of ${spots.length} pictures in. ` : ''}The HOH Lead shows the entire kitchen, and ${shiftName(next)} rates it.` : photos ? `${photos} picture${photos === 1 ? '' : 's'} so far · not submitted yet` : `Show how you’re leaving the kitchen. ${shiftName(next)} rates it.`,
       to: `/handoff?shift=${encodeURIComponent(s)}&part=leave`,
       pts: pts(pv.handoff),
     });
@@ -267,6 +292,8 @@ function ShiftView() {
     return { s, def, endsAt, lead, reqs, left, status, tone: shiftTone(shiftNames, s) };
   });
 
+  const inSight = cards.filter((c, j) => inView(c.s, j));
+  const away = cards.filter((c) => !inSight.includes(c)).map((c) => c.s);
   const anyShift = on.checklists && !closedToday ? progress.filter((p) => !shiftNames.includes(p.template.shift) && p.total > 0) : [];
   const anyJobs = tonight(on.cleaning ? cleaning.filter((i) => !shiftNames.includes(i.task.shift)) : []);
 
@@ -293,23 +320,21 @@ function ShiftView() {
           <span className="shift-banner-date">{formatDay(today)}</span>
           <h1>{shift} shift <span className="pill">Now</span></h1>
         </div>
-        <div className="shift-banner-who">
-          <Icon name="user" size={18} />
-          <span>
-            {actorName ? <>{isKitchen ? 'HOH Lead' : 'Logging as'} <strong>{actorName}</strong></> : 'No HOH Lead selected'}
-            {myNext && (
-              <small>You lead next: {myNext.shift_date === today ? 'today' : myNext.shift_date === addDays(today, 1) ? 'tomorrow' : formatDay(myNext.shift_date)} {myNext.shift}</small>
-            )}
-          </span>
-        </div>
+        {myNext && (
+          <div className="shift-banner-who">
+            <Icon name="calendar" size={18} />
+            <span>You lead next <strong>{myNext.shift_date === today ? 'today' : myNext.shift_date === addDays(today, 1) ? 'tomorrow' : formatDay(myNext.shift_date)} {myNext.shift}</strong></span>
+          </div>
+        )}
       </section>}
 
       <ToReadCards />
 
       {!closedToday && <section className="req-board" aria-label="Today's shift requirements">
-        {cards.map((c) => (
+        {inSight.map((c) => (
           <article key={c.s} className={`card req-card tone-${c.tone} status-${c.status}`}>
-            <header className="req-head">
+            {/* On its own, the banner right above already says which shift it is. */}
+            <header className={inSight.length === 1 && c.status === 'now' ? 'sr-only' : 'req-head'}>
               <span className="req-shift"><i className="req-dot" aria-hidden="true" />{c.s} shift</span>
               <span className={`req-status ${c.status}`}>
                 {c.status === 'now' ? 'Now' : c.status === 'later' ? 'Later today' : c.reqs.length === 0 ? 'Ended' : c.status === 'done' ? 'All done' : 'Not finished'}
@@ -345,6 +370,9 @@ function ShiftView() {
           </article>
         ))}
       </section>}
+      {away.length > 0 && (
+        <button type="button" className="link-btn small other-shifts" onClick={() => setAllShifts(true)}>Show the {away.join(' and ')} shift too</button>
+      )}
 
       {(anyShift.length > 0 || anyJobs.total > 0) && (
         <div className="any-shift">
@@ -463,6 +491,8 @@ function MyScoreCard({ leadId, showPoints }: { leadId: string; showPoints: boole
 /* ================================================================== */
 interface Attention {
   key: string;
+  /** The single things behind this line; clearing it clears these. */
+  ids: string[];
   level: 'danger' | 'warn';
   icon: IconName;
   title: string;
@@ -479,47 +509,61 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   const { items: cleaning } = useCleaning(today);
   const { byKey, ratingFor } = useHandoffs(today);
   const { progress } = useChecklists(today);
-  const pending = usePendingCount(isAdmin);
+  const waiting = usePendingPeople(isAdmin);
+  const { cleared, clear, restore } = useAttentionCleared();
+  const [showCleared, setShowCleared] = useState(false);
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
   const shiftIndex = shiftNames.indexOf(shift);
   const prev = previousShift(today, shift, shiftNames, settings.closed_days);
 
   /* ---- what needs attention ---- */
+  // Everything on the list is a set of single things (a post, a shift, a cleaning task); clearing remembers those, so a new one still shows.
   const items: Attention[] = [];
+  const hidden: string[] = [];
+  const fresh = <T,>(key: string, list: T[], idOf: (x: T) => string): { list: T[]; ids: string[] } => {
+    const id = (x: T) => `${key}:${idOf(x)}`;
+    hidden.push(...list.map(id).filter((i) => cleared?.has(i)));
+    const left = showCleared ? list : list.filter((x) => !cleared?.has(id(x)));
+    return { list: left, ids: left.map(id) };
+  };
+  const people = fresh('pending', waiting, (x) => x);
+  const pending = people.list.length;
   if (pending > 0) {
-    items.push({ key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for approval`, sub: 'Give them a role in Setup → Team accounts', to: '/setup?tab=team' });
+    items.push({ ids: people.ids, key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for approval`, sub: 'Give them a role in Setup → Team accounts', to: '/setup?tab=team' });
   }
-  const missing: string[] = [];
+  const open: { id: string; name: string }[] = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i);
     shiftNames.forEach((s, j) => {
       if (d === today && j < shiftIndex) return;
       if (isClosed(d, settings.closed_days)) return;
-      if (!entryFor(d, s)) missing.push(`${d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : formatDay(d).split(',')[0]} ${s}`);
+      if (!entryFor(d, s)) open.push({ id: `${d}|${s}`, name: `${d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : formatDay(d).split(',')[0]} ${s}` });
     });
   }
-  if (missing.length && !offForTeam('schedule')) {
-    items.push({ key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no HOH Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
+  const unled = fresh('sched', offForTeam('schedule') ? [] : open, (x) => x.id);
+  const missing = unled.list.map((x) => x.name);
+  if (missing.length) {
+    items.push({ ids: unled.ids, key: 'sched', level: missing[0].startsWith('Today') ? 'danger' : 'warn', icon: 'calendar', title: `${missing.length} shift${missing.length === 1 ? '' : 's'} this week with no HOH Lead`, sub: missing.slice(0, 4).join(', ') + (missing.length > 4 ? '…' : ''), to: '/schedule' });
   }
-  const broken = requests.filter((r) => r.kind === 'broken');
-  const needed = requests.filter((r) => r.kind === 'need');
+  const { list: broken, ids: brokenIds } = fresh('broken', requests.filter((r) => r.kind === 'broken'), (r) => r.id);
+  const { list: needed, ids: neededIds } = fresh('needed', requests.filter((r) => r.kind === 'need'), (r) => r.id);
   if (broken.length) {
     const oldest = broken[broken.length - 1];
-    items.push({ key: 'broken', level: 'danger', icon: 'wrench', title: `${broken.length} thing${broken.length === 1 ? '' : 's'} broken`, sub: broken.slice(0, 3).map((r) => r.title).join(' · ') + ` · oldest ${timeAgo(oldest.created_at)}`, to: '/notes' });
+    items.push({ ids: brokenIds, key: 'broken', level: 'danger', icon: 'wrench', title: `${broken.length} thing${broken.length === 1 ? '' : 's'} broken`, sub: broken.slice(0, 3).map((r) => r.title).join(' · ') + ` · oldest ${timeAgo(oldest.created_at)}`, to: '/notes' });
   }
   if (needed.length) {
-    items.push({ key: 'needed', level: 'warn', icon: 'box', title: `${needed.length} supply request${needed.length === 1 ? '' : 's'}`, sub: needed.slice(0, 3).map((r) => r.title).join(' · '), to: '/notes' });
+    items.push({ ids: neededIds, key: 'needed', level: 'warn', icon: 'box', title: `${needed.length} supply request${needed.length === 1 ? '' : 's'}`, sub: needed.slice(0, 3).map((r) => r.title).join(' · '), to: '/notes' });
   }
-  const overdueJobs = cleaning.filter((i) => i.status === 'overdue');
-  if (overdueJobs.length && !(offForTeam('cleaning') && offForTeam('closing'))) {
-    items.push({ key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning task${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: offForTeam('cleaning') ? '/closing?part=cleaning' : '/cleaning?shift=all' });
+  const { list: overdueJobs, ids: overdueIds } = fresh('cleaning', offForTeam('cleaning') && offForTeam('closing') ? [] : cleaning.filter((i) => i.status === 'overdue'), (i) => `${i.task.id}|${i.dueOn}`);
+  if (overdueJobs.length) {
+    items.push({ ids: overdueIds, key: 'cleaning', level: 'warn', icon: 'broom', title: `${overdueJobs.length} cleaning task${overdueJobs.length === 1 ? '' : 's'} overdue`, sub: overdueJobs.slice(0, 3).map((i) => i.task.name).join(' · '), to: offForTeam('cleaning') ? '/closing?part=cleaning' : '/cleaning?shift=all' });
   }
-  const followUps = coaching.filter((n) => followUpDue(n, today));
+  const { list: followUps, ids: followIds } = fresh('follow', coaching.filter((n) => followUpDue(n, today)), (n) => n.id);
   if (followUps.length) {
-    items.push({ key: 'follow', level: 'warn', icon: 'edit', title: `${followUps.length} coaching follow-up${followUps.length === 1 ? '' : 's'} due`, sub: [...new Set(followUps.map((n) => n.subject_name))].join(', '), to: '/coaching' });
+    items.push({ ids: followIds, key: 'follow', level: 'warn', icon: 'edit', title: `${followUps.length} coaching follow-up${followUps.length === 1 ? '' : 's'} due`, sub: [...new Set(followUps.map((n) => n.subject_name))].join(', '), to: '/coaching' });
   }
-  let notSubmitted = 0;
-  let notRated = 0;
+  const unsent: string[] = [];
+  const unrated: string[] = [];
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, -i);
     if (isClosed(d, settings.closed_days)) continue;
@@ -527,17 +571,24 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
       if (d === today && j >= shiftIndex) return; // still running or not started
       const h = byKey.get(`${d}|${s}`);
       if (!h && !entryFor(d, s)) return; // nobody ran this shift in the app
-      if (!h?.submitted_at) notSubmitted++;
-      if (!h?.rated_at && !(d === prev.date && s === prev.shift)) notRated++;
+      if (!h?.submitted_at) unsent.push(`${d}|${s}`);
+      if (!h?.rated_at && !(d === prev.date && s === prev.shift)) unrated.push(`${d}|${s}`);
     });
   }
   // Only count handoffs once the team is using them (not while Shift Handoff is off for the team).
-  if (notSubmitted && !offForTeam('handoff')) items.push({ key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No pictures or notes were left for the next shift', to: '/handoff' });
-  if (notRated && !offForTeam('handoff')) items.push({ key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The next shift didn’t rate how the kitchen was left', to: '/handoff' });
+  const { list: sentLate, ids: unsentIds } = fresh('handoffs', offForTeam('handoff') ? [] : unsent, (x) => x);
+  const { list: rateLate, ids: unratedIds } = fresh('rated', offForTeam('handoff') ? [] : unrated, (x) => x);
+  const notSubmitted = sentLate.length;
+  const notRated = rateLate.length;
+  if (notSubmitted) items.push({ ids: unsentIds, key: 'handoffs', level: 'warn', icon: 'camera', title: `${notSubmitted} handoff${notSubmitted === 1 ? '' : 's'} not submitted in the last 7 days`, sub: 'No pictures or notes were left for the next shift', to: '/handoff' });
+  if (notRated) items.push({ ids: unratedIds, key: 'rated', level: 'warn', icon: 'star', title: `${notRated} shift${notRated === 1 ? '' : 's'} not rated in the last 7 days`, sub: 'The next shift didn’t rate how the kitchen was left', to: '/handoff' });
   for (const l of scores.leads) {
     const s = statsFor(l.id, scores.records, scores.shifts, '30d', today, { date: today, shift });
-    if (s.avg !== null && s.avg < 3 && s.count >= 3) {
-      items.push({ key: `low-${l.id}`, level: 'danger', icon: 'alert', title: `${l.name} is averaging ${s.avg.toFixed(1)} stars`, sub: `${s.count} ratings in the last 30 days`, to: `/scores/${l.id}` });
+    // Cleared until that lead gets another rating.
+    const newest = scores.records.reduce((m, r) => (r.lead_id === l.id && r.rated_at > m ? r.rated_at : m), '');
+    const low = fresh('low', s.avg !== null && s.avg < 3 && s.count >= 3 ? [l.id] : [], (x) => `${x}|${newest}`);
+    if (low.list.length && s.avg !== null) {
+      items.push({ ids: low.ids, key: `low-${l.id}`, level: 'danger', icon: 'alert', title: `${l.name} is averaging ${s.avg.toFixed(1)} stars`, sub: `${s.count} ratings in the last 30 days`, to: `/scores/${l.id}` });
     }
   }
   items.sort((a, b) => Number(b.level === 'danger') - Number(a.level === 'danger'));
@@ -567,13 +618,14 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
           <div className="card-head">
             <h2><span className="dot dot-danger" />Needs attention</h2>
             {items.length > 0 && <span className="todo-count">{items.length}</span>}
+            {items.length > 1 && !showCleared && <button type="button" className="link-btn small attn-all" onClick={() => clear(items.flatMap((a) => a.ids))}>Clear all</button>}
           </div>
-          {items.length === 0 ? (
-            <div className="all-clear big"><Icon name="done" size={20} /> All clear. Nothing needs you right now.</div>
+          {cleared === null ? <div className="spinner" /> : items.length === 0 ? (
+            <div className="all-clear big"><Icon name="done" size={20} /> {hidden.length ? 'All cleared. Anything new shows up here.' : 'All clear. Nothing needs you right now.'}</div>
           ) : (
             <ul className="todo-list">
               {items.map((a) => (
-                <li key={a.key}>
+                <li key={a.key} className="attn-item">
                   <Link to={a.to} className={`todo-row attn-${a.level}`}>
                     <span className="todo-icon" aria-hidden="true"><Icon name={a.icon} size={18} /></span>
                     <span className="todo-text">
@@ -582,10 +634,16 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
                     </span>
                     <Icon name="chevron" size={18} />
                   </Link>
+                  {!a.ids.every((i) => cleared.has(i)) ? (
+                    <button type="button" className="icon-btn attn-clear" onClick={() => clear(a.ids)} aria-label={`Clear: ${a.title}`} title="Clear from my list"><Icon name="x" size={18} /></button>
+                  ) : (
+                    <button type="button" className="link-btn small" onClick={() => restore(a.ids)}>Put back</button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
+          {hidden.length > 0 && <button type="button" className="link-btn small attn-hidden" onClick={() => setShowCleared(!showCleared)}>{showCleared ? 'Hide what I cleared' : 'Show what I cleared'}</button>}
         </section>
 
         <section className="card today-card sec-schedule">

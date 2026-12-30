@@ -6,8 +6,10 @@ import Icon from '../components/Icon';
 /** Everything that isn't in the phone tab bar, grouped like the menu, each with a line saying what it's for. */
 export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, number>; onNavigate?: () => void }) {
   const { isAdmin, canSchedule, canViewScores, profile, sectionOn, offForTeam, isGuest, settings } = useApp();
-  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, closingPictures: settings.closing_photos.on && settings.closing_photos.spots.length > 0 };
+  const ctx = { isAdmin, canSchedule, canViewScores, sectionOn, closingName: settings.closing_page.name, offForTeam };
   const inTabs = new Set(tabItems(ctx).map((t) => t.to));
+  // The Kitchen tab opens these three, so they aren't listed again here.
+  if (inTabs.has('/kitchen')) ['/notes', '/waste', '/shared-table'].forEach((to) => inTabs.add(to));
   const groups = navGroups(ctx)
     .map((g) => ({ ...g, items: g.items.filter((i) => !inTabs.has(i.to)) }))
     .filter((g) => g.items.length > 0);
@@ -21,7 +23,7 @@ export function MoreList({ badges = {}, onNavigate }: { badges?: Record<string, 
               <Link key={i.to} to={i.to} className={`more-item sec-${i.section}`} onClick={onNavigate}>
                 <span className="kpi-icon"><Icon name={i.icon} size={20} /></span>
                 <span className="grow">
-                  <strong>{i.label}{i.sectionKey && offForTeam(i.sectionKey) && <span className="off-tag">Off for the team</span>}</strong>
+                  <strong>{i.label}</strong>
                   <small className="muted">{i.hint}</small>
                 </span>
                 {!!badges[i.to] && <span className="count-badge">{badges[i.to]}</span>}

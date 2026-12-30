@@ -65,7 +65,7 @@ found the old wording ("setup", "shift swap", "close-out") confusing about who i
 the shift with `shiftName()` ("Monday PM"), say "how they left the kitchen", and keep the two numbered steps (1 When you come
 in, 2 Before you leave) and the who-rates-whom strip (`Relay`) on Shift Handoff. `previousShift`/`nextShift`
 (`src/lib/handoff.ts`) skip `app_settings.closed_days` (Setup → Store name & shift times, Sunday by default).
-`show_rated_lead` (Setup → Shift ratings, default on) names the lead on the rating card or only the shift. Home rows open
+`show_rated_lead` (Setup → Shift Handoff & ratings, default on) names the lead on the rating card or only the shift. Home rows open
 `/handoff?shift=AM&part=rate|leave`, so a card opens its own shift; on the tablet, finishing an earlier shift's handoff stays
 credited to the lead who ran it.
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
@@ -144,9 +144,17 @@ after its day starts next month. `cleaning_monthly_per_night` is unused but kept
 **Start time on every closing position to-do** (1.20.0, "start times on the closing position checklist for each tasks"): `position_tasks.start_time`, empty = with the list (`taskStart()`); shown on each to-do as "Start at 8:00 PM", earliest first
 (`inStartOrder()`), and the card and page say the earliest. Set on each row of the editor or by pasting "8:30 PM Task". Closing positions only: the others go by the parts of the day.
 **Pictures at the end of the night** (1.19.0): one table, `night_photos` (`kind`): `shared` = **Shared Table** (`/shared-table`, section `shared`; the owner: "that doesn't go inside of the waste log", so never mix the two),
-`closing` = the closing pictures of the entire kitchen (`/closing-pictures`, and on the Closing Lead page and to whoever rates that close; `app_settings.closing_photos` = on/off and one spot per picture, 5 by default, names optional;
-Setup → Closing Lead page), `cleaning` = the pictures of a cleaning task that needs more than one (`cleaning_tasks.photo_count`, Setup → Cleaning tasks). `require_cleaning_photo()` refuses the check-off until all are in; `logPhotos()` gives
+`closing` = the closing pictures of the entire kitchen (`/closing-pictures`, on Shift Handoff since 1.21.0, and shown to whoever rates that close; `app_settings.closing_photos` = on/off and one spot per picture, 5 by default, names optional;
+Setup → Shift Handoff & ratings since 1.21.0), `cleaning` = the pictures of a cleaning task that needs more than one (`cleaning_tasks.photo_count`, Setup → Cleaning tasks). `require_cleaning_photo()` refuses the check-off until all are in; `logPhotos()` gives
 every picture of a finished task. `checklist_items.opens_photos` is the button to the first two (its own column, because `opens` has a fixed list). None of them earn points.
+**Closing pictures are the HOH Lead's, in one place** (1.21.0, "Closing pictures are to be done by the hoh lead because they take ownership of the close"; "get rid of the place where it ask for pictures in other places"): the closing shift's
+**Shift Handoff → 2 Before you leave** asks for them (`ClosingSpots`) instead of that shift's own handoff pictures, and it can't hand off until all are in. Not on the Closing Lead page, Home or the menu; `/closing-pictures` only looks back by night. Settings:
+Setup → Shift Handoff & ratings. They are still `night_photos` rows (kind `closing`); `lead_rating_history.photo_count` counts them.
+**In-app camera** (1.21.0): a phone's own camera hands back one picture per visit, so anything taking several opens `Camera.tsx` (stays open, "From photos", fallback one after another when the camera is blocked, e.g. inside another app's frame). `PhotoPicker` with `multiple` uses it.
+**Condensed** (1.21.0, "make sure we're not just taking up random real estate"): all the closing lead's work is one row on Home's PM card; no second "pick your name" card; expectations and announcements only take space on Home when there's something to read; sections off for the team sit together under "Off for the team"; More doesn't repeat what the
+Kitchen tab has. Before adding a card or button, check it isn't already one tap away.
+**Home follows the clock** (1.21.0, "only AM shift check list … until around 1:00 then show both but then at 3:00 only show the PM"): `inView()` in `Home.tsx` with `app_settings.home_next_before` / `home_prev_after` (minutes around the change, 1440 = all day; Setup → Store name & shift times). "Show the AM shift too" brings the other one back.
+**Clearing Needs attention** (1.21.0): an X per line, Clear all, Undo, "Show what I cleared". `attention_cleared` keeps the single things behind a line (`broken:<id>`, `sched:<date>|<shift>`…) per person, so new things still show. A new kind of line must give its `ids` through `fresh()`.
 **Made by tag** (1.19.0): `app_settings.made_by`, bottom of every page, Setup → Store name & shift times. The name is only in the database, not in the code.
 **Lists are edited where they are** (1.19.0, "give that option to admins so I'm not having to scavenge from the backend"): "Edit this checklist" on a checklist or position page (`?edit=1`, `EditInPlace`) opens the Setup editor
 (`ChecklistEdit`, `PositionEditor`, exported from `Setup.tsx`) in the page's place; the Closing Lead page has "Edit closing tasks" and "Edit cleaning tasks". Admins only.
@@ -192,7 +200,7 @@ in the app context hides account-only things (passkeys, password, sign out, noti
 times, HOH Kitchen Tablet (iPad link), Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
 Daily work (Checklists, Position checklists, Cleaning tasks, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead
-page, Closing position checklists), Scores & points (Shift ratings, Points). Each
+page, Closing position checklists), Scores & points (Shift Handoff & ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
 where the owner would look for it, not on a catch-all page.
@@ -213,7 +221,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0045). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0047). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

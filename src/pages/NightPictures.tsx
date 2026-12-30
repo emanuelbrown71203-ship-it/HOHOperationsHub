@@ -27,7 +27,7 @@ function useNight(kind: 'shared' | 'closing') {
 export function SharedTable() {
   const { settings, toast } = useApp();
   const { today, date, back, photos, loading, reload, shown, setDate } = useNight('shared');
-  const { busy, add, removable } = usePhotoActions('shared', date, reload);
+  const { busy, add, removable, ensureActor } = usePhotoActions('shared', date, reload);
   const [note, setNote] = useState('');
   const notes = [...new Set(shown.map((p) => p.note).filter(Boolean))];
 
@@ -58,6 +58,7 @@ export function SharedTable() {
           </label>
           <PhotoPicker
             busy={busy}
+            before={ensureActor}
             className="btn btn-primary btn-block"
             onFiles={async (files) => {
               const n = await add(files, () => ({ note: note.trim() || null }));
@@ -75,14 +76,14 @@ export function SharedTable() {
   );
 }
 
-/** The closing pictures by day: one for each part of the kitchen. They're also on the Closing Lead page, for tonight. */
+/** Every night's closing pictures, to look back at. The HOH Lead takes them on Shift Handoff, the only place that asks for them. */
 export function ClosingPictures() {
-  const { settings, isAdmin } = useApp();
-  const { today, date, back, photos, loading, reload, shown, setDate } = useNight('closing');
+  const { settings, isAdmin, shiftNames } = useApp();
+  const { today, date, back, photos, loading, shown, setDate } = useNight('closing');
   const { spots } = settings.closing_photos;
   const done = spotsDone(shown, spots);
   return (
-    <div className="page narrow sec-closing">
+    <div className="page narrow sec-handoff">
       <BackLink />
       <div className="page-head">
         <div className="page-title">
@@ -91,14 +92,15 @@ export function ClosingPictures() {
         </div>
         <DateNav date={date} today={today} onChange={setDate} />
       </div>
-      <p className="muted">{pictures(spots.length)} at the end of the night that show the entire kitchen. {isAdmin && <Link to="/setup?tab=closing">Change how many, or name each one</Link>}</p>
+      <p className="muted">The entire kitchen at the end of each night, taken by the HOH Lead on Shift Handoff. {isAdmin && <Link to="/setup?tab=scores">Change how many, or name each one</Link>}</p>
       {isClosed(date, settings.closed_days) ? <ClosedToday /> : (
         <section className="card stack">
           <div className="row-between wrap">
             <h2>{date === today ? 'Tonight' : formatDay(date)}</h2>
             {!loading && <span className={`pill ${done === spots.length ? 'pill-ok' : ''}`}>{done === spots.length ? 'All in' : `${done} of ${spots.length} in`}</span>}
           </div>
-          {loading ? <div className="spinner" /> : <ClosingSpots date={date} photos={shown} reload={reload} />}
+          {loading ? <div className="spinner" /> : shown.length > 0 ? <ClosingSpots date={date} photos={shown} /> : <p className="muted">No pictures {date === today ? 'yet tonight' : 'that night'}.</p>}
+          {date === today && done < spots.length && <Link to={`/handoff?shift=${encodeURIComponent(shiftNames[shiftNames.length - 1])}&part=leave`} className="btn btn-ghost"><Icon name="swap" size={18} /> Take them in Shift Handoff</Link>}
         </section>
       )}
       <NightList from={back} date={date} photos={photos} need={spots} onPick={setDate} />

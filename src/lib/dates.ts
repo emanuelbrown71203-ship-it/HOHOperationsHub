@@ -13,7 +13,7 @@ export function addDays(date: string, days: number): string {
   return localDate(new Date(y, m - 1, d + days));
 }
 
-function minutesOf(hhmm: string): number {
+export function minutesOf(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return (h || 0) * 60 + (m || 0);
 }

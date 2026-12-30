@@ -117,9 +117,9 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
   const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} shift={p.template.shift} underLine={!!cleaningUnder} reload={reload} from={here} />;
   const pageButton = (it: ChecklistItem) => {
     const page = it.opens ?? it.opens_photos;
-    if (!page || page === 'cleaning' || !sectionOn(page) || date !== today) return null; // the cleaning itself is on the page
+    if (!page || page === 'cleaning' || !sectionOn(page === 'closing' ? 'handoff' : page) || date !== today) return null; // the cleaning itself is on the page
     const at = shiftNames.includes(p.template.shift) ? `?shift=${encodeURIComponent(p.template.shift)}&part=leave` : '';
-    const [to, icon, name] = ({ waste: ['/waste', 'trash', 'the Waste Log'], handoff: [`/handoff${at}`, 'swap', 'Shift Handoff'], shared: ['/shared-table', 'heart', 'Shared Table'], closing: ['/closing-pictures', 'camera', 'the closing pictures'] } as const)[page];
+    const [to, icon, name] = ({ waste: ['/waste', 'trash', 'the Waste Log'], handoff: [`/handoff${at}`, 'swap', 'Shift Handoff'], shared: ['/shared-table', 'heart', 'Shared Table'], closing: [`/handoff${at}`, 'camera', 'the closing pictures'] } as const)[page];
     return <Link className="btn btn-ghost btn-sm task-page" to={to} state={{ from: here }}><Icon name={icon} size={16} /> Open {name}</Link>;
   };
   const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));

@@ -497,6 +497,9 @@ export interface AppSettings {
   closing_page: ClosingPage;
   /** The closing pictures: one spot for each, named or not. */
   closing_photos: { on: boolean; spots: string[] };
+  /** Home: minutes before a shift starts that its card shows, and minutes after it that the card of the shift before stays. */
+  home_next_before: number;
+  home_prev_after: number;
   cleaning_owner: 'closing' | 'shifts';
   /** The heading over the closing lead's cleaning, on the Closing Lead page and on checklists. (The separate Cleaning Hub keeps its plain name.) */
   cleaning_hub_name: string;
@@ -584,6 +587,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   closing_page: { name: 'Closing Lead', list_id: null, hide: ['handoff'] },
   closing_photos: { on: true, spots: ['', '', '', '', ''] },
+  home_next_before: 60,
+  home_prev_after: 60,
   cleaning_owner: 'closing',
   cleaning_hub_name: 'Closing Lead Cleaning Hub',
   cleaning_split: 'day',

@@ -9,6 +9,7 @@ import { firstOfNextMonth, monthlyDay } from '../lib/handoff';
 import { blockLabel, cleaningFor, closingCleaningName, photosNeeded, tonight, whenLabel, type CleanItem } from '../lib/useCleaning';
 import { logPhotos, pictures } from '../lib/useNightPhotos';
 import type { ChecklistItem, ChecklistTemplate, CleaningCrewMember, NightPhoto } from '../lib/types';
+import Camera from './Camera';
 import { PersonTag, useCleaningPeople } from './CleaningCrew';
 import Fold from './Fold';
 import Icon from './Icon';
@@ -46,16 +47,14 @@ export function useCleanActions(date: string, allItems: CleanItem[], reload: () 
   const [busy, setBusy] = useState<string | null>(null);
   const photoFor = useRef<CleanItem | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState<CleanItem | null>(null);
 
   function takePhoto(item: CleanItem) {
     if (busy || !ensureActor() || !fileInput.current) return;
     photoFor.current = item;
-    // One picture opens the camera; for several, they can also be picked from the phone together.
-    const several = photosNeeded(item.task) > 1;
-    fileInput.current.multiple = several;
-    if (several) fileInput.current.removeAttribute('capture');
-    else fileInput.current.setAttribute('capture', 'environment');
-    fileInput.current.click();
+    // One picture: the phone's camera. Several: the app's own, which stays open between pictures.
+    if (photosNeeded(item.task) > 1) setCamera(item);
+    else fileInput.current.click();
   }
 
   /** Pictures for a task that needs several: each is kept as it's taken, and the task is done with the last one. */
@@ -153,7 +152,9 @@ export function useCleanActions(date: string, allItems: CleanItem[], reload: () 
     reload();
   }
 
-  const photoInput = (
+  const left = camera ? Math.max(1, photosNeeded(camera.task) - camera.pictures.length) : 0;
+  const photoInput = <>
+    {camera && <Camera want={Array.from({ length: left }, (_, i) => `Picture ${camera.pictures.length + i + 1}`)} title={camera.task.name} onDone={(files) => addPhotos(camera, files)} onClose={() => setCamera(null)} />}
     <input
       ref={fileInput}
       type="file"
@@ -166,11 +167,10 @@ export function useCleanActions(date: string, allItems: CleanItem[], reload: () 
         const item = photoFor.current;
         photoFor.current = null;
         if (!files.length || !item) return;
-        if (photosNeeded(item.task) > 1) addPhotos(item, files);
-        else markDone(item, files[0]);
+        markDone(item, files[0]);
       }}
     />
-  );
+  </>;
   return { busy, markDone, undoDone, takePhoto, removePhoto, photoInput };
 }
 

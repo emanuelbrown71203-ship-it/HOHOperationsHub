@@ -15,8 +15,8 @@ export interface NavCtx {
   sectionOn?: (key: SectionKey) => boolean;
   /** What the Closing Lead page is called (Setup → Closing Lead page). */
   closingName?: string;
-  /** Closing pictures are asked for (Setup → Closing Lead page). */
-  closingPictures?: boolean;
+  /** Turned off for the team, but this person still sees it. */
+  offForTeam?: (key: SectionKey) => boolean;
 }
 
 export interface NavItem {
@@ -44,10 +44,9 @@ const on = (c: NavCtx, key: SectionKey) => c.sectionOn?.(key) ?? true;
 export const NAV_ITEMS = {
   home: { to: '/', label: 'Home', hint: 'Today at a glance', icon: 'home', section: 'home' },
   checklists: { to: '/checklists', label: 'Checklists', hint: 'HOH Lead checklists and each position’s printed checklist', icon: 'check', section: 'checklists', sectionKey: 'checklists' },
-  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
+  handoff: { to: '/handoff', label: 'Shift Handoff', short: 'Handoff', hint: 'Coming in: rate how the shift before you left the kitchen. Leaving: pictures of the kitchen and notes for the next shift', icon: 'swap', section: 'handoff', sectionKey: 'handoff' },
   cleaning: { to: '/cleaning', label: 'Cleaning Hub', short: 'Cleaning', hint: 'All the kitchen’s cleaning by area: what’s due today, overdue and coming up', icon: 'broom', section: 'cleaning', sectionKey: 'cleaning' },
   closing: { to: '/closing', label: 'Closing Lead', short: 'Closing', hint: 'Everything for the close in one place: the checklist, tonight’s cleaning and what’s expected', icon: 'moon', section: 'closing', sectionKey: 'closing' },
-  closingPictures: { to: '/closing-pictures', label: 'Closing Pictures', short: 'Pictures', hint: 'The pictures of the entire kitchen at the end of each night', icon: 'camera', section: 'closing', sectionKey: 'closing', show: (c) => c.closingPictures !== false },
   kitchen: { to: '/kitchen', label: 'Kitchen', hint: 'Broken equipment, supplies you need, Shared Table pictures and waste', icon: 'wrench', section: 'notes', show: (c) => on(c, 'issues') || on(c, 'waste') || on(c, 'shared') },
   issues: { to: '/notes', label: 'Equipment & Supplies', short: 'Supplies', hint: 'Pass along something broken or something the kitchen needs', icon: 'wrench', section: 'notes', sectionKey: 'issues' },
   waste: { to: '/waste', label: 'Waste Log', short: 'Waste', hint: 'Record food that was thrown away, and why', icon: 'trash', section: 'waste', sectionKey: 'waste' },
@@ -69,13 +68,17 @@ const named = (c: NavCtx) => (i: NavItem): NavItem => (i.to === '/closing' && c.
 
 /** Menu groups, ordered for how this person uses the app. Home sits above them. */
 export function navGroups(c: NavCtx): NavGroup[] {
-  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.closing, N.closingPictures, N.cleaning, N.handoff] };
+  const shift: NavGroup = { key: 'shift', title: 'Run the shift', items: [N.checklists, N.closing, N.cleaning, N.handoff] };
   const kitchen: NavGroup = { key: 'kitchen', title: 'Kitchen', items: [N.issues, N.shared, N.waste] };
   const team: NavGroup = { key: 'team', title: 'Team', items: [N.announcements, N.schedule] };
   const perf: NavGroup = { key: 'perf', title: 'Performance', items: [N.leaderboard, N.scores, N.coaching, N.report] };
   const admin: NavGroup = { key: 'admin', title: 'Admin', items: [N.setup, N.tablet] };
   const order = c.canSchedule ? [perf, team, shift, kitchen, admin] : [shift, kitchen, team, perf, admin];
-  return order.map((g) => ({ ...g, items: g.items.filter(visible(c)).map(named(c)) })).filter((g) => g.items.length > 0);
+  const groups = order.map((g) => ({ ...g, items: g.items.filter(visible(c)).map(named(c)) }));
+  // What's turned off for the team sits together at the end, out of the way of what's in use.
+  const isOff = (i: NavItem) => !!i.sectionKey && !!c.offForTeam?.(i.sectionKey);
+  const off: NavGroup = { key: 'off', title: 'Off for the team', items: groups.flatMap((g) => g.items.filter(isOff)) };
+  return [...groups.map((g) => ({ ...g, items: g.items.filter((i) => !isOff(i)) })), off].filter((g) => g.items.length > 0);
 }
 
 /** The phone tab bar (More is added after these). */

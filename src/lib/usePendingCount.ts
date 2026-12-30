@@ -3,16 +3,18 @@ import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
 
 /** How many new sign-ups are waiting for an admin to give them a role (admins only). */
-export function usePendingCount(enabled: boolean) {
-  const [n, setN] = useState(0);
+export const usePendingCount = (enabled: boolean) => usePendingPeople(enabled).length;
+
+export function usePendingPeople(enabled: boolean) {
+  const [ids, setIds] = useState<string[]>([]);
   const load = useCallback(async () => {
     if (!enabled) return;
     const { data } = await supabase.from('profiles').select('id').eq('role', 'pending');
-    setN((data ?? []).length);
+    setIds(((data as { id: string }[] | null) ?? []).map((p) => p.id));
   }, [enabled]);
   useEffect(() => {
     load();
   }, [load]);
   useRealtime(enabled ? ['profiles'] : [], load);
-  return n;
+  return ids;
 }
