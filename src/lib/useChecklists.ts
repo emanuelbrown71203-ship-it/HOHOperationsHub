@@ -113,5 +113,8 @@ export function useChecklists(date: string) {
     return [{ template, items: its, subtasks, checks: map, cleaning, cleaningLine, done, total: its.length + count.total, period }];
   });
 
-  return { progress, crew: jobs.crew, otherDays, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };
+  /** The lists with the night's cleaning on them: the closing lead's own, whichever day they're for. */
+  const cleaningLists = new Set(items.filter((i) => i.opens === 'cleaning').map((i) => i.template_id));
+
+  return { progress, crew: jobs.crew, otherDays, cleaningLists, loading: loading || jobs.loading, reload: () => { load(); jobs.reload(); } };
 }

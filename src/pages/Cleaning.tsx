@@ -29,7 +29,7 @@ export default function Cleaning() {
   const actions = useCleanActions(today, items, reload, (after) => {
     // The last one on this list: celebrate. Catching up on a missed monthly one later doesn't set it off again.
     const now = tonight(inScope(after));
-    if (n.left > 0 && now.left === 0) celebrate(label ? `${label} cleaning is done` : 'All of today’s cleaning is done', 'Every cleaning task for today is checked off. Nice work, team.');
+    if (n.left > 0 && now.left === 0) celebrate(label ? `Today’s ${label} cleaning is done` : 'All of today’s cleaning is done', 'Every cleaning task for today is checked off. Nice work, team.');
   });
 
   const shown = inScope(items);

@@ -114,7 +114,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
   const clean = tonight(p.cleaning);
   const cleaningUnder = p.cleaningLine?.id;
   // On the Closing Lead page the cleaning has its own place, so it isn't repeated here.
-  const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} shift={p.template.shift} underLine={!!cleaningUnder} reload={reload} from={here} />;
+  const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} underLine={!!cleaningUnder} reload={reload} from={here} />;
   const pageButton = (it: ChecklistItem) => {
     const page = it.opens ?? it.opens_photos;
     if (!page || page === 'cleaning' || !sectionOn(page === 'closing' ? 'handoff' : page) || date !== today) return null; // the cleaning itself is on the page

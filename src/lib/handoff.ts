@@ -47,6 +47,11 @@ export function monthlyDay(slot: number | null | undefined, date: string, closed
   return days[Math.min(slot ?? 1, days.length) - 1] ?? date;
 }
 
+interface MonthlyTask { month_slot?: number | null; month_slots?: Record<string, number> }
+/** Which open day a monthly task is on in `date`'s month: that month's own day when it was changed, otherwise the usual one. */
+export const slotIn = (t: MonthlyTask, date: string) => t.month_slots?.[date.slice(0, 7)] ?? t.month_slot ?? 1;
+export const taskDay = (t: MonthlyTask, date: string, closedDays: number[] = []) => monthlyDay(slotIn(t, date), date, closedDays);
+
 /** The shift that came right before `shift` on `date` (the first shift's previous shift is the last open night's). */
 export function previousShift(date: string, shift: string, shiftNames: string[], closedDays: number[] = []): ShiftRef {
   const i = shiftNames.indexOf(shift);

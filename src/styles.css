@@ -1927,3 +1927,7 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .other-shifts { display: block; margin: -4px auto 0; min-height: 44px; }
 .home-times { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .dash-grid > .notes-panel { align-self: start; }
+/* A monthly cleaning task that is on another day in one month only */
+.month-only { font-size: 0.82rem; font-weight: 750; color: var(--sec); }
+.month-which .segmented { flex-wrap: wrap; }
+.month-which .segmented button { flex: 1 1 auto; }

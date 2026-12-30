@@ -94,7 +94,7 @@ has their own day, each day its own tasks; `crew_id` is ignored) or `area` (`cre
 "every month, on a Tuesday". `cleaning_hub_name` is the page's name, its own setting (it used to follow `cleaning_owner`, and the owner lost
 the "Closing Lead" title by tapping that). `checklist_items.opens` (`cleaning` / `waste` / `handoff`) puts a button on a checklist task;
 `cleaning` also shows the list's cleaning right under that task. The hub takes `?job=<id>` and a `from` state for the way back.
-**1.15.0** (since 1.17.0 this is on the Closing Lead page): the closing lead's cleaning reads like the Closing Lead List, in two parts: 1 today's PM cleaning, 2 the monthly cleaning (`cleaning_tasks.monthly`; on set days since 1.19.0). All counts come from `tonight()` in `src/lib/useCleaning.ts`,
+**1.15.0** (since 1.17.0 this is on the Closing Lead page): the closing lead's cleaning reads like the Closing Lead List, in two parts: 1 today's weekly cleaning (the owner's words since 1.21.1, never "PM cleaning"), 2 the monthly cleaning (`cleaning_tasks.monthly`; on set days since 1.19.0). All counts come from `tonight()` in `src/lib/useCleaning.ts`,
 and `private.cleaning_people` mirrors it. On a checklist, the task with `opens = 'cleaning'` shows both parts under it and checks itself off when they're done
 (`syncCleaningLines`); it stands for the cleaning in the ring.
 **Parts of the day** (1.15.0): the Checklists page has the owner's five places (Opening checklist, Lunch transition, Shift change, Dinner prep, Closing) in
@@ -150,6 +150,9 @@ every picture of a finished task. `checklist_items.opens_photos` is the button t
 **Closing pictures are the HOH Lead's, in one place** (1.21.0, "Closing pictures are to be done by the hoh lead because they take ownership of the close"; "get rid of the place where it ask for pictures in other places"): the closing shift's
 **Shift Handoff → 2 Before you leave** asks for them (`ClosingSpots`) instead of that shift's own handoff pictures, and it can't hand off until all are in. Not on the Closing Lead page, Home or the menu; `/closing-pictures` only looks back by night. Settings:
 Setup → Shift Handoff & ratings. They are still `night_photos` rows (kind `closing`); `lead_rating_history.photo_count` counts them.
+**A monthly task's day for one month** (1.22.0, "change the days on the monthly cleaning and not change it for every month"): `cleaning_tasks.month_slots` (`{"2027-01": 12}`) wins over `month_slot` for that month (`slotIn()` / `taskDay()` in `handoff.ts`, mirrored in `private.cleaning_people`).
+Setup → Cleaning tasks: "Only December / Only January / Every month"; days gone by can't be picked, and a missed task moved to a taken day shares it instead of swapping.
+**The closing lead's checklist is not on Checklists** (1.22.0, "Move the closing lead checklist out of checklist and put it in the tab of closing lead"): `Checklists.tsx` leaves out `closingLists().main`; it comes back only when the Closing Lead section is off for the team. Past nights: a link at the bottom of `/closing`. On `/closing` it has the same heading as the day's cleaning and comes before "Keep an eye on". General Closing and Dishes Closing stay on Checklists.
 **In-app camera** (1.21.0): a phone's own camera hands back one picture per visit, so anything taking several opens `Camera.tsx` (stays open, "From photos", fallback one after another when the camera is blocked, e.g. inside another app's frame). `PhotoPicker` with `multiple` uses it.
 **Condensed** (1.21.0, "make sure we're not just taking up random real estate"): all the closing lead's work is one row on Home's PM card; no second "pick your name" card; expectations and announcements only take space on Home when there's something to read; sections off for the team sit together under "Off for the team"; More doesn't repeat what the
 Kitchen tab has. Before adding a card or button, check it isn't already one tap away.
@@ -221,7 +224,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0047). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0049). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

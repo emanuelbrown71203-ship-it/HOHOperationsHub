@@ -10,6 +10,7 @@ import DateNav from '../components/DateNav';
 import BackLink from '../components/BackLink';
 import { ClosedToday } from '../components/ClosedToday';
 import { isClosed } from '../lib/handoff';
+import { closingLists } from '../lib/closing';
 import Icon from '../components/Icon';
 import { EditBar, EditButton } from '../components/EditInPlace';
 import { ChecklistEdit } from './Setup';
@@ -17,13 +18,17 @@ import { ChecklistEdit } from './Setup';
 export default function ChecklistDetail() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const { today, settings, isAdmin } = useApp();
+  const { today, settings, isAdmin, shiftNames, offForTeam } = useApp();
   const navigate = useNavigate();
   const { state } = useLocation();
   const date = params.get('date') || today;
   const { progress, crew, otherDays, loading, reload } = useChecklists(date);
 
   const p = progress.find((x) => x.template.id === id);
+
+  // The closing lead's list belongs to the Closing Lead page, so that's the way back.
+  const main = closingLists(progress, settings.closing_page.list_id, shiftNames[shiftNames.length - 1]).main;
+  const back = !offForTeam('closing') && (id === settings.closing_page.list_id || (main && main.template.id === id)) ? <BackLink to="/closing" name={settings.closing_page.name} /> : <BackLink to="/checklists" name="Checklists" />;
 
   const setDate = (d: string) => setParams({ date: d }, { replace: true, state });
   // Admins change the checklist right here: the same editor as in Setup, in the checklist's place.
@@ -51,7 +56,7 @@ export default function ChecklistDetail() {
   if (isClosed(date, settings.closed_days)) {
     return (
       <div className="page narrow sec-checklists">
-        <BackLink to="/checklists" name="Checklists" />
+        {back}
         <div className="page-head">
           <h1>{p?.template.name ?? otherDays.find((t) => t.id === id)?.name ?? 'Checklist'}</h1>
           <DateNav date={date} today={today} onChange={setDate} />
@@ -65,7 +70,7 @@ export default function ChecklistDetail() {
     if (other) {
       return (
         <div className="page narrow sec-checklists">
-          <BackLink to="/checklists" name="Checklists" />
+          {back}
           <div className="page-head">
             <h1>{other.name}</h1>
             <DateNav date={date} today={today} onChange={setDate} />
@@ -77,7 +82,7 @@ export default function ChecklistDetail() {
     }
     return (
       <div className="page sec-checklists">
-        <BackLink to="/checklists" name="Checklists" />
+        {back}
         <div className="empty">This checklist was not found.</div>
       </div>
     );
@@ -90,7 +95,7 @@ export default function ChecklistDetail() {
 
   return (
     <div className="page narrow sec-checklists">
-      <BackLink to="/checklists" name="Checklists" />
+      {back}
       <div className="page-head">
         <h1>{p.template.name}</h1>
         <DateNav date={date} today={today} onChange={setDate} />

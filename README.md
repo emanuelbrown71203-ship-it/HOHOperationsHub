@@ -33,7 +33,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Waste Log is not Shared Table**: a notice at the top of the Waste Log says so (wording editable in Setup → Waste Log).
 - **One picture of all the night's waste**: the closing shift lays everything out and takes one picture (switch in Setup → Waste Log); it shows next to what was logged that shift so the count can be checked, and the PM card on Home asks for it. Each item logged on the closing shift also needs its own photo (separate switch in Setup → Waste Log).
 - **Cleaning Hub**: cleaning jobs for the whole HOH, grouped by area. Each repeats every day, week, month or any number of days, belongs to the AM shift, the PM shift or either, and can require a photo. The hub shows what's left today, what's overdue, what's done (with who did it) and what's coming up; each shift's Home card has a Cleaning line. Admins edit jobs in Setup → Cleaning jobs.
-- **Two-part cleaning night**: today's PM cleaning, then the monthly cleaning that is set for that day (one a day, in the same order every month; closed days are skipped). A missed one stays listed until it’s done or the month ends. The same two parts show on the closing lead's checklist.
+- **Two-part cleaning night**: today's weekly cleaning, then the monthly cleaning that is set for that day (one a day, in the same order every month; closed days are skipped). A task can be moved in one month only, or in every month (Setup → Cleaning tasks). A missed one stays listed until it’s done or the month ends. The same two parts show on the closing lead's checklist.
 - **Parts of the day**: Opening checklist, Lunch transition, Shift change, Dinner prep and Closing on the Checklists page, with each list's start time on the front (Setup → Checklists).
 - **Closing expectations**: a page HOH Leads read and acknowledge from Home; directors and admins see who has (Setup → Closing expectations).
 - **Start time on every checklist**: on the front of each HOH Lead list and position card (its own time, or the time of its part of the day).
@@ -158,6 +158,8 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0044_night_pictures_and_position_start.sql`: Shared Table pictures, closing pictures, several photos for a cleaning task, a start time for positions, and the “Made by” tag
 - `0045_position_task_start_times.sql`: a start time for each to-do on a closing position checklist
 - `0046_closing_pictures_count_on_the_handoff.sql`: a rated shift's picture count includes the closing pictures
+- `0049_monthly_day_for_one_month.sql`: a monthly cleaning task can be on another day in one month only
+- `0048_todays_weekly_cleaning.sql`: “Today's weekly cleaning” in the store's own lists
 - `0047_clear_attention_and_home_shift_times.sql`: what each person cleared from Needs attention, and when Home changes from one shift to the next
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them

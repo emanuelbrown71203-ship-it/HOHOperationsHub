@@ -6,7 +6,7 @@
  */
 import { addDays, localDate, weekStart } from './dates';
 import { dayOf } from './days';
-import { isClosed, monthSlots, monthlyDay, openDay, openMonth } from './handoff';
+import { isClosed, monthSlots, taskDay, openDay, openMonth } from './handoff';
 import { DEFAULT_SETTINGS } from './types';
 
 type Row = Record<string, any>;
@@ -736,7 +736,7 @@ export function createDemoClient() {
         const jobs = tasks.filter((t) => {
           const dates = shown('cleaning_logs').filter((l) => l.task_id === t.id && l.done_on <= args.p_date).map((l) => l.done_on).sort();
           if (dates.includes(args.p_date)) return true;
-          if (t.monthly) return !dates.some((d) => d.slice(0, 7) === args.p_date.slice(0, 7)) && monthlyDay(t.month_slot, args.p_date, db.app_settings[0].closed_days) === args.p_date;
+          if (t.monthly) return !dates.some((d) => d.slice(0, 7) === args.p_date.slice(0, 7)) && taskDay(t, args.p_date, db.app_settings[0].closed_days) === args.p_date;
           const last = dates[dates.length - 1];
           if (t.days.length) return t.days.includes(dow) && (t.every_days <= 7 || !last || addDays(last, t.every_days) <= args.p_date);
           const nights: number[] = owner(t)?.days ?? [];

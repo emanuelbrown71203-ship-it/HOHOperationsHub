@@ -8,17 +8,25 @@ import Ring from '../components/Ring';
 import DateNav from '../components/DateNav';
 import { ClosedToday } from '../components/ClosedToday';
 import { isClosed } from '../lib/handoff';
+import { closingLists } from '../lib/closing';
 import Icon from '../components/Icon';
 import PositionStarts from '../components/PositionStarts';
 import PartTimes from '../components/PartTimes';
 
 export default function Checklists() {
-  const { today, shift, settings, isAdmin } = useApp();
+  const { today, shift, shiftNames, settings, isAdmin, offForTeam } = useApp();
   const [date, setDate] = useState(today);
-  const { progress, otherDays, loading } = useChecklists(date);
+  const { progress: all, otherDays: allOther, cleaningLists, loading } = useChecklists(date);
   const { positions, filesFor, tasksFor, loading: loadingPositions } = usePositions();
 
   const positionDone = usePositionDone(today);
+
+  // The closing lead's own list lives on the Closing Lead page, not here (unless that page is off for the team).
+  const moved = offForTeam('closing') ? undefined : closingLists(all, settings.closing_page.list_id, shiftNames[shiftNames.length - 1]).main;
+  const progress = all.filter((p) => p !== moved);
+  const otherDays = allOther.filter((t) => offForTeam('closing') || (t.id !== settings.closing_page.list_id && !(cleaningLists.has(t.id) && t.shift === shiftNames[shiftNames.length - 1])));
+
+  const movedNote = <>The closing lead’s checklist is on the <Link to="/closing">{settings.closing_page.name} page</Link>.</>;
 
   // The parts of the day, each with its lists; a list whose place was removed goes under "Other checklists".
   const parts = settings.day_parts.map((part) => ({ part, lists: progress.filter((p) => p.template.part === part.key) }));
@@ -98,8 +106,9 @@ export default function Checklists() {
                   <PartTimes part={part} />
                 </div>
                 {lists.length ? <div className="card-list">{lists.map(card)}</div> : (
-                  <p className="day-part-empty">{otherDays.some((t) => t.part === part.key) ? 'No checklist here on this day.' : isAdmin ? <>No checklist here yet. <Link to="/setup?tab=checklists">Put one here in Setup → Checklists.</Link></> : 'No checklist here yet.'}</p>
+                  <p className="day-part-empty">{moved?.template.part === part.key ? movedNote : otherDays.some((t) => t.part === part.key) ? 'No checklist here on this day.' : isAdmin ? <>No checklist here yet. <Link to="/setup?tab=checklists">Put one here in Setup → Checklists.</Link></> : 'No checklist here yet.'}</p>
                 )}
+                {lists.length > 0 && moved?.template.part === part.key && <p className="muted small">{movedNote}</p>}
               </section>
             ))}
             {rest.length > 0 && (

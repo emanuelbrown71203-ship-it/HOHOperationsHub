@@ -5,7 +5,7 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { formatDay, formatTime, timeAgo } from '../lib/dates';
 import { removeFiles, uploadFile } from '../lib/files';
 import { WEEKDAYS, dayOf, runsOn } from '../lib/days';
-import { firstOfNextMonth, monthlyDay } from '../lib/handoff';
+import { firstOfNextMonth, taskDay } from '../lib/handoff';
 import { blockLabel, cleaningFor, closingCleaningName, photosNeeded, tonight, whenLabel, type CleanItem } from '../lib/useCleaning';
 import { logPhotos, pictures } from '../lib/useNightPhotos';
 import type { ChecklistItem, ChecklistTemplate, CleaningCrewMember, NightPhoto } from '../lib/types';
@@ -18,7 +18,7 @@ import { PhotoThumb } from './Photo';
 import { useConfirm } from './Confirm';
 
 /**
- * Keeps each checklist's cleaning line ("Today's PM Cleaning and 1 Monthly Cleaning") in step with the cleaning itself:
+ * Keeps each checklist's cleaning line ("Today's Weekly Cleaning and 1 Monthly Cleaning") in step with the cleaning itself:
  * checked off when the last of the night's cleaning is done, unchecked when something is undone.
  */
 async function syncCleaningLines(date: string, items: CleanItem[], lead_id: string | null, undone: boolean) {
@@ -180,7 +180,7 @@ type CleanActions = ReturnType<typeof useCleanActions>;
  * The night's cleaning in the two parts of the closing lead's list: 1 today's cleaning, 2 the monthly cleaning that is on this day.
  * The same on the Closing Lead page and under the cleaning line of a checklist.
  */
-export function NightCleaning({ items, crew, date, shiftLabel, picked, actions, onOpen }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; shiftLabel?: string; picked?: string | null; actions: CleanActions; onOpen: (i: CleanItem) => void }) {
+export function NightCleaning({ items, crew, date, picked, actions, onOpen }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; picked?: string | null; actions: CleanActions; onOpen: (i: CleanItem) => void }) {
   const { settings, today } = useApp();
   const personFor = useCleaningPeople(date, crew);
   const n = tonight(items);
@@ -199,7 +199,7 @@ export function NightCleaning({ items, crew, date, shiftLabel, picked, actions, 
     <div className="night-cleaning">
       <h2 className="check-group night-part">
         {n.monthly.length > 0 && <b>1</b>}
-        <span>{date === today ? 'Today’s' : `${day}’s`}{shiftLabel ? ` ${shiftLabel}` : ''} cleaning</span>
+        <span>{date === today ? 'Today’s' : `${day}’s`} weekly cleaning</span>
         {onlyOne && <PersonTag name={onlyOne} />}
         <small>{daily.length === 0 ? '' : n.dailyDone === daily.length ? 'Done' : `${n.dailyDone} of ${daily.length} done`}</small>
       </h2>
@@ -232,7 +232,7 @@ export function MonthlyPlan({ items, onOpen }: { items: CleanItem[]; onOpen: (i:
   const month = today.slice(0, 7);
   // When this month has nothing left to show (all of them were added after their day), look at the next one.
   const thisMonth = monthly.some((i) => i.status !== 'later' || i.dueOn.slice(0, 7) === month || i.last?.done_on.slice(0, 7) === month);
-  const dayFor = (i: CleanItem) => (thisMonth ? i.monthDay! : monthlyDay(i.task.month_slot, firstOfNextMonth(today), settings.closed_days));
+  const dayFor = (i: CleanItem) => (thisMonth ? i.monthDay! : taskDay(i.task, firstOfNextMonth(today), settings.closed_days));
   const rows = [...monthly].sort((a, b) => dayFor(a).localeCompare(dayFor(b)) || a.task.sort_order - b.task.sort_order);
   const isDone = (i: CleanItem) => thisMonth && i.last?.done_on.slice(0, 7) === month;
   const [y, m] = dayFor(rows[0]).split('-').map(Number);
@@ -259,7 +259,7 @@ export function MonthlyPlan({ items, onOpen }: { items: CleanItem[]; onOpen: (i:
 }
 
 /** A checklist's cleaning. Checking one off here checks it off in the Cleaning Hub too. */
-export function CleaningOnChecklist({ items, crew, date, shift, underLine, reload, from }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; shift: string; underLine: boolean; reload: () => void; from: { path: string; name: string } }) {
+export function CleaningOnChecklist({ items, crew, date, underLine, reload, from }: { items: CleanItem[]; crew: CleaningCrewMember[]; date: string; underLine: boolean; reload: () => void; from: { path: string; name: string } }) {
   const { settings, offForTeam, today } = useApp();
   // No way over to the Cleaning Hub while it's off, or from a past day (it only shows today).
   const hub = !offForTeam('cleaning') && date === today;
@@ -273,7 +273,7 @@ export function CleaningOnChecklist({ items, crew, date, shift, underLine, reloa
         {n.total > 0 && <span className={`pill ${n.left ? '' : 'pill-ok'}`}>{n.left ? `${n.done} of ${n.total} done` : 'All done'}</span>}
       </div>
       {n.total > 0 && <p className="muted small">Check each one off right here{underLine ? '. The task above checks itself off when it’s all done' : ''}.</p>}
-      <NightCleaning items={items} crew={crew} date={date} shiftLabel={shift === 'Any' ? undefined : shift} actions={actions} onOpen={setOpen} />
+      <NightCleaning items={items} crew={crew} date={date} actions={actions} onOpen={setOpen} />
       {hub && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> See all cleaning in the Cleaning Hub</Link>}
       {actions.photoInput}
       {open && <CleanSheet hub={hub ? { job: open.task.id, from } : undefined} item={items.find((i) => i.task.id === open.task.id) ?? open} busy={actions.busy === open.task.id} onAddPhoto={actions.takePhoto} onRemovePhoto={actions.removePhoto} onDone={actions.markDone} onUndo={actions.undoDone} onClose={() => setOpen(null)} />}

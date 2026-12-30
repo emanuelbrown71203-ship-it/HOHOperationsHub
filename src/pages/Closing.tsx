@@ -4,7 +4,7 @@ import { useApp } from '../lib/app';
 import { formatClock, formatDay, formatTime } from '../lib/dates';
 import { WEEKDAYS, dayOf, daysLabel } from '../lib/days';
 import { closingLists } from '../lib/closing';
-import { nextShift, shiftName } from '../lib/handoff';
+import { nextShift, openDay, shiftName } from '../lib/handoff';
 import type { ClosingPart } from '../lib/types';
 import { clockKey, taskTimes, useChecklists, startOf } from '../lib/useChecklists';
 import { cleaningFor, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
@@ -64,7 +64,7 @@ export default function Closing() {
   const ids = new Set(items.map((i) => i.task.id));
   const actions = useCleanActions(today, cleaning.items, reload, (after) => {
     // The last one tonight: celebrate. Catching up on a missed monthly one later doesn't set it off again.
-    if (n.left > 0 && tonight(after.filter((i) => ids.has(i.task.id))).left === 0) celebrate(`${closing} cleaning is done`, 'Every cleaning task for tonight is checked off. Nice work, team.');
+    if (n.left > 0 && tonight(after.filter((i) => ids.has(i.task.id))).left === 0) celebrate('Today’s cleaning is done', 'Every cleaning task for tonight is checked off. Nice work, team.');
   });
 
   /* ---- what belongs to which part of the night ---- */
@@ -185,11 +185,11 @@ export default function Closing() {
                 {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-primary"><Icon name="plus" size={18} /> Add cleaning tasks</Link>}
               </div>
             ) : (
-              <NightCleaning items={cleanEarly} crew={crew} date={today} shiftLabel={closing} actions={actions} onOpen={setOpen} />
+              <NightCleaning items={cleanEarly} crew={crew} date={today} actions={actions} onOpen={setOpen} />
             )}
             {main && early.length > 0 && (
               <div className="stack-sm sec-checklists">
-                <h3 className="night-sub"><Icon name="check" size={18} /> Also done by {formatClock(focus)} {listDays}</h3>
+                <ListHeading name={`${main.template.name}: done by ${formatClock(focus)}`} done={checked(early)} total={early.length}>{listDays}</ListHeading>
                 <ChecklistTasks p={{ ...main, items: early }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
               </div>
             )}
@@ -197,6 +197,15 @@ export default function Closing() {
 
           <NightBlock id="closing-close" time={`${formatClock(focus)} to close`} step={close} icon="moon" now={current === 'close'} className="sec-checklists"
             action={isAdmin && main && <Link to={`/checklists/${main.template.id}?edit=1`} state={{ from }} className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit closing tasks</Link>}>
+            {cleanLate.length > 0 && <NightCleaning items={cleanLate} crew={crew} date={today} actions={actions} onOpen={setOpen} />}
+            {main ? later.length > 0 && (
+              <div className="stack-sm">
+                <ListHeading name={main.template.name} done={checked(later)} total={later.length}>{listDays}</ListHeading>
+                <ChecklistTasks p={{ ...main, items: later }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
+              </div>
+            ) : (
+              <div className="empty">No closing checklist for today. {isAdmin ? <Link to="/setup?tab=closing">Pick one in Setup → Closing Lead page.</Link> : 'An admin can add one in Setup.'}</div>
+            )}
             {(watch.length > 0 || stations.length > 0) && (
               <div className="watch">
                 <h3 className="night-sub"><Icon name="users" size={18} /> Keep an eye on</h3>
@@ -205,15 +214,6 @@ export default function Closing() {
                   {stations.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} start={positionStart(p, settings, t)} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
                 </div>
               </div>
-            )}
-            {cleanLate.length > 0 && <NightCleaning items={cleanLate} crew={crew} date={today} shiftLabel={closing} actions={actions} onOpen={setOpen} />}
-            {main ? later.length > 0 && (
-              <div className="stack-sm">
-                <h3 className="night-sub"><Icon name="check" size={18} /> {main.template.name} {listDays}</h3>
-                <ChecklistTasks p={{ ...main, items: later }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
-              </div>
-            ) : (
-              <div className="empty">No closing checklist for today. {isAdmin ? <Link to="/setup?tab=closing">Pick one in Setup → Closing Lead page.</Link> : 'An admin can add one in Setup.'}</div>
             )}
           </NightBlock>
 
@@ -255,6 +255,7 @@ export default function Closing() {
               </Fold>
             )}
             <MonthlyPlan items={items} onOpen={setOpen} />
+            {main && sectionOn('checklists') && <Link className="btn btn-ghost btn-block" to={`/checklists/${main.template.id}?date=${openDay(today, -1, settings.closed_days)}`} state={{ from }}><Icon name="calendar" size={18} /> See past nights of the {main.template.name}</Link>}
             {!offForTeam('cleaning') && <Link className="btn btn-ghost btn-block" to="/cleaning" state={{ from }}><Icon name="broom" size={18} /> See all cleaning in the Cleaning Hub</Link>}
             {isAdmin && <div><Link to="/setup?tab=closing" className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Change what’s on this page</Link></div>}
             {show('crew') && canSchedule && crew.length > 0 && <CrewRecord crew={crew} logs={cleaning.logs} photos={cleaning.photos} tasks={cleaning.tasks} today={today} />}
@@ -279,6 +280,15 @@ export default function Closing() {
     </div>
   );
 }
+
+/** The closing lead's checklist reads like the day's cleaning: its name, and how much of it is done. */
+const ListHeading = ({ name, done, total, children }: { name: string; done: number; total: number; children?: ReactNode }) => (
+  <h2 className="check-group night-part">
+    <span>{name}</span>
+    {children}
+    <small>{done === total ? 'Done' : `${done} of ${total} done`}</small>
+  </h2>
+);
 
 /** "6:00 PM" as "6 PM", to fit three steps across a phone. */
 const short = (hhmm: string) => formatClock(hhmm).replace(':00', '');

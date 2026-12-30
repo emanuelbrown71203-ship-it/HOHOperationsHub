@@ -23,7 +23,8 @@ import {
   type Role,
   type WasteItem,
 } from '../lib/types';
-import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, orOpenDay } from '../lib/handoff';
+import { closingLists } from '../lib/closing';
+import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, orOpenDay, slotIn, taskDay } from '../lib/handoff';
 import Icon, { type IconName } from '../components/Icon';
 import BackLink from '../components/BackLink';
 import { inStartOrder, positionStart, taskStart } from '../components/PositionStarts';
@@ -1123,11 +1124,12 @@ function DayPartsEditor({ templates }: { templates: ChecklistTemplate[] }) {
 
 /** Pick a day and see exactly which checklists the team gets, so day settings can be checked at a glance. */
 function DayPreview() {
-  const { today, shiftNames, settings } = useApp();
+  const { today, shiftNames, settings, offForTeam } = useApp();
   const [day, setDay] = useState(dayOf(orOpenDay(today, 1, settings.closed_days)));
   const date = addDays(today, (day - dayOf(today) + 7) % 7);
   const { progress, loading } = useChecklists(date);
   const lists = progress.filter((p) => p.total > 0);
+  const closingLead = offForTeam('closing') ? undefined : closingLists(progress, settings.closing_page.list_id, shiftNames[shiftNames.length - 1]).main;
   const groups = [...shiftNames, 'Any'].map((s) => ({ s, rows: lists.filter((p) => (shiftNames.includes(p.template.shift) ? p.template.shift : 'Any') === s) })).filter((g) => g.rows.length);
   return (
     <section className="card">
@@ -1146,7 +1148,7 @@ function DayPreview() {
                 {g.rows.map((p) => (
                   <li key={p.template.id}>
                     <strong>{p.template.name}</strong>
-                    <span className="muted small"> {p.items.length} task{p.items.length === 1 ? '' : 's'}{p.cleaningLine ? ' · with the night’s cleaning' : p.cleaning.length ? ` + ${p.cleaning.length} cleaning` : ''}{p.template.frequency === 'weekly' ? ' · any day this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}</span>
+                    <span className="muted small"> {p.items.length} task{p.items.length === 1 ? '' : 's'}{p === closingLead ? ` · on the ${settings.closing_page.name} page` : ''}{p.cleaningLine ? ' · with the night’s cleaning' : p.cleaning.length ? ` + ${p.cleaning.length} cleaning` : ''}{p.template.frequency === 'weekly' ? ' · any day this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -2042,11 +2044,13 @@ const CLOSING_PARTS: [ClosingPart, string, string][] = [
 
 /** The Closing Lead page: its name, its checklist and what else is on it. */
 function ClosingEditor() {
-  const { settings, shiftNames, offForTeam } = useApp();
+  const { settings, shiftNames, offForTeam, today } = useApp();
   const save = useSaveSettings();
   const { rows: lists } = useTable<ChecklistTemplate>('checklist_templates');
   const page = settings.closing_page;
   const closing = shiftNames[shiftNames.length - 1];
+  const { progress } = useChecklists(orOpenDay(today, 1, settings.closed_days));
+  const { main } = closingLists(progress, page.list_id, closing);
   const put = (change: Partial<ClosingPage>, message?: string) => save({ closing_page: { ...page, ...change } }, message);
   const options = lists.filter((l) => l.active && l.frequency === 'daily').sort((a, b) => Number(b.shift === closing) - Number(a.shift === closing));
   return (
@@ -2060,7 +2064,7 @@ function ClosingEditor() {
         </div>
       </section>
       <section className="card stack">
-        <SectionIntro title="Which checklist it shows">All of its tasks are on the page and get checked off right there. To change the tasks, go to Setup → Checklists.</SectionIntro>
+        <SectionIntro title="Which checklist it shows">All of its tasks are on the page and get checked off right there, not on the Checklists page.</SectionIntro>
         <label className="field">
           <span>Checklist</span>
           <select value={options.some((l) => l.id === page.list_id) ? page.list_id! : ''} onChange={(e) => put({ list_id: e.target.value || null }, 'Checklist changed')}>
@@ -2069,6 +2073,7 @@ function ClosingEditor() {
           </select>
           <small className="muted">The first choice switches by itself when you make a Monday list, a Tuesday list and so on.</small>
         </label>
+        {main && <div><Link to={`/checklists/${main.template.id}?edit=1`} state={{ from: { path: '/closing', name: page.name } }} className="btn btn-secondary btn-sm"><Icon name="edit" size={16} /> Edit the tasks on “{main.template.name}”</Link></div>}
       </section>
       <section className="card">
         <SectionIntro title="What else is on it">The checklist and tonight’s cleaning are always there. Turn the rest on or off.</SectionIntro>
@@ -2221,7 +2226,7 @@ function CleaningEditor() {
   const closing = shiftNames[shiftNames.length - 1] ?? 'PM';
   const shiftOptions = [...shiftNames, 'Any'];
   const byShift = settings.cleaning_owner === 'shifts';
-  const pm = byShift ? 'Daily cleaning' : `${closing} cleaning`;
+  const pm = 'Weekly cleaning';
   const { lists, forTask } = useCleaningLists();
   const extraLists = (t: CleaningTask) => lists.filter((l) => t.checklist_ids?.includes(l.id) && !forTask(t).includes(l));
   const parsed = parseCleaning(text, kind === 'monthly', days);
@@ -2340,50 +2345,76 @@ function CleaningEditor() {
   );
 }
 
-/** Which day of the month each monthly task is on. Picking a day that's taken swaps the two, so there stays one a day. */
+/**
+ * Which day of the month each monthly task is on. Opened on a month, a change is for that month only (`month_slots`);
+ * "Every month" is the usual order (`month_slot`). Picking a day that's taken swaps the two, so there stays one a day.
+ */
 function MonthlyEditor({ tasks, row, reload }: { tasks: CleaningTask[]; row: (t: CleaningTask, day: ReactNode) => ReactNode; reload: () => Promise<void> }) {
   const { today, settings, toast } = useApp();
   const closed = settings.closed_days;
   const slots = Array.from({ length: monthSlots(closed) }, (_, i) => i + 1);
-  const slotOf = (t: CleaningTask) => t.month_slot ?? 1;
+  const usual = (t: CleaningTask) => t.month_slot ?? 1;
   const next = firstOfNextMonth(today);
-  const nothingLeft = tasks.every((t) => monthlyDay(slotOf(t), today, closed) < today);
-  const [picked, setPicked] = useState<'this' | 'next' | null>(null);
-  const month = picked ?? (tasks.length > 0 && nothingLeft ? 'next' : 'this');
-  const at = month === 'this' ? today : next;
+  const nothingLeft = tasks.every((t) => taskDay(t, today, closed) < today);
+  const [picked, setPicked] = useState<'this' | 'next' | 'every' | null>(null);
+  const view = picked ?? (tasks.length > 0 && nothingLeft ? 'next' : 'this');
+  const every = view === 'every';
+  const at = view === 'this' ? today : next;
+  const key = at.slice(0, 7);
   const monthName = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' });
+  const slotOf = (t: CleaningTask) => (every ? usual(t) : slotIn(t, at));
   const list = [...tasks].sort((a, b) => slotOf(a) - slotOf(b) || a.sort_order - b.sort_order);
-  const wanted = new Map(list.map((t, i) => [t.id, 1 + (i % slots.length)]));
-  const uneven = list.some((t) => wanted.get(t.id) !== slotOf(t));
+  const wanted = new Map([...tasks].sort((a, b) => usual(a) - usual(b) || a.sort_order - b.sort_order).map((t, i) => [t.id, 1 + (i % slots.length)]));
+  const uneven = list.some((t) => wanted.get(t.id) !== usual(t));
+  const changed = every ? [] : list.filter((t) => slotOf(t) !== usual(t));
 
-  async function put(changes: { id: string; month_slot: number }[], message: string) {
-    const before = changes.map((c) => ({ id: c.id, month_slot: slotOf(tasks.find((t) => t.id === c.id)!) }));
-    const write = (rows: typeof changes) => Promise.all(rows.map((c) => supabase.from('cleaning_tasks').update({ month_slot: c.month_slot }).eq('id', c.id)));
+  type Days = Pick<CleaningTask, 'month_slot' | 'month_slots'>;
+  async function put(changes: { t: CleaningTask; to: Days }[], message: string) {
+    const write = (rows: typeof changes) => Promise.all(rows.map((c) => supabase.from('cleaning_tasks').update(c.to).eq('id', c.t.id)));
     const bad = (await write(changes)).find((x) => x.error);
     await reload();
     if (bad) return toast(errorMessage(bad.error), 'error');
-    toast(message, 'ok', { undo: async () => { await write(before); await reload(); } });
+    toast(message, 'ok', { undo: async () => { await write(changes.map(({ t }) => ({ t, to: { month_slot: usual(t), month_slots: t.month_slots ?? {} } }))); await reload(); } });
   }
+  /** The usual day, or this one month's own day (months that are over are dropped). */
+  const onDay = (t: CleaningTask, slot: number): Days => {
+    if (every) return { month_slot: slot };
+    const months = Object.fromEntries(Object.entries(t.month_slots ?? {}).filter(([m]) => m >= today.slice(0, 7) && m !== key));
+    return { month_slots: slot === usual(t) ? months : { ...months, [key]: slot } };
+  };
   function moveTo(t: CleaningTask, slot: number) {
     const there = tasks.filter((x) => x.id !== t.id && slotOf(x) === slot);
-    const day = formatDay(monthlyDay(slot, at, closed));
-    if (!there.length) return put([{ id: t.id, month_slot: slot }], `“${t.name}” is on ${day}`);
-    return put([{ id: t.id, month_slot: slot }, ...there.map((x) => ({ id: x.id, month_slot: slotOf(t) }))], `Swapped with “${there[0].name}”`);
+    const day = every ? `day ${slot} of every month` : formatDay(monthlyDay(slot, at, closed));
+    const only = every ? '' : `, only in ${monthName(at)}`;
+    // Its old day already went by: the other one stays, or it would count as missed.
+    const oldIsOver = !every && monthlyDay(slotOf(t), at, closed) < today;
+    if (!there.length || oldIsOver) return put([{ t, to: onDay(t, slot) }], `“${t.name}” is on ${day}${only}${there.length ? `, together with “${there[0].name}”` : ''}`);
+    return put([{ t, to: onDay(t, slot) }, ...there.map((x) => ({ t: x, to: onDay(x, slotOf(t)) }))], `Swapped with “${there[0].name}”${every ? ', every month' : only}`);
   }
 
   return (
     <section className="card">
-      <SectionIntro title={`2. Monthly cleaning (${tasks.length})`}>Every task has its own day, so nobody picks: it shows up by itself that day. They run in the same order every month, one for each day you’re open. The dates move a little because closed days are skipped.</SectionIntro>
+      <SectionIntro title={`2. Monthly cleaning (${tasks.length})`}>Every task has its own day, so nobody picks: it shows up by itself that day. They run in the same order every month, one for each day you’re open, unless you change a month.</SectionIntro>
       {tasks.length === 0 ? <p className="muted">None yet. Until there’s one, only part 1 shows.</p> : (
         <>
-          <Segmented label="Show the dates for" value={month} options={[['this', monthName(today)], ['next', monthName(next)]]} onChange={setPicked} />
-          <p className="muted small">To move a task, pick another day for it. If that day is taken, the two trade places.</p>
-          {uneven && <div className="note-box row-between wrap"><span className="small">Some days are empty or have more than one.</span><button type="button" className="btn btn-primary btn-sm" onClick={() => put(list.filter((t) => wanted.get(t.id) !== slotOf(t)).map((t) => ({ id: t.id, month_slot: wanted.get(t.id)! })), 'One a day, in order')}>Make it one a day</button></div>}
+          <div className="month-which"><Segmented label="Which month to change" value={view} options={[['this', `Only ${monthName(today)}`], ['next', `Only ${monthName(next)}`], ['every', 'Every month']]} onChange={setPicked} /></div>
+          <p className="muted small">
+            {every ? 'The usual order. Day 1 is the first day you’re open that month. A month you changed on its own keeps its days.' : `Pick another day for a task and it moves in ${monthName(at)} only. Every other month stays the way it is.`} If the day is taken, the two trade places.
+          </p>
+          {uneven && <div className="note-box row-between wrap"><span className="small">In the usual order, some days are empty or have more than one.</span><button type="button" className="btn btn-primary btn-sm" onClick={() => put(tasks.filter((t) => wanted.get(t.id) !== usual(t)).map((t) => ({ t, to: { month_slot: wanted.get(t.id)! } })), 'One a day, in order')}>Make it one a day</button></div>}
+          {changed.length > 0 && <div className="note-box row-between wrap"><span className="small">{changed.length === 1 ? '1 task is' : `${changed.length} tasks are`} on another day in {monthName(at)} only.</span><button type="button" className="btn btn-secondary btn-sm" onClick={() => put(changed.map((t) => ({ t, to: onDay(t, usual(t)) })), `${monthName(at)} is back to the usual days`)}>Back to the usual days</button></div>}
           <ul className="edit-list clean-edit-list">
             {list.map((t) => row(t, (
-              <select className="month-pick" aria-label={`Day of the month for ${t.name}`} value={slotOf(t)} onChange={(e) => moveTo(t, Number(e.target.value))}>
-                {slots.map((x) => <option key={x} value={x}>{formatDay(monthlyDay(x, at, closed))}{x > openMonth(at, closed).length ? ' (last open day)' : ''}</option>)}
-              </select>
+              <>
+                <select className="month-pick" aria-label={`Day of the month for ${t.name}`} value={slotOf(t)} onChange={(e) => moveTo(t, Number(e.target.value))}>
+                  {slots.map((x) => {
+                    const d = monthlyDay(x, at, closed);
+                    // A day that went by would be missed right away.
+                    return <option key={x} value={x} disabled={view === 'this' && d < today && x !== slotOf(t)}>{every ? `Day ${x} (${formatDay(d)})` : formatDay(d)}{x > openMonth(at, closed).length ? ' (last open day)' : ''}</option>;
+                  })}
+                </select>
+                {!every && slotOf(t) !== usual(t) && <span className="month-only">Only {monthName(at)} · usually {formatDay(monthlyDay(usual(t), at, closed))}</span>}
+              </>
             )))}
           </ul>
         </>
@@ -2393,7 +2424,7 @@ function MonthlyEditor({ tasks, row, reload }: { tasks: CleaningTask[]; row: (t:
 }
 
 function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTask; areas: string[]; onClose: () => void; onSaved: () => void }) {
-  const { toast, shiftNames, settings } = useApp();
+  const { toast, settings } = useApp();
   const [area, setArea] = useState(task.area);
   const [instructions, setInstructions] = useState(task.instructions ?? '');
   const { lists: allLists, forTask } = useCleaningLists();
@@ -2402,7 +2433,7 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
   const lists = allLists.filter((l) => l.frequency === 'daily' && !auto.includes(l) && (l.active || task.checklist_ids?.includes(l.id)));
   const [kind, setKind] = useState<'pm' | 'monthly'>(task.monthly ? 'monthly' : 'pm');
   const monthly = kind === 'monthly';
-  const pm = settings.cleaning_owner === 'shifts' ? 'Daily cleaning' : `${shiftNames[shiftNames.length - 1] ?? 'PM'} cleaning`;
+  const pm = 'Weekly cleaning';
   const [when, setWhen] = useState<'every' | 'days'>(task.days?.length || task.monthly ? 'days' : 'every');
   const [every, setEvery] = useState(task.every_days);
   const [days, setDays] = useState<number[]>(task.days ?? []);

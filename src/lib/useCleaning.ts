@@ -1,4 +1,4 @@
-import { firstOfNextMonth, isClosed, monthlyDay } from './handoff';
+import { firstOfNextMonth, isClosed, taskDay } from './handoff';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { useRealtime } from './useRealtime';
@@ -96,13 +96,13 @@ export function useCleaning(today: string) {
         const mine = logs.filter((l) => l.task_id === task.id && l.done_on <= today);
         const todayLog = mine.find((l) => l.done_on === today);
         const last = mine[0];
-        const monthDay = task.monthly ? monthlyDay(task.month_slot, today, closed) : undefined;
+        const monthDay = task.monthly ? taskDay(task, today, closed) : undefined;
         if (todayLog) return { task, status: 'done', today: todayLog, last, dueOn: today, overdueDays: 0, monthDay };
         if (monthDay) {
           const doneThisMonth = !!last && last.done_on.slice(0, 7) === today.slice(0, 7);
           // Added after its day had gone by: it starts next month instead of counting as missed.
           const tooNew = !!task.created_at && localDate(new Date(task.created_at)) > monthDay;
-          if (doneThisMonth || tooNew) return { task, status: 'later', last, dueOn: monthlyDay(task.month_slot, firstOfNextMonth(today), closed), overdueDays: 0, monthDay };
+          if (doneThisMonth || tooNew) return { task, status: 'later', last, dueOn: taskDay(task, firstOfNextMonth(today), closed), overdueDays: 0, monthDay };
           return { task, status: monthDay === today ? 'due' : monthDay < today ? 'missed' : 'later', last, dueOn: monthDay, overdueDays: 0, monthDay };
         }
         if (task.days?.length) {

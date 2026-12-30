@@ -282,6 +282,8 @@ export interface CleaningTask {
   monthly?: boolean;
   /** Which open day of the month it's on (1 = the first day the store is open). The database gives a new one the next free day. */
   month_slot?: number | null;
+  /** The months it's on another day than usual: { '2027-01': 12 }. */
+  month_slots?: Record<string, number>;
   /** How many pictures it needs, when it needs any. */
   photo_count?: number;
   created_at?: string;
