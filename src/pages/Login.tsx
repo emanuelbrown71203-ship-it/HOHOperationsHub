@@ -148,7 +148,7 @@ export default function Login({ onBack }: { onBack?: () => void } = {}) {
             <button className="btn btn-primary btn-block btn-lg" disabled={busy || !name.trim()}>
               {busy ? 'Creating…' : 'Continue'}
             </button>
-            <p className="muted small">Next, you’ll save a passkey on this device. An admin approves new accounts before they can see store data.</p>
+            <p className="muted small">Next, you’ll save a passkey on this device, so you never need a password.</p>
             <button type="button" className="link-btn" onClick={() => go('start')}>Back</button>
           </form>
         ) : mode === 'code' ? (

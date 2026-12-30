@@ -526,7 +526,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   const { byKey, ratingFor } = useHandoffs(today);
   const boil = useBoilOuts();
   const { progress } = useChecklists(today);
-  const waiting = usePendingPeople(isAdmin);
+  const waiting = usePendingPeople(isAdmin && settings.signup_role === 'pending');
   const { cleared, clear, restore } = useAttentionCleared();
   const [showCleared, setShowCleared] = useState(false);
   const leadName = (id?: string | null) => leads.find((l) => l.id === id)?.name ?? null;
@@ -546,7 +546,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   const people = fresh('pending', waiting, (x) => x);
   const pending = people.list.length;
   if (pending > 0) {
-    items.push({ ids: people.ids, key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for approval`, sub: 'Give them a role in Setup → Team accounts', to: '/setup?tab=team' });
+    items.push({ ids: people.ids, key: 'pending', level: 'warn', icon: 'user', title: `${pending} ${pending === 1 ? 'person is' : 'people are'} waiting for a role`, sub: 'Give them a role in Setup → Team accounts', to: '/setup?tab=team' });
   }
   const open: { id: string; name: string }[] = [];
   for (let i = 0; i < 7; i++) {

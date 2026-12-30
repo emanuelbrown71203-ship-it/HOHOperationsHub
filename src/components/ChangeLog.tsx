@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
@@ -66,6 +67,7 @@ function Entry({ rows, isNew, me }: { rows: ChangeEntry[]; isNew: boolean; me?: 
         </p>
         <p className="muted small">{e.actor_id && e.actor_id === me ? 'You' : e.actor_name} · {formatTime(e.changed_at)}</p>
         {!many && <Lines e={e} />}
+        {e.action === 'joined' && <Link className="btn btn-ghost btn-sm" to="/setup?tab=team"><Icon name="users" size={16} /> Change their role</Link>}
         {many && (
           <Fold title="See each one">
             <ul className="change-each">{[...rows].reverse().map((r) => <li key={r.id}>{r.item}<Lines e={r} /></li>)}</ul>
@@ -118,7 +120,7 @@ export default function ChangeLog() {
   return (
     <div className="stack">
       <section className="card stack-sm">
-        <p className="muted">Every change to checklists, tasks, start times, cleaning, the schedule, announcements, people and settings, with who made it. It fills in by itself, and nobody can edit or erase it. Only admins see it.</p>
+        <p className="muted">Every change to checklists, tasks, start times, cleaning, the schedule, announcements, people and settings, with who made it, and who made a new account. It fills in by itself, and nobody can edit or erase it. Only admins see it.</p>
         <div className="change-filters">
           <label className="field">
             <span>Who</span>

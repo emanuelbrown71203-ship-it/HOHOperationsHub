@@ -38,7 +38,7 @@ example the theme defaults to light because the owner prefers bright).
 | Team member | `team_member` | Shift view |
 | Director | `director` | Always sees lead scores, moves/deletes ratings, builds the schedule, writes Coaching Notes (`can_schedule()`) |
 | Admin | `is_admin` flag on any role | Setup, team accounts, who sees scores. Always at least one admin. |
-| New sign-up | `pending` | Waiting screen until an admin approves |
+| No access | `pending` | "No access yet" screen. New accounts start as Team Member (1.28.0) unless `app_settings.signup_role` = `pending` |
 
 The first account ever created becomes Director + Admin. **Admins can preview any role** (Account → View the app as…, `ViewAsCard` / `PreviewBanner` in
 `src/components/ViewAs.tsx`): `app.tsx` swaps the role in `profile` (`realProfile` keeps the real one), and
@@ -169,6 +169,8 @@ Kitchen tab has. Before adding a card or button, check it isn't already one tap 
 **Change log** (1.24.0, "so I know what has been changed in the app by others"): Setup → Change log, admins only. Database triggers (`private.log_change()`, `zz_change_log` / `zz_change_log_deleted`) write `change_log`; the app can't write, edit or erase it.
 **A new setup table needs both triggers**, its labels in `src/lib/changeLog.ts` and a place in `LOGGED` in `demo.ts`; a new setting needs a label there too. Repeated edits and drags within 5 minutes become one line; a deleted list keeps its tasks in `contents`.
 Account actions that go through the edge functions are noted with `note_account_change()`.
+**Nobody asks to be let in** (1.28.0, "that's kind of wonky for like everybody to have to request permission"): `handle_new_user()` gives a new account `app_settings.signup_role` (`team_member` default, or `pending`; Setup → Team accounts) and writes
+a `joined` line in the change log (action `joined`, area `profiles`). "Waiting for a role" (Home, Setup) only shows while the setting is `pending`; otherwise someone without access was put there on purpose. Never bring approval back as the default.
 **Boil Outs** (1.25.0, "how long each Henny has lasted … every AM shift has to start a boil out … if they don't do that number, give them the option to tell me why"): `/boil-outs`, section `boilout`, a row on the AM card on Home. Hennies are `fryers`, answers are `boil_outs`
 (one planned answer a day, extras allowed; the database refuses another Henny without a reason). Nothing stores the day count: `dayCount()` in `src/lib/useBoilOuts.ts` counts from the last boil out, or from `count_from` when it was set by hand later, so Undo needs nothing else.
 `pickFor()`: a Henny with set days (`every_weeks` from `next_on`; spicy ones start as every other Saturday, two of them on opposite Saturdays) goes first on its day and for a week after if missed; otherwise the one that has gone the longest. Always say why. Setup → Boil outs
@@ -244,7 +246,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0053). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0054). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

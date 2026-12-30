@@ -2,7 +2,7 @@ import type { SectionKey } from './sections';
 export type Role = 'pending' | 'team_member' | 'lead' | 'director' | 'kitchen';
 
 export const ROLE_LABELS: Record<Role, string> = {
-  pending: 'No access (pending)',
+  pending: 'No access',
   team_member: 'Team Member',
   lead: 'HOH Lead',
   director: 'Director',
@@ -588,7 +588,15 @@ export interface AppSettings {
   show_test_data: boolean;
   /** Who can open the app without signing in (Setup → Open without signing in). */
   guest_access: GuestAccess;
+  /** What someone who makes an account starts as (Setup → Team accounts). */
+  signup_role: SignupRole;
 }
+
+export type SignupRole = 'team_member' | 'pending';
+export const SIGNUP_ROLE_LABELS: Record<SignupRole, string> = {
+  team_member: 'They come right in as a Team Member',
+  pending: 'No access until I give them a role',
+};
 
 /** off: everyone signs in. link: people who use the store's team link come straight in. anyone: the plain address opens for anybody. */
 export type GuestAccess = 'off' | 'link' | 'anyone';
@@ -674,6 +682,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hidden_sections: ['cleaning'],
   show_test_data: true,
   guest_access: 'link',
+  signup_role: 'team_member',
 };
 
 const LEGACY_LOG_LABELS: Record<string, string> = {

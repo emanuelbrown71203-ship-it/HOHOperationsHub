@@ -15,13 +15,13 @@ export default function Pending() {
           <img src={iconUrl} alt="" width={52} height={52} />
           <div>
             <span className="auth-eyebrow">HOH Operations Hub</span>
-            <h1>Waiting for approval</h1>
+            <h1>No access yet</h1>
           </div>
         </div>
         <PasskeyNudge />
         <p>
-          Thanks{profile?.full_name ? `, ${profile.full_name}` : ''}! Your account{email && !isPlaceholderEmail(email) ? ` (${email})` : ''} has been created.
-          An admin needs to approve it in <strong>Setup → Team accounts</strong> before you can use the app.
+          Hi{profile?.full_name ? `, ${profile.full_name}` : ''}! Your account{email && !isPlaceholderEmail(email) ? ` (${email})` : ''} is saved, but it has no access right now.
+          An admin gives you a role in <strong>Setup → Team accounts</strong>, and then the app opens.
         </p>
         <button className="btn btn-primary btn-block" onClick={() => refreshProfile()}>
           Check again

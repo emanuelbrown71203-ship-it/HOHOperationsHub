@@ -18,7 +18,7 @@ const OPTIONS: Option[] = [
   { key: 'lead', role: 'lead', isAdmin: false, label: 'HOH Lead', hint: 'A lead on their own phone: their shifts, their score if leads can see scores.', needsLead: true },
   { key: 'team', role: 'team_member', isAdmin: false, label: 'Team member', hint: 'Someone on the team with their own account.' },
   { key: 'director', role: 'director', isAdmin: false, label: 'Director (not an admin)', hint: 'Lead scores, schedule and coaching, but no Setup.' },
-  { key: 'pending', role: 'pending', isAdmin: false, label: 'New sign-up', hint: 'The waiting screen before an admin approves them.' },
+  { key: 'pending', role: 'pending', isAdmin: false, label: 'No access', hint: 'What someone sees while they have no role.' },
 ];
 
 /** Account: look at the app the way another role sees it (admins only). */

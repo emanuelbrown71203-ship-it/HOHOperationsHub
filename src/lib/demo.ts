@@ -14,7 +14,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v14';
+const DB_KEY = 'hoh.demo.db.v15';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -81,7 +81,7 @@ function seed(): Db {
     { id: 'u-director', email: 'director@demo', full_name: 'Alex Rivera', role: 'director', is_admin: true, created_at: minutesAgo(60 * 24 * 40) },
     { id: 'u-member', email: 'member@demo', full_name: 'Sam Lee', role: 'team_member', is_admin: false, created_at: minutesAgo(60 * 24 * 10) },
     { id: 'u-lead', email: 'lead@demo', full_name: 'Jordan Ellis', role: 'lead', is_admin: false, created_at: minutesAgo(60 * 24 * 60) },
-    { id: 'u-new', email: 'new@demo', full_name: 'Riley Brooks', role: 'pending', is_admin: false, created_at: minutesAgo(90) },
+    { id: 'u-new', email: 'new@demo', full_name: 'Riley Brooks', role: 'team_member', is_admin: false, created_at: minutesAgo(90) },
   ];
 
   const leads: Row[] = ['Jordan', 'Taylor', 'Morgan', 'Avery'].map((name, i) => ({
@@ -331,8 +331,9 @@ function seed(): Db {
       [60 * 74, 'checklist_templates', 'deleted', 'Old night list', null, {}, ['8:30 PM Break down the line', '> Wipe the shelves', '> Empty the pans', 'Take out the trash']],
       [60 * 49, 'checklist_items', 'changed', 'Count opening waste', 'AM Opening', { due_time: { from: '06:00:00', to: '05:30:00' } }, null],
       [60 * 48, 'cleaning_tasks', 'added', 'Descale the steamer', null, { monthly: { from: null, to: true }, month_slot: { from: null, to: 12 } }, null],
+      [90, 'profiles', 'joined', 'Riley Brooks', null, { role: { from: null, to: 'team_member' } }, null],
     ] as [number, string, string, string | null, string | null, Row, string[] | null][]).map(([ago, area, action, item, place, changes, contents], i) => ({
-      id: i + 1, changed_at: minutesAgo(ago), actor_id: 'u-morgan', actor_name: 'Morgan Diaz', area, row_id: `old-${i}`, action, item, place, changes, contents,
+      id: i + 1, changed_at: minutesAgo(ago), ...(action === 'joined' ? { actor_id: 'u-new', actor_name: item! } : { actor_id: 'u-morgan', actor_name: 'Morgan Diaz' }), area, row_id: `old-${i}`, action, item, place, changes, contents,
     })),
   };
 }

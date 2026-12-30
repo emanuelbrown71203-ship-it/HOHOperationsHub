@@ -4,7 +4,7 @@ import { daysLabel, WEEKDAYS } from './days';
 import { sectionLabel, type SectionKey } from './sections';
 import { blockLabel } from './useCleaning';
 import { POINT_LABELS } from './usePoints';
-import { GUEST_ACCESS_LABELS, ROLE_LABELS, SCORES_VISIBILITY_LABELS, type AppSettings } from './types';
+import { GUEST_ACCESS_LABELS, ROLE_LABELS, SIGNUP_ROLE_LABELS, SCORES_VISIBILITY_LABELS, type AppSettings } from './types';
 
 /** One line of the change log, written by the database (migration 0051); the app can only read it. */
 export interface ChangeEntry {
@@ -55,7 +55,7 @@ const SETTINGS: Record<string, string> = {
   waste_item_photo_at_close: 'Photo with each item at close', waste_note: 'Notice on the Waste Log', closed_days: 'Days closed', show_rated_lead: 'Name the HOH Lead on the rating card', day_parts: 'Parts of the day', lead_expectations: 'Closing expectations',
   closing_page: 'Closing Lead page', closing_photos: 'Closing pictures', home_next_before: 'When Home shows the next shift', home_prev_after: 'How long Home keeps the last shift', cleaning_owner: 'Whose the cleaning is', cleaning_hub_name: 'Name of the closing lead’s cleaning',
   cleaning_start: 'Cleaning starts', cleaning_focus_start: 'Closing starts', cleaning_goal: 'Cleaning goal', cleaning_expectations: 'What’s expected of closing leads', cleaning_consequences: 'What happens when cleaning is missed', cleaning_split: 'How cleaning is split up',
-  cleaning_crew_photo: 'Picture of every finished cleaning task', waste_ask_back_end: 'Ask if waste is in the back end', point_values: 'Points', hidden_sections: 'Sections turned off', show_test_data: 'Test data', guest_access: 'Who can open the app without signing in',
+  cleaning_crew_photo: 'Picture of every finished cleaning task', waste_ask_back_end: 'Ask if waste is in the back end', point_values: 'Points', hidden_sections: 'Sections turned off', show_test_data: 'Test data', guest_access: 'Who can open the app without signing in', signup_role: 'When someone makes an account',
 };
 /** Names of the parts inside a bigger setting. */
 const PARTS: Record<string, string> = {
@@ -64,7 +64,7 @@ const PARTS: Record<string, string> = {
   handoff_missed: 'Handoff reminder', requests: 'Broken or needed', ratings: 'Shift rated',
 };
 const WORDS: Record<string, Record<string, string>> = {
-  scores_visibility: SCORES_VISIBILITY_LABELS, guest_access: GUEST_ACCESS_LABELS, role: ROLE_LABELS,
+  scores_visibility: SCORES_VISIBILITY_LABELS, guest_access: GUEST_ACCESS_LABELS, signup_role: SIGNUP_ROLE_LABELS, role: ROLE_LABELS,
   frequency: { daily: 'Every day it shows', weekly: 'Once a week' }, audience: { leads: 'Leads', team: 'The whole team' }, shift: { Any: 'Any shift' },
   kind: { chicken: 'Chicken', fry: 'Fry' }, opens: { cleaning: 'Cleaning', waste: 'Waste Log', handoff: 'Shift Handoff' }, opens_photos: { shared: 'Shared Table pictures', closing: 'Closing pictures' },
   repeat: { once: 'Once', close: 'Every time they close' }, cleaning_owner: { closing: 'The closing lead', shifts: 'Each task’s shift' }, cleaning_split: { day: 'By day', area: 'By area' },
@@ -138,6 +138,7 @@ export function changeLines(e: ChangeEntry, settings: AppSettings): ChangeLine[]
   if (e.action === 'added') {
     return NEW_FIELDS.filter((f) => ch[f] && !empty(ch[f].to) && ch[f].to !== false && !(f === 'month_slot' && !ch.monthly?.to)).map((f) => ({ label: FIELDS[f], text: say(f, ch[f].to, settings) }));
   }
+  if (e.action === 'joined') return [{ label: 'Starts as', text: say('role', ch.role?.to, settings) }];
   if (e.action === 'deleted') return e.area === 'shift_schedule' && ch.lead_id?.from ? [{ label: 'Was', text: String(ch.lead_id.from) }] : [];
   if (e.action !== 'changed') return [];
   return Object.entries(ch).flatMap(([f, v]) => diff(f, e.area === 'app_settings' ? SETTINGS[f] ?? f : FIELDS[f] ?? f, v.from, v.to, settings));
@@ -153,6 +154,7 @@ const VERBS: Record<string, [string, string]> = {
 /** "Added", "Deleted"… and how it's colored. A hidden task is gone for the team, so it reads "Removed". */
 export function verbOf(e: ChangeEntry): [string, string] {
   if (e.area === 'accounts') return ['Sign-in', 'pill-warn'];
+  if (e.action === 'joined') return ['New account', 'pill-ok'];
   if (e.action === 'hidden' && REMOVED.includes(e.area)) return ['Removed', 'pill-danger'];
   if (e.action === 'hidden' && e.area === 'announcements') return ['Took down', 'pill-warn'];
   if (e.area === 'position_files' && e.action === 'deleted') return ['Removed', 'pill-danger'];
@@ -169,6 +171,7 @@ export function headline(e: ChangeEntry): { what: string; where?: string } {
     const who = e.item ?? 'someone';
     return { what: { password: `Set a new password for ${who}`, passkeys: `Removed the passkeys of ${who}`, signin_code: `Made a sign-in code for ${who}`, team_link: 'Made a new team link; the old one stopped working' }[e.action] ?? 'Account' };
   }
+  if (e.action === 'joined') return { what: `${e.item ?? 'Someone'} made an account` };
   if (e.action === 'reordered') return { what: 'New order', where: e.place ?? ORDER[e.area] };
   if (e.area === 'shift_schedule') return { what: e.item ?? '', where: 'the HOH Lead Schedule' };
   const { noun } = areaOf(e.area);

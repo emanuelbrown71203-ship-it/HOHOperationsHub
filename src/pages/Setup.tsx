@@ -7,6 +7,8 @@ import type { PhotoPage, TaskPage, CleaningCrewMember, ClosingPage, ClosingPart,
 import {
   ROLE_LABELS,
   GUEST_ACCESS_LABELS,
+  SIGNUP_ROLE_LABELS,
+  type SignupRole,
   type GuestAccess,
   SCORES_VISIBILITY_LABELS,
   type ScoresVisibility,
@@ -77,7 +79,7 @@ export default function Setup() {
   const { settings, leads, closers } = useApp();
   const [params] = useSearchParams();
   const raw = params.get('tab') ?? '';
-  const pending = usePendingCount(true);
+  const pending = usePendingCount(settings.signup_role === 'pending');
   const changes = useNewChanges();
   const off = SECTIONS.filter((x) => (settings.hidden_sections ?? []).includes(x.key)).length;
   const testShown = settings.show_test_data !== false;
@@ -120,7 +122,7 @@ export default function Setup() {
           status: guest === 'off' ? { text: 'Off', tone: 'plain' } : guest === 'link' ? { text: 'Team link', tone: 'ok' } : { text: 'Anyone', tone: 'warn' },
         },
         {
-          key: 'team', label: 'Team accounts', hint: 'Approve sign-ups, set roles and admins, sign-in codes and passwords', icon: 'users',
+          key: 'team', label: 'Team accounts', hint: 'Everyone’s role, who is an admin, what new accounts can do, sign-in codes and passwords', icon: 'users',
           status: pending ? { text: `${pending} waiting`, tone: 'warn' } : undefined,
         },
         {
@@ -737,7 +739,7 @@ function ScoresVisibilityEditor() {
   const options: [ScoresVisibility, string][] = [
     ['directors', 'Only admins and directors can see ratings and HOH Lead scores.'],
     ['managers', 'Admins, directors and HOH Leads (accounts with the HOH Lead role) can see them.'],
-    ['everyone', 'Everyone with an approved account can see them, including the shared kitchen device.'],
+    ['everyone', 'Everyone with an account can see them, including the shared kitchen device.'],
   ];
   return (
     <section className="card">
@@ -3145,7 +3147,7 @@ function OpenAccessEditor() {
   }
 
   const options: [GuestAccess, string][] = [
-    ['link', 'Best for a button in another app. Anyone who taps your team link comes straight in. The app’s plain address still asks for a sign-in, so strangers can’t wander in.'],
+    ['link', 'Best for a button in another app. Anyone who taps your team link comes straight in. The app’s plain address still asks for a sign-in, so nobody sees the store without the link or an account.'],
     ['anyone', 'No link needed: the plain address opens for anybody who finds it, including people outside the store.'],
     ['off', 'Like before: everyone signs in with their own account.'],
   ];
@@ -3210,11 +3212,11 @@ function OpenAccessEditor() {
 }
 
 function TeamEditor() {
-  const { toast, profile: me, refreshProfile } = useApp();
+  const { toast, profile: me, refreshProfile, settings } = useApp();
   const [people, setPeople] = useState<Profile[]>([]);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('profiles').select('*').order('created_at');
+    const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false }); // newest first: that's who may need another role
     if (error) toast(errorMessage(error), 'error');
     // The built-in no-sign-in account isn't a person: it is managed on its own page (Setup → Open without signing in).
     const list = ((data as Profile[]) ?? []).filter((p) => !p.is_guest);
@@ -3234,7 +3236,15 @@ function TeamEditor() {
     load();
   }
 
-  const pending = people.filter((p) => p.role === 'pending').length;
+  const newAs: SignupRole = settings.signup_role;
+  const pending = newAs === 'pending' ? people.filter((p) => p.role === 'pending').length : 0;
+  async function chooseNewAs(next: SignupRole, undoing = false) {
+    if (next === newAs && !undoing) return;
+    const { error } = await supabase.from('app_settings').update({ signup_role: next, updated_at: new Date().toISOString() }).eq('id', 1);
+    if (error) return toast(errorMessage(error), 'error');
+    if (undoing) return toast('Changed back');
+    toast(next === 'team_member' ? 'New accounts come right in as a Team Member' : 'New accounts wait until you give them a role', 'ok', { undo: () => chooseNewAs(newAs, true) });
+  }
   const [settingPassword, setSettingPassword] = useState<Profile | null>(null);
   const [coding, setCoding] = useState<Profile | null>(null);
   const confirm = useConfirm();
@@ -3274,7 +3284,7 @@ function TeamEditor() {
 
   function setRole(p: Profile, role: Role) {
     const name = p.full_name || 'User';
-    // A shared device or someone waiting for approval can't configure the app.
+    // A shared device or someone without access can't configure the app.
     const dropAdmin = p.is_admin && (role === 'pending' || role === 'kitchen');
     if (dropAdmin && admins <= 1) return toast('There must be at least one admin. Make someone else an admin first.', 'error');
     update(p, dropAdmin ? { role, is_admin: false } : { role }, `${name} is now ${ROLE_LABELS[role]}${dropAdmin ? ' (admin switched off)' : ''}`);
@@ -3306,15 +3316,34 @@ function TeamEditor() {
     loadMethods();
   }
 
+  const newOptions: [SignupRole, string][] = [
+    ['team_member', 'Nobody has to ask. The change log says who joined, and you change their role below whenever you want. Anyone who finds the app’s address can make an account, so look at the change log now and then.'],
+    ['pending', 'They see a “No access yet” screen, and Needs attention on your Home says someone is waiting.'],
+  ];
+
   return (
+    <div className="stack">
+    <section className="card">
+      <SectionIntro title="When someone makes an account">
+        Everyone who joins is in <Link to="/setup?tab=log">Setup → Change log</Link>, either way.
+      </SectionIntro>
+      <div className="radio-list" role="radiogroup" aria-label="When someone makes an account">
+        {newOptions.map(([value, hint]) => (
+          <button key={value} role="radio" aria-checked={newAs === value} className={`radio-option ${newAs === value ? 'on' : ''}`} onClick={() => chooseNewAs(value)}>
+            <span className="radio-dot" aria-hidden="true" />
+            <span><strong>{SIGNUP_ROLE_LABELS[value]}</strong><small>{hint}</small></span>
+          </button>
+        ))}
+      </div>
+    </section>
     <section className="card">
       <SectionIntro title="Everyone with a sign-in">
-        New sign-ups wait here until you give them a role. Use "Shared Kitchen Device" for the store tablet's login. Set someone to "No access" to remove their access.
+        Use "Shared Kitchen Device" for the store tablet's login. Set someone to "No access" to remove their access.
         Switch on <strong>Admin</strong> for the people who should configure the app; a role alone (even Director) doesn't open Setup.
         Everyone signs in with a passkey. For a new or replaced phone or tablet, give the person a one-time sign-in code.
         People who open the app without signing in don’t have an account here: see <Link to="/setup?tab=open">Setup → Open without signing in</Link>.
       </SectionIntro>
-      {pending > 0 && <div className="banner banner-warn"><Icon name="alert" /> {pending} {pending === 1 ? 'person is' : 'people are'} waiting for approval.</div>}
+      {pending > 0 && <div className="banner banner-warn"><Icon name="alert" /> {pending} {pending === 1 ? 'person is' : 'people are'} waiting for a role.</div>}
       <ul className="edit-list">
         {people.map((p) => (
           <li key={p.id} className={p.role === 'pending' ? 'highlight' : ''}>
@@ -3382,6 +3411,7 @@ function TeamEditor() {
       {settingPassword && <SetPasswordModal person={settingPassword} onClose={() => setSettingPassword(null)} />}
       {coding && <SignInCodeModal person={coding} onClose={() => setCoding(null)} />}
     </section>
+    </div>
   );
 }
 
