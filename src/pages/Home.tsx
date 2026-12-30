@@ -4,8 +4,8 @@ import { useApp } from '../lib/app';
 import { usePendingPeople } from '../lib/usePendingCount';
 import { useAttentionCleared } from '../lib/useAttention';
 import { startOf, useChecklists } from '../lib/useChecklists';
-import { addDays, formatClock, formatDay, formatTime, minutesOf, timeAgo } from '../lib/dates';
-import { daysLabel } from '../lib/days';
+import { addDays, formatClock, formatDay, formatTime, localDate, minutesOf, timeAgo } from '../lib/dates';
+import { dayOf, daysLabel } from '../lib/days';
 import { shiftTone } from '../lib/tone';
 import { ClosedToday } from '../components/ClosedToday';
 import { isClosed, nextShift, openDay, previousShift, shiftName, shiftWhen } from '../lib/handoff';
@@ -25,12 +25,12 @@ import { useExpectations } from '../lib/useExpectations';
 import { closingLists } from '../lib/closing';
 import { pictures, spotsDone, useNightPhotos, useSharedCount } from '../lib/useNightPhotos';
 import { useNightWastePhotos } from '../lib/useNightWastePhotos';
-import { boilLine, boilShift, hennyName, useBoilOuts, whyThis } from '../lib/useBoilOuts';
+import { boilLine, boilShift, hennyName, isAnswer, useBoilOuts, whyThis } from '../lib/useBoilOuts';
 import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
 import { RequestCard, useKitchenRequests } from './Notes';
 import { NoteCard as CoachNoteCard, followUpDue, useCoachingNotes } from './Coaching';
-import type { ClosingPart, KitchenRequest } from '../lib/types';
+import type { BoilOut, ClosingPart, KitchenRequest } from '../lib/types';
 import { useHandoffs } from './Handoff';
 
 type HomeView = 'overview' | 'shift';
@@ -240,16 +240,19 @@ function ShiftView() {
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
       });
     }
-    if (s === boilShift(settings, shiftNames) && (boil.answer || boil.pick)) {
-      reqs.push({
-        at: settings.boil_outs.start_by ?? 'w',
-        key: 'boil',
-        done: !!boil.answer,
-        icon: 'flame',
-        title: boil.pick && !boil.answer ? `Boil out ${hennyName(boil.pick.fryer)}` : 'Boil out',
-        sub: boil.answer ? boilLine(boil.answer) : `${settings.boil_outs.start_by ? `Start by ${formatClock(settings.boil_outs.start_by)} · ` : ''}${whyThis(boil.pick!, today)}`,
-        to: '/boil-outs',
-      });
+    if (s === boilShift(settings, shiftNames)) {
+      for (const { kind, answer, pick } of boil.todays) {
+        const by = settings.boil_outs.start_by;
+        reqs.push({
+          at: by ?? 'w',
+          key: `boil-${kind}`,
+          done: !!answer,
+          icon: 'flame',
+          title: pick && !answer ? `Boil out ${hennyName(pick.fryer)}` : kind === 'fry' ? 'Fry Henny boil out' : 'Boil out',
+          sub: answer ? boilLine(answer) : `${by ? `Start by ${formatClock(by)} · ` : ''}${whyThis(pick!, today, settings)}`,
+          to: '/boil-outs',
+        });
+      }
     }
     if (jobs.total && !onClosing) {
       const late = jobs.daily.filter((i) => i.status === 'overdue').length;
@@ -571,11 +574,16 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   // Boil outs: another one than planned (or none), and days nobody answered, over the last week.
   if (boil.fryers.length && !offForTeam('boilout')) {
     const week = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter((d) => !isClosed(d, settings.closed_days));
-    const swaps = fresh('boil', boil.logs.filter((l) => l.planned && week.includes(l.work_date) && l.assigned_name && l.assigned_name !== l.fryer_name), (l) => l.id);
+    const swaps = fresh('boil', boil.logs.filter((l) => isAnswer(l) && week.includes(l.work_date) && l.assigned_name && l.assigned_name !== l.fryer_name), (l) => l.id);
     if (swaps.list.length) items.push({ ids: swaps.ids, key: 'boil', level: 'warn', icon: 'flame', title: `${swaps.list.length} boil out${swaps.list.length === 1 ? '' : 's'} not done as planned`, sub: swaps.list.slice(0, 2).map((l) => `${formatDay(l.work_date).split(',')[0]}: ${boilLine(l)}`).join(' · '), to: '/boil-outs' });
     const since = boil.logs.length ? boil.logs[boil.logs.length - 1].work_date : today; // only once the team has started using it
-    const none = fresh('boilmiss', week.filter((d) => d < today && d > since && !boil.logs.some((l) => l.work_date === d)), (d) => d);
+    const isFry = (l: BoilOut) => l.for_fry || boil.fryers.some((f) => f.id === l.fryer_id && f.kind === 'fry');
+    const chicken = boil.fryers.some((f) => f.kind === 'chicken');
+    const none = fresh('boilmiss', week.filter((d) => chicken && d < today && d > since && !boil.logs.some((l) => l.work_date === d && !isFry(l))), (d) => d);
     if (none.list.length) items.push({ ids: none.ids, key: 'boilmiss', level: 'warn', icon: 'flame', title: `${none.list.length} day${none.list.length === 1 ? '' : 's'} with no boil out this week`, sub: none.list.map((d) => formatDay(d).split(',')[0]).join(', '), to: '/boil-outs' });
+    // A fry Henny only counts as missed on a fry day it was already on the list for.
+    const fry = fresh('frymiss', week.filter((d) => d < today && settings.boil_outs.fry_days.includes(dayOf(d)) && boil.fryers.some((f) => f.kind === 'fry' && !f.out_of_service && localDate(new Date(f.created_at)) < d) && !boil.logs.some((l) => l.work_date === d && isFry(l))), (d) => d);
+    if (fry.list.length) items.push({ ids: fry.ids, key: 'frymiss', level: 'warn', icon: 'flame', title: 'No fry Henny was boiled out', sub: `${fry.list.map(formatDay).join(', ')}. It’s first in line on the next fry Henny day`, to: '/boil-outs' });
   }
   const { list: overdueJobs, ids: overdueIds } = fresh('cleaning', offForTeam('cleaning') && offForTeam('closing') ? [] : cleaning.filter((i) => i.status === 'overdue'), (i) => `${i.task.id}|${i.dueOn}`);
   if (overdueJobs.length) {

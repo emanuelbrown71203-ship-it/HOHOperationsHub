@@ -448,10 +448,14 @@ export interface PositionFile {
   created_at: string;
 }
 
+export type HennyKind = 'chicken' | 'fry';
+
 /** A Henny (pressure fryer) in the boil out rotation. */
 export interface Fryer {
   id: string;
   name: string;
+  /** Chicken (spicy or not) and fry Hennies each have their own rotation. */
+  kind: HennyKind;
   spicy: boolean;
   count_from: string;
   count_set_at: string;
@@ -461,14 +465,17 @@ export interface Fryer {
   out_of_service: boolean;
   active: boolean;
   sort_order: number;
+  created_at: string;
 }
 
 export interface BoilOut {
   id: string;
   work_date: string;
   shift: string;
-  /** The answer to that day's boil out; false = an extra one. */
+  /** The answer to that day's chicken boil out. Neither this nor for_fry = an extra one. */
   planned: boolean;
+  /** The answer to that day's fry Henny boil out. */
+  for_fry: boolean;
   assigned_id: string | null;
   assigned_name: string | null;
   /** Empty = none was boiled out that day. */
@@ -493,6 +500,10 @@ export interface BoilOutSettings {
   count_closed: boolean;
   how: string;
   reasons: string[];
+  /** The weekdays fry Hennies are boiled out on (0 = Sunday). */
+  fry_days: number[];
+  chicken_oil: string;
+  fry_oil: string;
 }
 
 export interface ShiftDef {
@@ -614,7 +625,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     Prepped: 'Is the food for the next rush ready, wrapped, labeled and dated?',
     Organized: 'Is everything back in its place, with nothing left out or in the way?',
   },
-  boil_outs: { shift: null, start_by: null, start_at: 0, count_closed: true, how: '', reasons: ['Another Henny’s oil was burnt', 'That Henny is down', 'Not enough time', 'Not enough people'] },
+  boil_outs: { shift: null, start_by: null, start_at: 0, count_closed: true, how: '', reasons: ['Another Henny’s oil was burnt', 'That Henny is down', 'Not enough time', 'Not enough people'], fry_days: [6], chicken_oil: 'Refined peanut oil', fry_oil: 'Canola oil' },
   fryer_filter_hours: 24,
   fryer_oil_days: 7,
   notifications_enabled: false,

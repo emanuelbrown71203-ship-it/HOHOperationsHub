@@ -60,9 +60,9 @@ export default function Kitchen() {
             <span className="kpi-icon"><Icon name="flame" size={22} /></span>
             <span className="grow">
               <strong>Boil Outs</strong>
-              <small>{boil.answer ? boilLine(boil.answer) : boil.pick && !closedToday ? `Today: ${hennyName(boil.pick.fryer)}, on day ${boil.pick.days}` : 'Which Henny is next, and the day each one is on'}</small>
+              <small>{!closedToday && boil.todays.length ? boil.todays.map((t) => (t.answer ? boilLine(t.answer) : `Today: ${hennyName(t.pick!.fryer)}, on day ${t.pick!.days}`)).join(' · ') : 'Which Henny is next, and the day each one is on'}</small>
             </span>
-            {!closedToday && (boil.answer || boil.pick) && <span className={`hub-status ${boil.answer ? 'ok' : ''}`}>{boil.answer ? 'Answered' : 'Not yet'}</span>}
+            {!closedToday && boil.todays.length > 0 && <span className={`hub-status ${boil.todays.every((t) => t.answer) ? 'ok' : ''}`}>{boil.todays.every((t) => t.answer) ? 'Answered' : 'Not yet'}</span>}
           </Link>
         )}
         {showIssues && (

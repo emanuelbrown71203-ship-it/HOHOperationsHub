@@ -1991,9 +1991,12 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .boil-next li span { min-width: 96px; color: var(--muted); }
 .boil-next li:first-child, .boil-past li:first-child { border-top: 0; }
 .boil-past li { padding: 10px 0; border-top: 1px solid var(--line); }
+.boil-kind { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 16px 0 0; font-size: 1.05rem; }
+.boil-kind small { font-weight: 500; }
+.boil-line select { width: auto; }
 .boil-add { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .boil-add .field { margin: 0; min-width: 0; }
-@media (min-width: 720px) { .boil-add { grid-template-columns: 2fr 1fr auto auto; } }
+@media (min-width: 720px) { .boil-add { grid-template-columns: 1.4fr 1fr 1.3fr auto; } }
 .edit-list.boil-edit > li { flex-wrap: wrap; align-items: flex-start; }
 .boil-opts { flex-basis: 100%; display: grid; gap: 10px; padding-left: 44px; }
 .boil-opts .field { margin: 0; }

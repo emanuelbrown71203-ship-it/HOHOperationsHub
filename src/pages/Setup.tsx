@@ -26,7 +26,7 @@ import {
   type WasteItem,
 } from '../lib/types';
 import { closingLeadLists, closingLists } from '../lib/closing';
-import { boilShift, countFrom, dayCount, everyWeeks, hennyName, nextSetDay, useBoilOuts } from '../lib/useBoilOuts';
+import { KINDS, boilShift, countFrom, dayCount, everyWeeks, fryDates, fryDays, hennyName, nextSetDay, useBoilOuts } from '../lib/useBoilOuts';
 import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, openDay, orOpenDay, slotIn, taskDay } from '../lib/handoff';
 import DragHandle, { moveRow } from '../components/DragHandle';
 import Icon, { type IconName } from '../components/Icon';
@@ -133,7 +133,7 @@ export default function Setup() {
         { key: 'checklists', label: 'Checklists', hint: 'The HOH Lead’s AM and PM lists: tasks, subtasks, start times, how-to notes, photo tasks', icon: 'check' },
         { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, when it starts, and its photo', icon: 'file' },
         { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, which day of the month each monthly task is on, and how many photos each one needs', icon: 'broom' },
-        { key: 'boilouts', label: 'Boil outs', hint: 'Your Hennies, the day each one is on, which ones go on set days like every other Saturday, and the reasons to pick from', icon: 'flame' },
+        { key: 'boilouts', label: 'Boil outs', hint: 'Your chicken and fry Hennies, the day each one is on, which ones go on set days like every other Saturday, and the reasons to pick from', icon: 'flame' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
     },
@@ -2602,6 +2602,9 @@ function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean
 }
 
 /** The Hennies: the day each one is on, set days, and what the AM shift picks from when it did another one. */
+const HENNY_TYPES: [string, string][] = [['chicken', 'Chicken'], ['spicy', 'Spicy chicken'], ['fry', 'Fry']];
+const hennyType = (f: Pick<Fryer, 'kind' | 'spicy'>) => (f.kind === 'fry' ? 'fry' : f.spicy ? 'spicy' : 'chicken');
+
 function BoilOutsEditor() {
   const { today, settings, shiftNames, toast } = useApp();
   const { rows: all, run, load } = useTable<Fryer>('fryers');
@@ -2609,10 +2612,14 @@ function BoilOutsEditor() {
   const save = useSaveSettings();
   const b = settings.boil_outs;
   const put = (change: Partial<BoilOutSettings>, message?: string) => save({ boil_outs: { ...b, ...change } }, message);
-  const rows = all.filter((f) => f.active);
+  const active = all.filter((f) => f.active);
+  const rows = KINDS.flatMap((k) => active.filter((f) => f.kind === k)); // the fry ones after the chicken ones, like on the page
+  const fryOn = fryDates(active, logs, today, settings, logs.some((l) => l.work_date === today && l.for_fry));
   const [name, setName] = useState('');
   const [day, setDay] = useState('');
-  const [spicy, setSpicy] = useState(false);
+  const [type, setType] = useState('chicken');
+  const spicy = type === 'spicy';
+  const kind = type === 'fry' ? 'fry' as const : 'chicken' as const;
   const patch = (f: Fryer, change: Partial<Fryer>, message?: string) => run(supabase.from('fryers').update(change).eq('id', f.id), message);
 
   /** Every other Saturday, on the Saturday the other ones don't have. */
@@ -2627,9 +2634,14 @@ function BoilOutsEditor() {
     const n = Math.round(Number(day || 0));
     if (!name.trim()) return;
     if (!Number.isFinite(n) || n < 0 || n > 999) return toast('The day has to be a number, like 6', 'error');
-    if (rows.some((f) => f.name.trim().toLowerCase() === name.trim().toLowerCase() && f.spicy === spicy)) return toast(`${hennyName({ name, spicy })} is already on the list`, 'error');
-    const row = { name: name.trim(), spicy, count_from: countFrom(n, today, settings), sort_order: nextOrder(all), ...(spicy ? { every_weeks: 2, next_on: openSaturday() } : {}) };
+    if (rows.some((f) => f.name.trim().toLowerCase() === name.trim().toLowerCase() && hennyType(f) === type)) return toast(`${hennyName({ name, spicy, kind })} is already on the list`, 'error');
+    const row = { name: name.trim(), kind, spicy, count_from: countFrom(n, today, settings), sort_order: nextOrder(all), ...(spicy ? { every_weeks: 2, next_on: openSaturday() } : {}) };
     if (await run(supabase.from('fryers').insert(row), `Added ${hennyName(row)} on day ${n}`)) { setName(''); setDay(''); }
+  }
+  function changeType(f: Fryer, t: string) {
+    const change: Partial<Fryer> = t === 'fry' ? { kind: 'fry', spicy: false, every_weeks: null, next_on: null }
+      : t === 'spicy' ? { kind: 'chicken', spicy: true, ...(f.every_weeks ? {} : { every_weeks: 2, next_on: openSaturday(f.id) }) } : { kind: 'chicken', spicy: false };
+    patch(f, change, `Now it’s ${hennyName({ ...f, ...change })}`);
   }
   async function remove(f: Fryer) {
     if (!(await run(supabase.from('fryers').update({ active: false }).eq('id', f.id)))) return;
@@ -2639,11 +2651,11 @@ function BoilOutsEditor() {
   return (
     <div className="stack">
       <section className="card stack-sm">
-        <SectionIntro title="Your Hennies">Type each one’s number and the day it’s on right now. From then on the day goes up by itself, and a boil out starts it over. If the app and the Henny ever disagree, change the day here.</SectionIntro>
+        <SectionIntro title="Your Hennies">Add your chicken Hennies and your fry Hennies: the number, and the day it’s on right now. From then on the day goes up by itself, and a boil out starts it over. If the app and the Henny ever disagree, change the day here.</SectionIntro>
         <form className="boil-add" onSubmit={add}>
           <label className="field"><span>Number or name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="4" /></label>
           <label className="field"><span>Day it’s on</span><input type="number" inputMode="numeric" min={0} max={999} value={day} onChange={(e) => setDay(e.target.value)} placeholder="0" /></label>
-          <Switch on={spicy} onChange={setSpicy}>Spicy</Switch>
+          <label className="field"><span>Type</span><select value={type} onChange={(e) => setType(e.target.value)}>{HENNY_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <button className="btn btn-primary" disabled={!name.trim()}><Icon name="plus" size={18} /> Add</button>
         </form>
         <ul className="edit-list boil-edit">
@@ -2657,16 +2669,16 @@ function BoilOutsEditor() {
                 <div className="boil-opts">
                   <div className="boil-line"><strong>{hennyName(f)}</strong> is on day <PointInput label={`Day ${hennyName(f)} is on`} unit="" max={999} value={dayCount(f, logs, today, settings)} onSave={(n) => patch(f, { count_from: countFrom(n, today, settings), count_set_at: new Date().toISOString() }, `${hennyName(f)} is on day ${n}`)} /></div>
                   <div className="boil-line">
-                    <Switch on={f.spicy} onChange={(v) => patch(f, v && !f.every_weeks ? { spicy: v, every_weeks: 2, next_on: openSaturday(f.id) } : { spicy: v }, 'Saved')}>Spicy</Switch>
+                    <select value={hennyType(f)} onChange={(e) => changeType(f, e.target.value)} aria-label={`What ${hennyName(f)} is for`}>{HENNY_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                     <Switch on={f.out_of_service} onChange={(v) => patch(f, { out_of_service: v }, v ? `${hennyName(f)} is skipped until you turn this off` : `${hennyName(f)} is back in the rotation`)}>Out of service</Switch>
                   </div>
-                  <label className="field">
+                  {f.kind === 'fry' ? <small className="muted">Boiled out on {fryDays(settings)}, whichever fry Henny has gone the longest.{fryOn.has(f.id) ? ` Next: ${formatDay(fryOn.get(f.id)!)}.` : ''}</small> : <label className="field">
                     <span>When it’s boiled out</span>
                     <select value={f.every_weeks ?? ''} onChange={(e) => { const w = Number(e.target.value) || null; patch(f, { every_weeks: w, next_on: w ? f.next_on ?? openSaturday(f.id) : null }, 'Saved'); }}>
                       <option value="">When it’s gone the longest</option>
                       {[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>{w === 1 ? 'Every week, on a set day' : w === 2 ? 'Every other week, on a set day' : `Every ${w} weeks, on a set day`}</option>)}
                     </select>
-                  </label>
+                  </label>}
                   {f.every_weeks && set && (
                     <label className="field">
                       <span>Next one on</span>
@@ -2697,6 +2709,12 @@ function BoilOutsEditor() {
         <label className="field"><span>Start by (optional)</span><TimeBox value={b.start_by ?? ''} label="Start the boil out by" onSave={(v) => put({ start_by: v || null }, 'Saved')} /></label>
         <Segmented label="Right after a boil out it’s on" value={String(b.start_at) as '0' | '1'} options={[['0', 'Day 0'], ['1', 'Day 1']]} onChange={(v) => put({ start_at: Number(v) as 0 | 1 }, 'Saved')} />
         {settings.closed_days.length > 0 && <Switch on={b.count_closed} onChange={(v) => put({ count_closed: v }, 'Saved')}>The days you’re closed count too</Switch>}
+        <div className="field">
+          <span>Fry Hennies are boiled out on</span>
+          <DayPicker label="Days for fry Hennies" value={b.fry_days} onChange={(d) => (d.length ? put({ fry_days: d }, 'Saved') : toast('Keep at least one day', 'error'))} />
+        </div>
+        <SettingText rows={1} label="Oil in the chicken Hennies" value={b.chicken_oil} onSave={(chicken_oil) => put({ chicken_oil }, 'Saved')} />
+        <SettingText rows={1} label="Oil in the fry Hennies" value={b.fry_oil} onSave={(fry_oil) => put({ fry_oil }, 'Saved')} />
         <SettingText label="How to do it (optional, shows on the page)" value={b.how} onSave={(how) => put({ how }, 'Saved')} />
       </section>
     </div>

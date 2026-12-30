@@ -47,7 +47,7 @@ const FIELDS: Record<string, string> = {
   due_time: 'Start by', start_time: 'Start time', days: 'Days', shift: 'Shift', part: 'Part of the day', frequency: 'How often', requires_photo: 'Needs a photo', photo_count: 'How many photos',
   opens: 'Button', opens_photos: 'Button', parent_id: 'Under', active: 'Shown', closing: 'Closing position', area: 'Area', every_days: 'How often', checklist_ids: 'Also on', crew_id: 'Whose', time_block: 'Hours',
   monthly: 'Once a month', month_slot: 'Day of the month', month_slots: 'Day for one month', lead_id: 'Person', profile_id: 'Linked account', role: 'Role', is_admin: 'Admin', audience: 'Who sees it', version: 'Asked everyone again',
-  default_unit: 'Unit', spicy: 'Spicy', count_from: 'Its days count from', every_weeks: 'Set day', next_on: 'Next one on', out_of_service: 'Out of service',
+  default_unit: 'Unit', kind: 'Type', spicy: 'Spicy', count_from: 'Its days count from', every_weeks: 'Set day', next_on: 'Next one on', out_of_service: 'Out of service',
 };
 const SETTINGS: Record<string, string> = {
   store_name: 'Store name', boil_outs: 'Boil outs', made_by: '“Made by” tag', shifts: 'Shift times', waste_reasons: 'Waste reasons', waste_units: 'Waste units', scores_visibility: 'Who can see lead scores', rating_categories: 'What gets rated',
@@ -60,13 +60,13 @@ const SETTINGS: Record<string, string> = {
 /** Names of the parts inside a bigger setting. */
 const PARTS: Record<string, string> = {
   prep: 'start prepping', start: 'starts', name: 'name', title: 'heading', body: 'words', show: 'Shown', repeat: 'How often it asks', version: 'Asked everyone again', list_id: 'Checklist', hide: 'Left off the page', on: 'Asked for', spots: 'Pictures',
-  start_by: 'Start by', start_at: 'Right after a boil out it’s on day', count_closed: 'Closed days count', how: 'How to do it', reasons: 'Reasons', shift: 'Shift',
+  start_by: 'Start by', start_at: 'Right after a boil out it’s on day', count_closed: 'Closed days count', how: 'How to do it', reasons: 'Reasons', fry_days: 'Fry Henny days', chicken_oil: 'Chicken Henny oil', fry_oil: 'Fry Henny oil', shift: 'Shift',
   handoff_missed: 'Handoff reminder', requests: 'Broken or needed', ratings: 'Shift rated',
 };
 const WORDS: Record<string, Record<string, string>> = {
   scores_visibility: SCORES_VISIBILITY_LABELS, guest_access: GUEST_ACCESS_LABELS, role: ROLE_LABELS,
   frequency: { daily: 'Every day it shows', weekly: 'Once a week' }, audience: { leads: 'Leads', team: 'The whole team' }, shift: { Any: 'Any shift' },
-  opens: { cleaning: 'Cleaning', waste: 'Waste Log', handoff: 'Shift Handoff' }, opens_photos: { shared: 'Shared Table pictures', closing: 'Closing pictures' },
+  kind: { chicken: 'Chicken', fry: 'Fry' }, opens: { cleaning: 'Cleaning', waste: 'Waste Log', handoff: 'Shift Handoff' }, opens_photos: { shared: 'Shared Table pictures', closing: 'Closing pictures' },
   repeat: { once: 'Once', close: 'Every time they close' }, cleaning_owner: { closing: 'The closing lead', shifts: 'Each task’s shift' }, cleaning_split: { day: 'By day', area: 'By area' },
   hide: { expectations: 'Closing expectations', lists: 'Other closing checklists', shared: 'Shared Table pictures', waste: 'Waste Log', handoff: 'Shift Handoff', crew: 'Closing leads', positions: 'Closing position checklists' },
 };
@@ -82,7 +82,7 @@ function say(field: string, v: unknown, settings: AppSettings): string {
   if (empty(v)) return field === 'crew_id' ? 'nobody' : 'none';
   if (field === 'count_from' || field === 'next_on') return formatDay(String(v));
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (field === 'closed_days') return (v as number[]).map((d) => WEEKDAYS[d]).join(', ');
+  if (field === 'closed_days' || field === 'fry_days') return (v as number[]).map((d) => WEEKDAYS[d]).join(', ');
   if (field === 'hidden_sections') return (v as SectionKey[]).map(sectionLabel).join(', ');
   if (field === 'part') return settings.day_parts.find((p) => p.key === v)?.name ?? String(v);
   if (field === 'every_days') return Number(v) === 1 ? 'every day' : `every ${v} days`;
@@ -131,7 +131,7 @@ function diff(field: string, label: string, from: unknown, to: unknown, s: AppSe
 }
 
 /** Details worth showing about something new: only what was filled in. */
-const NEW_FIELDS = ['spicy', 'count_from', 'every_weeks', 'next_on', 'parent_id', 'due_time', 'start_time', 'days', 'shift', 'part', 'lead_id', 'monthly', 'month_slot', 'area', 'details', 'instructions', 'body'];
+const NEW_FIELDS = ['kind', 'spicy', 'count_from', 'every_weeks', 'next_on', 'parent_id', 'due_time', 'start_time', 'days', 'shift', 'part', 'lead_id', 'monthly', 'month_slot', 'area', 'details', 'instructions', 'body'];
 
 export function changeLines(e: ChangeEntry, settings: AppSettings): ChangeLine[] {
   const ch = e.changes ?? {};

@@ -303,6 +303,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const { data } = await supabase.from('app_settings').select('*').eq('id', 1).maybeSingle();
     if (!data) return;
     const next = { ...DEFAULT_SETTINGS, ...(data as Partial<AppSettings>) };
+    next.boil_outs = { ...DEFAULT_SETTINGS.boil_outs, ...next.boil_outs }; // saved before a newer part of it existed
     setSettings(next);
     // Showing or hiding the test data changes what every screen is allowed to read, so they all reload.
     const shown = next.show_test_data !== false;

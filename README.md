@@ -48,7 +48,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Coaching Notes** (directors and admins): notes on each HOH Lead (coaching or praise), follow-up dates that show up under Needs attention, and an option to share a note with that lead. Shown on the lead's score page and in the Monthly Report.
 - **Photo tasks**: any checklist task can require a photo to check it off.
 - **Start-by times and how-to notes**: a checklist task can have a time to start by and a short note. Tasks with the same time are grouped under it, and the heading says when it's time to start. Nothing is called late: the app logs who checked it off and at what time. In Setup, tap **Time & note** on a task, or paste lines that start with a time ("7:00 PM Clean 1st Grill").
-- **Boil Outs**: which Henny to boil out today and why, how many days each one has been going (it goes up by itself), what's coming up, and past boil outs. The AM shift taps when it's done, or picks another one and says why. Spicy Hennies go on set days, like every other Saturday. Set up in Setup → Boil outs.
+- **Boil Outs**: which Henny to boil out today and why, how many days each one has been going (it goes up by itself), what's coming up, and past boil outs. The AM shift taps when it's done, or picks another one and says why. Spicy Hennies go on set days, like every other Saturday. Fry Hennies have their own rotation, on Saturdays. Set up in Setup → Boil outs.
 - **Change log** (admins, Setup → Change log): who changed what and when: lists, tasks, start times, cleaning, schedule, people and settings, with what a deleted list had on it.
 - **Equipment & Supplies**: a message board, not an equipment tracker. Post "something's broken" or "we need something" (oven mitts, a scraper); it stays up until someone marks it fixed or got it.
 - **Phone notifications**: when an admin turns them on (Setup → Phone notifications), each kind has its own switch: a reminder if a handoff isn't submitted 30 minutes after the shift ends, broken/needed posts (to directors and admins), and a lead's shift being rated. (There is no "schedule sent" or "shift reminder" notification; the owner had them removed.) A lead needs their own account linked to their name (Setup → HOH Leads) and to turn notifications on in Account; on an iPhone the app must first be added to the Home Screen.
@@ -165,6 +165,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0050_what_each_rating_means.sql`: a description under each thing that gets rated
 - `0051_change_log.sql`: a record of every change to lists, people and settings
 - `0052_boil_outs.sql`: the Hennies and the boil out rotation
+- `0053_fry_hennies.sql`: fry Hennies with their own Saturday rotation
 - `0049_monthly_day_for_one_month.sql`: a monthly cleaning task can be on another day in one month only
 - `0048_todays_weekly_cleaning.sql`: “Today's weekly cleaning” in the store's own lists
 - `0047_clear_attention_and_home_shift_times.sql`: what each person cleared from Needs attention, and when Home changes from one shift to the next

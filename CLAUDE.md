@@ -172,6 +172,8 @@ Account actions that go through the edge functions are noted with `note_account_
 (one planned answer a day, extras allowed; the database refuses another Henny without a reason). Nothing stores the day count: `dayCount()` in `src/lib/useBoilOuts.ts` counts from the last boil out, or from `count_from` when it was set by hand later, so Undo needs nothing else.
 `pickFor()`: a Henny with set days (`every_weeks` from `next_on`; spicy ones start as every other Saturday, two of them on opposite Saturdays) goes first on its day and for a week after if missed; otherwise the one that has gone the longest. Always say why. Setup → Boil outs
 (`app_settings.boil_outs`: shift, start by, day 0 or 1 after a boil out, closed days count, reasons, how-to). The owner enters the real Hennies; never make any up on the live app.
+**Fry Hennies** (1.26.0): two kinds of Henny, `fryers.kind`: chicken (refined peanut oil, spicy ones included) and fry (canola oil). The fry ones have their own rotation, only on `boil_outs.fry_days` (Saturday), whichever has gone the longest; a missed one waits for the next
+fry day, it never moves to a weekday. A Saturday can ask for a chicken and a fry one: `boil_outs.planned` is the chicken answer, `for_fry` the fry answer, neither = an extra. One can't stand in for the other. Go through `todays` from `useBoilOuts()`; the oil names are in Setup → Boil outs.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
@@ -235,7 +237,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0052). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0053). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

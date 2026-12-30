@@ -8,13 +8,13 @@ import { addDays, localDate, weekStart } from './dates';
 import { dayOf } from './days';
 import { isClosed, monthSlots, taskDay, openDay, openMonth } from './handoff';
 import { hennyName } from './hennyName';
-import { DEFAULT_SETTINGS } from './types';
+import { DEFAULT_SETTINGS, type Fryer } from './types';
 
 type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v12';
+const DB_KEY = 'hoh.demo.db.v13';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -314,14 +314,17 @@ function seed(): Db {
     ],
     shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], night_photos: nightPhotos, announcements: [{ id: 'ann-1', title: 'New glove rule', body: 'Change gloves every time you switch from raw to cooked\nBreading: new gloves after every bag', audience: 'team', version: 1, active: true, created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 26) }], lead_acknowledgments: [{ id: uid(), announcement_id: 'ann-1', version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }, { id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
     cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
-    fryers: ([['1', 6, false], ['2', 11, false], ['3', 2, false], ['4', 9, false], ['5', 4, false], ['1', 12, true], ['2', 14, true]] as [string, number, boolean][]).map(([name, days, spicy], i) => {
+    fryers: ([['1', 6, false], ['2', 11, false], ['3', 2, false], ['4', 9, false], ['5', 4, false], ['1', 12, true], ['2', 14, true], ['1', 9, false, 'fry'], ['2', 23, false, 'fry']] as [string, number, boolean, string?][]).map(([name, days, spicy, kind = 'chicken'], i) => {
       const saturday = addDays(today, (6 - new Date(`${today}T12:00`).getDay() + 7) % 7);
-      return { id: `henny-${i + 1}`, name, spicy, count_from: addDays(today, -days), count_set_at: minutesAgo(60 * 24 * 20), every_weeks: spicy ? 2 : null, next_on: spicy ? addDays(saturday, name === '1' ? -14 : -7) : null, out_of_service: false, active: true, sort_order: i + 1, created_at: minutesAgo(60 * 24 * 20) };
+      return { id: `henny-${i + 1}`, name, kind, spicy, count_from: addDays(today, -days), count_set_at: minutesAgo(60 * 24 * 20), every_weeks: spicy ? 2 : null, next_on: spicy ? addDays(saturday, name === '1' ? -14 : -7) : null, out_of_service: false, active: true, sort_order: i + 1, created_at: minutesAgo(60 * 24 * 20) };
     }),
     boil_outs: ([['henny-7', 'Spicy Henny 2', 2, 14, null, null], ['henny-5', 'Henny 5', 4, 12, 'henny-2', 'Another Henny’s oil was burnt']] as [string, string, number, number, string | null, string | null][]).map(([id, fryer_name, ago, days_at, other, reason], i) => ({
-      id: `boil-${i}`, work_date: addDays(today, -ago), shift: 'AM', planned: true, assigned_id: other ?? id, assigned_name: other ? 'Henny 2' : fryer_name, fryer_id: id, fryer_name, days_at, reason, note: null,
+      id: `boil-${i}`, work_date: addDays(today, -ago), shift: 'AM', planned: true, for_fry: false, assigned_id: other ?? id, assigned_name: other ? 'Henny 2' : fryer_name, fryer_id: id, fryer_name, days_at, reason, note: null,
       done_at: minutesAgo(60 * 24 * ago), user_id: 'u-kitchen', lead_id: null, performed_by_name: 'Jordan', is_test: true,
-    })),
+    })).concat([0].map(() => { // last Saturday's fry Henny
+      const back = ((new Date(`${today}T12:00`).getDay() + 1) % 7) || 7;
+      return { id: 'boil-fry', work_date: addDays(today, -back), shift: 'AM', planned: false, for_fry: true, assigned_id: 'henny-8', assigned_name: 'Fry Henny 1', fryer_id: 'henny-8', fryer_name: 'Fry Henny 1', days_at: 14, reason: null, note: null, done_at: minutesAgo(60 * 24 * back), user_id: 'u-kitchen', lead_id: null, performed_by_name: 'Jordan', is_test: true };
+    }) as never[]),
     change_log: ([
       [60 * 75, 'app_settings', 'changed', null, null, { close_time: { from: '22:30', to: '23:00' } }, null],
       [60 * 74, 'checklist_templates', 'deleted', 'Old night list', null, {}, ['8:30 PM Break down the line', '> Wipe the shelves', '> Empty the pans', 'Take out the trash']],
@@ -539,8 +542,8 @@ const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
 const DIRECTOR_TABLES = ['announcements'];
 const LOG_TABLES = ['boil_outs', 'checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'kitchen_requests', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
 const DEFAULTS: Record<string, Row> = {
-  fryers: { spicy: false, every_weeks: null, next_on: null, out_of_service: false, active: true, sort_order: 0 },
-  boil_outs: { planned: true, assigned_id: null, fryer_id: null, days_at: null, reason: null, note: null },
+  fryers: { kind: 'chicken', spicy: false, every_weeks: null, next_on: null, out_of_service: false, active: true, sort_order: 0 },
+  boil_outs: { planned: true, for_fry: false, assigned_id: null, fryer_id: null, days_at: null, reason: null, note: null },
   kitchen_requests: { status: 'open', details: null, photo_path: null, resolved_at: null, resolved_by_name: null, resolution_note: null },
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
@@ -646,10 +649,11 @@ class Query implements PromiseLike<Result> {
           }
           if (t === 'fryers') row.count_set_at = new Date().toISOString();
           if (t === 'boil_outs') {
+            if (row.for_fry && db.boil_outs.some((l) => l.for_fry && l.work_date === row.work_date)) return fail('duplicate key value', '23505');
             if (row.planned && db.boil_outs.some((l) => l.planned && l.work_date === row.work_date)) return fail('duplicate key value', '23505');
-            const nameOf = (id: string | null) => { const f = db.fryers.find((x) => x.id === id); return f ? hennyName(f as { name: string; spicy: boolean }) : null; };
+            const nameOf = (id: string | null) => { const f = db.fryers.find((x) => x.id === id); return f ? hennyName(f as unknown as Fryer) : null; };
             Object.assign(row, { done_at: new Date().toISOString(), assigned_name: nameOf(row.assigned_id), fryer_name: nameOf(row.fryer_id) });
-            if (row.planned && row.assigned_id && row.fryer_id !== row.assigned_id && !row.reason) return fail(`Say why it wasn’t ${row.assigned_name}`);
+            if ((row.planned || row.for_fry) && row.assigned_id && row.fryer_id !== row.assigned_id && !row.reason) return fail(`Say why it wasn’t ${row.assigned_name}`);
           }
           if (t === 'lead_acknowledgments') row.acknowledged_at = new Date().toISOString();
           if (t === 'position_checks') {
