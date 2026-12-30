@@ -133,7 +133,7 @@ Scores" on screen. The Closing Lead page leaves the handoff out (`closing_page.h
 **Closed days are out of the whole app** (1.18.2, "Everything involving Sunday should be out of the app because we don't open on Sundays"): never hard-code Sunday; everything follows
 `app_settings.closed_days` (Setup → Store name & shift times). Any screen that lists, picks or steps through days uses the helpers in `src/lib/handoff.ts` (`isClosed`, `openDay`, `orOpenDay`, `openWeek`).
 On a closed day `closedToday` (app context) swaps Home's shift cards, Checklists, Closing Lead, Cleaning Hub, Handoff and position to-dos for `ClosedToday`, nobody is asked who's leading, and no cleaning is due.
-Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too.
+Existing entries on a day that is closed later are hidden, not deleted. `notify` skips closed days too in the repository, but that version (1.18.2) has **not been deployed yet**: auto mode refused it; the live one only matters if a Sunday shift had a lead.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
