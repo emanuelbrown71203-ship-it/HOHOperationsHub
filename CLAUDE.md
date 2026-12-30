@@ -141,6 +141,8 @@ day. Setup → Cleaning tasks shows the dates for this or next month; picking a 
 after its day starts next month. `cleaning_monthly_per_night` is unused but kept. Never bring back "pick one".
 **Start times on every list** (1.19.0, "On all the checklist I need you to have a start time"): `startOf()` for HOH Lead lists (own time, or the place's prep and start), `positionStart()` / `PositionStarts` for positions
 (`positions.start_time`, else the parts its to-dos are in, else for a closing position the Closing part). A list without one shows admins "No start time yet".
+**Start time on every closing position to-do** (1.20.0, "start times on the closing position checklist for each tasks"): `position_tasks.start_time`, empty = with the list (`taskStart()`); shown on each to-do as "Start at 8:00 PM", earliest first
+(`inStartOrder()`), and the card and page say the earliest. Set on each row of the editor or by pasting "8:30 PM Task". Closing positions only: the others go by the parts of the day.
 **Pictures at the end of the night** (1.19.0): one table, `night_photos` (`kind`): `shared` = **Shared Table** (`/shared-table`, section `shared`; the owner: "that doesn't go inside of the waste log", so never mix the two),
 `closing` = the closing pictures of the entire kitchen (`/closing-pictures`, and on the Closing Lead page and to whoever rates that close; `app_settings.closing_photos` = on/off and one spot per picture, 5 by default, names optional;
 Setup → Closing Lead page), `cleaning` = the pictures of a cleaning task that needs more than one (`cleaning_tasks.photo_count`, Setup → Cleaning tasks). `require_cleaning_photo()` refuses the check-off until all are in; `logPhotos()` gives
@@ -211,7 +213,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0044). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0045). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

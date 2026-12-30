@@ -2,22 +2,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
-import { formatTime } from '../lib/dates';
+import { formatClock, formatTime } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
-import type { PositionCheck, PositionTask } from '../lib/types';
+import type { Position, PositionCheck, PositionTask } from '../lib/types';
 import { byPart } from '../lib/usePositions';
 import { ClosedToday } from './ClosedToday';
 import Icon from './Icon';
+import { inStartOrder, taskStart } from './PositionStarts';
 import PartTimes from './PartTimes';
 import SubTasks from './SubTasks';
 import { useConfirm } from './Confirm';
 
 /**
  * The typed to-do list of one position, under the parts of the day. A to-do in a part of the day is done once that day, whichever shift
- * did it; one without a part starts fresh every shift. On a closing position there are no parts: every to-do is done once a night.
+ * did it; one without a part starts fresh every shift. On a closing position there are no parts: every to-do is done once a night, and says when to start it, earliest first.
  */
-export default function PositionTodo({ tasks, subtasks, closing = false }: { tasks: PositionTask[]; subtasks: PositionTask[]; closing?: boolean }) {
+export default function PositionTodo({ tasks, subtasks, position }: { tasks: PositionTask[]; subtasks: PositionTask[]; position: Position }) {
   const { today, closedToday, shift, settings, ensureActor, actorName, actorLeadId, toast, session, isManager } = useApp();
+  const closing = !!position.closing;
   const confirm = useConfirm();
   const [rows, setRows] = useState<PositionCheck[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +86,7 @@ export default function PositionTodo({ tasks, subtasks, closing = false }: { tas
   }
 
   const done = tasks.filter((t) => checks.has(t.id)).length;
-  const groups = closing ? [{ part: null, tasks }] : byPart(tasks, settings.day_parts);
+  const groups = closing ? [{ part: null, tasks: inStartOrder(tasks, position, settings) }] : byPart(tasks, settings.day_parts);
   const placed = groups.some((g) => g.part);
   if (closedToday) return <ClosedToday />;
   return (
@@ -113,6 +115,7 @@ export default function PositionTodo({ tasks, subtasks, closing = false }: { tas
                     <button className={`check-row ${check ? 'checked' : ''}`} onClick={() => toggle(task)} disabled={loading || busy === task.id} aria-pressed={!!check}>
                       <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
                       <span className="check-text">
+                        {closing && <span className="todo-start"><Icon name="clock" size={14} /> Start at {formatClock(taskStart(task, position, settings))}</span>}
                         <span className="check-label">{task.label}</span>
                         {check && <span className="check-meta">{check.performed_by_name} · {formatTime(check.checked_at)}</span>}
                       </span>

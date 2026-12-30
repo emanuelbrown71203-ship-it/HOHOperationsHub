@@ -482,7 +482,7 @@ const DEFAULTS: Record<string, Row> = {
   checklist_items: { parent_id: null, opens: null, opens_photos: null, days: [], active: true, sort_order: 0 },
   waste_items: { default_unit: 'each', active: true, sort_order: 0 },
   equipment: { category: 'Other', active: true, sort_order: 0 },
-  position_tasks: { part: null, parent_id: null, active: true, sort_order: 0 },
+  position_tasks: { part: null, start_time: null, parent_id: null, active: true, sort_order: 0 },
   cleaning_crew: { days: [], active: true, sort_order: 0 },
   night_photos: { note: null, spot: null, task_id: null },
   cleaning_tasks: { photo_count: 1, monthly: false, crew_id: null, time_block: null, area: 'Kitchen', every_days: 1, shift: 'Any', days: [], checklist_ids: [], requires_photo: false, instructions: null, active: true, sort_order: 0 },

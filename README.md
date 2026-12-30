@@ -37,6 +37,7 @@ Built with React + Vite + TypeScript on a Supabase (Postgres) backend.
 - **Parts of the day**: Opening checklist, Lunch transition, Shift change, Dinner prep and Closing on the Checklists page, with each list's start time on the front (Setup → Checklists).
 - **Closing expectations**: a page HOH Leads read and acknowledge from Home; directors and admins see who has (Setup → Closing expectations).
 - **Start time on every checklist**: on the front of each HOH Lead list and position card (its own time, or the time of its part of the day).
+- **Start time on every closing position to-do**: each says when to start it, earliest first; set on the to-do itself or by pasting “8:30 PM Clean the bun toaster”.
 - **Closing pictures**: five pictures of the entire kitchen at the end of the night (how many, and what each shows, in Setup → Closing Lead page), kept by night.
 - **Shared Table**: pictures of what goes to Shared Table each night, by day, apart from the Waste Log.
 - **Photos per cleaning task**: each task can need 1 to 12 photos (Setup → Cleaning tasks); it's done when the last one is in.
@@ -155,6 +156,7 @@ The schema lives in `supabase/migrations/` and has already been applied to the `
 - `0042_leads_apart_prep_time.sql`: a prep time for each part of the day, the handoff off the closing lead's page, and the owner's corrections to the paper lists
 - `0043_monthly_cleaning_on_set_days.sql`: every monthly cleaning task has its own day of the month, one a day
 - `0044_night_pictures_and_position_start.sql`: Shared Table pictures, closing pictures, several photos for a cleaning task, a start time for positions, and the “Made by” tag
+- `0045_position_task_start_times.sql`: a start time for each to-do on a closing position checklist
 - `0027_position_todo_lists.sql`: a typed to-do list on each position checklist, checked off per shift
 - `0026_checklist_days.sql`: checklists and tasks that show only on certain days of the week, and points that respect them
 - `0025_clearer_ratings.sql`: closed days, and whether the rating card names the lead

@@ -1879,3 +1879,9 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .made-by { display: flex; justify-content: center; padding-top: 28px; }
 .made-by span { padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 0.8rem; font-weight: 700; }
 @media print { .made-by { display: none; } }
+
+/* When to start each to-do of a closing position */
+.todo-start { display: inline-flex; align-items: center; gap: 5px; font-size: 0.88rem; font-weight: 800; color: var(--c-check); }
+.check-row.checked .todo-start { color: var(--muted); }
+.start-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 750; }
+.start-pick input { width: auto; min-height: 40px; padding: 6px 10px; }

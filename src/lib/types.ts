@@ -421,6 +421,8 @@ export interface PositionTask {
   active: boolean;
   /** Key of the part of the day it belongs to (settings.day_parts); empty = any time, fresh every shift. */
   part?: string | null;
+  /** Closing positions: when to start this one; empty = when the list starts. */
+  start_time?: string | null;
   /** The bigger to-do this one sits under. Subtasks stay folded away and never count. */
   parent_id?: string | null;
 }

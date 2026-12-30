@@ -26,7 +26,7 @@ import {
 import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, orOpenDay } from '../lib/handoff';
 import Icon, { type IconName } from '../components/Icon';
 import BackLink from '../components/BackLink';
-import { positionStart } from '../components/PositionStarts';
+import { inStartOrder, positionStart, taskStart } from '../components/PositionStarts';
 import GrowArea from '../components/GrowArea';
 import DayPicker from '../components/DayPicker';
 import { WEEK, WEEKDAYS, dayOf, daysLabel, inWeekOrder, parseDays } from '../lib/days';
@@ -2498,8 +2498,16 @@ function partLine(line: string, parts: DayPart[]): DayPart | undefined {
   });
 }
 
-function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: { closing: boolean; positionId: string; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
+/** A time that saves once it's picked, not on every key, so the row doesn't jump while someone is still typing. */
+function TimeBox({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return <input type="time" value={v} aria-label={label} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== value) onSave(v); if (!v) setV(value); }} />;
+}
+
+function PositionTasksEditor({ position, tasks, subtasks, reload }: { position: Position; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
   const { toast, settings } = useApp();
+  const { id: positionId, closing } = position;
   // Everything on a closing position is for the close, so it has no parts of the day.
   const parts = closing ? [] : settings.day_parts;
   const [text, setText] = useState('');
@@ -2519,12 +2527,12 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
   }
 
   // Lines under the name of a part of the day go there; the rest go where the menu says.
-  const parsed: { label: string; sub: boolean; part: string | null }[] = [];
+  const parsed: { label: string; sub: boolean; part: string | null; start: string | null }[] = [];
   {
     let part = into || null;
     let chunk: string[] = [];
     const flush = () => {
-      for (const t of parseTasks(chunk.join('\n'), false, false)) parsed.push({ label: t.label, sub: t.sub, part });
+      for (const t of parseTasks(chunk.join('\n'), false, closing)) parsed.push({ label: t.label, sub: t.sub, part, start: t.due_time });
       chunk = [];
     };
     for (const line of text.split('\n')) {
@@ -2536,7 +2544,7 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
     }
     flush();
   }
-  const several = parsed.some((t) => t.sub || t.part !== (into || null));
+  const several = parsed.some((t) => t.sub || t.start || t.part !== (into || null));
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -2546,7 +2554,7 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
     const rows = parsed.map((t, i) => {
       const id = crypto.randomUUID();
       if (!t.sub) parent = id;
-      return { id, position_id: positionId, part: t.part, parent_id: t.sub ? parent : null, label: t.label, sort_order: order + i };
+      return { id, position_id: positionId, part: t.part, parent_id: t.sub ? parent : null, label: t.label, start_time: t.start, sort_order: order + i };
     });
     if (await run(supabase.from('position_tasks').insert(rows), `Added ${rows.length} to-do${rows.length === 1 ? '' : 's'}`)) setText('');
     setSaving(false);
@@ -2570,16 +2578,26 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
   return (
     <div className="field">
       <span>To-do list {tasks.length > 0 && <span className="muted small">({tasks.length})</span>}</span>
-      {closing ? <small className="muted">Checked off once a night. The closing lead sees how far along each position is.</small> : <small className="muted">Under the same parts of the day as your checklists. Rename them or set their start times in <Link to="/setup?tab=checklists">Setup → Checklists</Link>.</small>}
+      {closing ? <small className="muted">Checked off once a night, earliest first. Set “Start at” on each one; a new one starts with the list. The closing lead sees how far along each position is.</small> : <small className="muted">Under the same parts of the day as your checklists. Rename them or set their start times in <Link to="/setup?tab=checklists">Setup → Checklists</Link>.</small>}
       {byPart(tasks, parts).map((g) => (
         <div key={g.part?.key ?? 'any'} className="stack-sm">
           {!closing && <h3 className="pos-part">{g.part?.name ?? 'Any time (every shift)'}</h3>}
           <ul className="edit-list task-list">
-            {g.tasks.map((t, i) => (
+            {(closing ? inStartOrder(g.tasks, position, settings) : g.tasks).map((t) => {
+              // The arrows move a to-do among the ones that start at the same time: the time decides the rest.
+              const same = closing ? g.tasks.filter((x) => taskStart(x, position, settings) === taskStart(t, position, settings)) : g.tasks;
+              return (
               <li key={t.id}>
-                <Reorder index={i} count={g.tasks.length} onMove={(at, dir) => move(g.tasks, at, dir)} />
+                <Reorder index={same.indexOf(t)} count={same.length} onMove={(at, dir) => move(same, at, dir)} />
                 <InlineText label="To-do" value={t.label} onSave={(label) => run(supabase.from('position_tasks').update({ label }).eq('id', t.id))} />
                 <span className="task-chips">
+                  {closing && (
+                    <label className="start-pick">
+                      <span>Start at</span>
+                      <TimeBox label={`Start time for ${t.label}`} value={taskStart(t, position, settings)} onSave={(v) => run(supabase.from('position_tasks').update({ start_time: v || null }).eq('id', t.id), v ? `Starts at ${formatClock(v)}` : 'Starts with the list again')} />
+                      {!t.start_time && <small className="muted">with the list</small>}
+                    </label>
+                  )}
                   <button type="button" className={`photo-chip ${subsOf(t.id).length ? 'on' : ''}`} title="Smaller tasks tucked inside this one" onClick={() => setSubFor(t.id)}>
                     <Icon name="down" size={16} /> {subsOf(t.id).length ? `${subsOf(t.id).length} subtask${subsOf(t.id).length === 1 ? '' : 's'}` : 'Add subtasks'}
                   </button>
@@ -2594,7 +2612,8 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
                   <Icon name="x" size={18} />
                 </button>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </div>
       ))}
@@ -2607,7 +2626,7 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
           rows={Math.min(12, Math.max(4, text.split('\n').length))}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={closing ? 'Type or paste the closing to-dos, one per line.\nStart a line with > to tuck it under the to-do above.' : `Type the to-dos, one per line.\nOr paste the whole list: put “${parts[0]?.name ?? 'Opening'}” on a line by itself and what’s under it goes there.\nStart a line with > to tuck it under the to-do above.`}
+          placeholder={closing ? 'Type or paste the closing to-dos, one per line.\nPut the start time first if you like: 8:30 PM Clean the bun toaster\nStart a line with > to tuck it under the to-do above.' : `Type the to-dos, one per line.\nOr paste the whole list: put “${parts[0]?.name ?? 'Opening'}” on a line by itself and what’s under it goes there.\nStart a line with > to tuck it under the to-do above.`}
           aria-label="New to-dos, one per line"
         />
         {several && (
@@ -2615,7 +2634,7 @@ function PositionTasksEditor({ closing, positionId, tasks, subtasks, reload }: {
             {parsed.map((t, i) => (
               <li key={i} className={t.sub ? 'is-sub' : ''}>
                 {!closing && (i === 0 || parsed[i - 1].part !== t.part) && <span className="eyebrow">{partName(t.part)}</span>}
-                {t.sub ? <span className="muted small">↳ {t.label}</span> : <strong>{t.label}</strong>}
+                {t.sub ? <span className="muted small">↳ {t.label}</span> : <><strong>{t.label}</strong>{t.start && <span className="muted small"> starts {formatClock(t.start)}</span>}</>}
               </li>
             ))}
           </ul>
@@ -2673,7 +2692,7 @@ export function PositionEditor({ position, files, tasks, subtasks, reload }: { p
         <input type="time" value={position.start_time?.slice(0, 5) ?? ''} onChange={(e) => run(supabase.from('positions').update({ start_time: e.target.value || null }).eq('id', position.id))} />
         <small className="muted">
           {position.start_time ? 'Its own start time. Clear it to go by the day again.'
-            : position.closing ? `Empty, so it uses the Closing times: ${positionStart(position, settings)}.`
+            : position.closing ? `Empty, so it uses the Closing times: ${positionStart(position, settings)}. Each to-do below can have its own.`
             : 'Empty, so it shows the time of each part of the day it has to-dos in. Those are set in Setup → Checklists.'}
         </small>
       </label>
@@ -2689,7 +2708,7 @@ export function PositionEditor({ position, files, tasks, subtasks, reload }: { p
           }}
         />
       </label>
-      <PositionTasksEditor closing={!!position.closing} positionId={position.id} tasks={tasks} subtasks={subtasks} reload={reload} />
+      <PositionTasksEditor position={position} tasks={tasks} subtasks={subtasks} reload={reload} />
       <div className="field">
         <span>Photo or PDF of the paper checklist</span>
         <div className="photo-grid">

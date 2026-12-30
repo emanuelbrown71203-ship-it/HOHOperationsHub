@@ -208,7 +208,7 @@ export default function Closing() {
                 <h3 className="night-sub"><Icon name="users" size={18} /> Keep an eye on</h3>
                 <div className="watch-grid">
                   {watch.map((w) => <WatchTile key={w.key} to={w.to} title={w.title} start={w.start} done={w.done} total={w.total} from={from} />)}
-                  {stations.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} start={positionStart(p, settings)} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
+                  {stations.map((p) => { const t = tasksFor(p.id); return <WatchTile key={p.id} to={`/positions/${p.id}`} title={`${p.name} closing`} start={positionStart(p, settings, t)} done={t.filter((x) => positionDone.has(x.id)).length} total={t.length} from={from} />; })}
                 </div>
               </div>
             )}

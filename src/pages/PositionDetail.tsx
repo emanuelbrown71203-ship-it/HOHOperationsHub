@@ -19,7 +19,7 @@ export default function PositionDetail() {
   const files = position ? filesFor(position.id) : [];
 
   const tasks = position ? tasksFor(position.id) : [];
-  const start = position ? positionStart(position, settings) : null;
+  const start = position ? positionStart(position, settings, tasks) : null;
   const both = tasks.length > 0 && files.length > 0;
 
   // Admins change it right here: the same editor as in Setup, in the checklist's place.
@@ -71,7 +71,7 @@ export default function PositionDetail() {
             </div>
           ) : (
             <div className={both ? 'position-split' : undefined}>
-              {tasks.length > 0 && <PositionTodo tasks={tasks} subtasks={subtasksFor(position.id)} closing={position.closing} />}
+              {tasks.length > 0 && <PositionTodo tasks={tasks} subtasks={subtasksFor(position.id)} position={position} />}
               {files.length > 0 && (
                 <section className="stack">
                   {both && <h2 className="section-title"><Icon name="file" size={16} /> Printed checklist</h2>}
