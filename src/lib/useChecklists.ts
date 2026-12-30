@@ -37,7 +37,7 @@ export const startOf = (t: Pick<ChecklistTemplate, 'start_time' | 'part'>, setti
   startText(t.start_time ? { start: t.start_time } : settings.day_parts.find((p) => p.key === t.part));
 
 /**
- * When each task happens: its do-by time, or for a task without one, the time of the task it was put after (or before, at the top of the list).
+ * When each task happens: its start-by time, or for a task without one, the time of the task it was put after (or before, at the top of the list).
  * `cleaningAt` is when the closing lead's cleaning starts, for the task that stands for it.
  */
 export function taskTimes(items: ChecklistItem[], cleaningAt?: string | null): Map<string, string | null> {

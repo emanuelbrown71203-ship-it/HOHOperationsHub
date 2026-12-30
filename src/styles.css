@@ -543,6 +543,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .check-group small { margin-left: auto; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .check-group.late { color: var(--danger); }
 .check-group.late small { color: var(--danger); font-weight: 800; }
+.check-group.started small { color: var(--c-check); font-weight: 800; }
 .check-group.anytime { color: var(--muted); }
 
 /* ================= Entries / tables ================= */
@@ -626,7 +627,15 @@ textarea.inline-input { line-height: 1.35; }
 .toggle-admin { color: var(--c-setup); }
 .toggle-admin .toggle-track { background: var(--c-setup); }
 .toggle-disabled { opacity: 0.45; cursor: not-allowed; }
-.reorder { display: flex; flex-direction: column; }
+.drag-handle { flex: none; display: grid; place-items: center; width: 36px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-handle:hover { background: var(--surface-2); color: var(--ink); }
+.drag-handle svg { stroke-width: 3; }
+/* While a row is dragged the list folds down to its names, so a long one is short enough to cross. */
+[data-sorting] { user-select: none; -webkit-user-select: none; overflow-anchor: none; }
+[data-sorting] > li { transition: transform 0.14s ease; }
+[data-sorting] > li .task-chips, [data-sorting] > li select, [data-sorting] > li .photo-chip, [data-sorting] > li .photo-pick, [data-sorting] > li .icon-btn, [data-sorting] > li .btn, [data-sorting] > li .toggle, [data-sorting] > li .time-field, .expect-edit[data-sorting] > li .field { display: none; }
+[data-sorting] > li[data-dragging] { position: relative; z-index: 3; transition: none; background: var(--surface); border-radius: 14px; border-top-color: transparent; box-shadow: 0 0 0 2px var(--sec), 0 14px 30px rgb(20 28 55 / 22%); cursor: grabbing; }
+[data-dragging] .drag-handle { color: var(--sec); cursor: grabbing; }
 
 .pick-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .pick-row { display: flex; align-items: center; gap: 4px; }
@@ -1152,6 +1161,10 @@ textarea.inline-input { line-height: 1.35; }
 /* Rating by category */
 .cat-rows { display: flex; flex-direction: column; gap: 4px; align-self: stretch; }
 .cat-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border-radius: 12px; background: var(--surface-2); flex-wrap: wrap; }
+.cat-what { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cat-what small { color: var(--muted); font-size: 0.86rem; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+.rate-note { flex: 1 1 100%; margin-left: 44px; }
+.edit-list[data-sorting] > li .rate-note { display: none; }
 .cat-name { font-weight: 750; display: inline-flex; align-items: center; }
 .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .cat-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 0.78rem; color: var(--muted); font-style: normal; }
@@ -1214,7 +1227,8 @@ textarea.inline-input { line-height: 1.35; }
 .builder h3 { margin: 6px 0 -6px; }
 /* The task gets the whole line; its buttons sit under it. */
 .task-list .inline-input { flex: 1 1 0; min-width: 0; }
-.photo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 0.8rem; font-weight: 750; white-space: nowrap; }
+.photo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 36px; border-radius: 999px; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 0.8rem; font-weight: 750; max-width: 100%; text-align: left; }
+.photo-chip svg { flex: none; }
 .photo-chip.on { border: 1px solid transparent; background: color-mix(in srgb, var(--c-check) 15%, transparent); color: var(--c-check); }
 .task-chips { order: 5; display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 calc(100% - 40px); margin-left: 40px; }
 .builder .segmented { max-width: 100%; overflow-x: auto; }
@@ -1510,6 +1524,7 @@ a, button, label, .todo-row { -webkit-tap-highlight-color: transparent; touch-ac
 .clean-area-title { margin: 0 0 6px; }
 .clean-edit-list li { flex-wrap: wrap; }
 .clean-edit-list .inline-input { flex: 1 1 100%; min-width: 0; }
+.clean-edit-list .drag-handle + .inline-input { flex: 1 1 calc(100% - 52px); }
 .clean-edit-list select { width: auto; min-height: 40px; padding: 6px 30px 6px 10px; }
 
 /* ================= Lead points ================= */

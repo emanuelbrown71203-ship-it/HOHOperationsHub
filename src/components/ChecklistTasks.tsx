@@ -91,7 +91,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
     reload();
   }
 
-  // "Do by" headings: consecutive tasks with the same time share one heading (like the store's old app).
+  // "Start by" headings: consecutive tasks with the same time share one heading (like the store's old app).
   const now = new Date();
   const nowMin = date < today ? Infinity : date > today ? -1 : now.getHours() * 60 + now.getMinutes();
   const timeOf = (it: ChecklistItem) => it.due_time?.slice(0, 5) ?? null;
@@ -133,14 +133,15 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
           {p.items.flatMap((item, i) => {
             const check = p.checks.get(item.id);
             const h = headingAt.get(i);
-            const late = !!h?.time && h.left > 0 && nowMin >= minutes(h.time);
+            // These are start times, not deadlines, so nothing here is ever called late.
+            const started = !!h?.time && h.left > 0 && nowMin >= minutes(h.time);
             // The cleaning line checks itself off once the cleaning under it is done; until then a tap shows what's left.
             const waits = item.id === cleaningUnder && !item.requires_photo && !check && clean.left > 0;
             const heading = h && (
-              <li key={`h-${item.id}`} className={`check-group ${late ? 'late' : ''} ${h.time ? '' : 'anytime'}`}>
+              <li key={`h-${item.id}`} className={`check-group ${started ? 'started' : ''} ${h.time ? '' : 'anytime'}`}>
                 <Icon name="clock" size={15} />
-                <span>{h.time ? `By ${formatClock(h.time)}` : 'No set time'}</span>
-                <small>{h.left === 0 ? 'Done' : late ? `Late · ${h.left} left` : `${h.count} task${h.count === 1 ? '' : 's'}`}</small>
+                <span>{h.time ? `Start by ${formatClock(h.time)}` : 'No set time'}</span>
+                <small>{h.left === 0 ? 'Done' : date < today ? `${h.left} not done` : started ? `Time to start · ${h.left} left` : `${h.count} task${h.count === 1 ? '' : 's'}`}</small>
               </li>
             );
             return [heading, (
@@ -169,7 +170,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
                     {waits && <span className="check-details">{cleaningApart ? 'Checks itself off when tonight’s cleaning is done. Tap to see it.' : 'Checks itself off when the cleaning below is done.'}</span>}
                     {check && (
                       <span className="check-meta">
-                        {check.performed_by_name} · {formatTime(check.checked_at)}
+                        Checked at {formatTime(check.checked_at)} by {check.performed_by_name}
                       </span>
                     )}
                   </span>

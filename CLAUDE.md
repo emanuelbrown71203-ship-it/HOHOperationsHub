@@ -69,8 +69,8 @@ in, 2 Before you leave) and the who-rates-whom strip (`Relay`) on Shift Handoff.
 `/handoff?shift=AM&part=rate|leave`, so a card opens its own shift; on the tablet, finishing an earlier shift's handoff stays
 credited to the lead who ran it.
 **Checklists** are the store's own lists (AM: Opening Checklist, Pre-Peak Morning; PM: Pre-Peak Night, Closing Lead,
-General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "do by" time (`checklist_items.due_time`)
-and a how-to note (`details`): consecutive tasks with the same time share a heading that turns red when late.
+General Closing, Dishes Closing; the generic starter lists are hidden, not deleted). A task can have a "start by" time (`checklist_items.due_time`)
+and a how-to note (`details`): consecutive tasks with the same time share a heading. It is when to **start**, never a deadline (1.23.0, "I don't have their end time … I only know when they start by"): nothing on a checklist is called late; the check-off logs who and at what time.
 Pasting "7:00 PM Task" in the Setup builder sets the time, "Monday: Task" the day.
 **Days of the week** (1.11.0, the owner wants "a Monday closing checklist, a Tuesday closing checklist"): `days` on
 `checklist_templates` and `checklist_items` (0 = Sunday, empty = every day; ignored on weekly lists). `useChecklists` filters by the
@@ -110,7 +110,7 @@ scrolling past everything. `useToRead()` is the one list of what's left; signatu
 must match, so raising it asks again). Directors and admins who don't lead aren't asked. `audience` `team` reaches team members only through their own accounts.
 **Closing Lead page** (1.17.0, the owner wants the closing lead's checklist and cleaning "all in one place"): `/closing` (`src/pages/Closing.tsx`, section key
 `closing`; reordered in 1.18.0, see below): that day's closing list (`closingLists()` in `src/lib/closing.ts`, so a Monday list takes over by itself), tonight's cleaning, closing
-expectations, and "Before you leave" (other closing lists, waste picture, handoff). Name, which list and what's on it: Setup → Closing Lead page
+expectations, and "Before you leave" (other closing lists, waste picture, handoff). Name and what's on it: Setup → Closing Lead page
 (`app_settings.closing_page`). The general **Cleaning Hub** (`/cleaning`, by area) is back under its plain name but turned off for the team through Setup →
 Sections on or off; keep it working, the owner may turn it on. Home and checklists send people to the Closing Lead page. `cleaning_hub_name` is now only the
 heading over the closing lead's cleaning.
@@ -121,7 +121,7 @@ called **Closing leads** on screen (Setup → Closing leads, table still `cleani
 `/closing`, `/expectations` and pages opened from there to the closing lead picked for that day (`CloserPicker`); the handoff stays the HOH Lead's. With
 anyone on the list, the closing expectations are asked of them instead of the HOH Leads.
 **Order of the closing page** (1.18.0, "I hate when early tasks are put at the end of the screen"): `/closing` runs in the order of the night: 1 Cleaning (6-8, plus any
-task due by 8:00), 2 Closing (8-close), 3 Before you leave, with a bar that sticks to the top. Tasks sort by time everywhere (`inTimeOrder()` in `useChecklists.ts`). Never
+task that starts before 8:00), 2 Closing (8-close), 3 Before you leave, with a bar that sticks to the top. Tasks sort by time everywhere (`inTimeOrder()` in `useChecklists.ts`). Never
 put an early task under a later one.
 **Closing position checklists** (1.18.0): `positions.closing`, their own area on Checklists and their own Setup page; done once a night, no parts of the day, shown on the closing page
 under "Keep an eye on". Migration 0041 typed in the store's paper lists for every position (closing parts there, the rest by part of the day).
@@ -152,7 +152,11 @@ every picture of a finished task. `checklist_items.opens_photos` is the button t
 Setup → Shift Handoff & ratings. They are still `night_photos` rows (kind `closing`); `lead_rating_history.photo_count` counts them.
 **A monthly task's day for one month** (1.22.0, "change the days on the monthly cleaning and not change it for every month"): `cleaning_tasks.month_slots` (`{"2027-01": 12}`) wins over `month_slot` for that month (`slotIn()` / `taskDay()` in `handoff.ts`, mirrored in `private.cleaning_people`).
 Setup → Cleaning tasks: "Only December / Only January / Every month"; days gone by can't be picked, and a missed task moved to a taken day shares it instead of swapping.
-**The closing lead's checklist is not on Checklists** (1.22.0, "Move the closing lead checklist out of checklist and put it in the tab of closing lead"): `Checklists.tsx` leaves out `closingLists().main`; it comes back only when the Closing Lead section is off for the team. Past nights: a link at the bottom of `/closing`. On `/closing` it has the same heading as the day's cleaning and comes before "Keep an eye on". General Closing and Dishes Closing stay on Checklists.
+**The closing lead's checklist is not on Checklists** (1.22.0, "Move the closing lead checklist out of checklist and put it in the tab of closing lead"): `Checklists.tsx` leaves out `closingLists().main`; it comes back only when the Closing Lead section is off for the team. Past nights: a link at the bottom of `/closing`. In Setup it's its own page too (1.23.0, Setup → Closing Lead checklist, `ClosingListEditor`), left out of Setup → Checklists; `closingLeadLists()` finds it, a Monday or Tuesday copy included. That page also holds the choice of which list it is (`closing_page.list_id`).
+**The closing lead's checklist is the same every night** (1.23.0, "remove the certain days and weekly from the closing lead checklist and remind me to add those in on the cleaning task so I don't have stuff scrambled in different places"): `TemplateEditor` with `nightly` has no day choices and no "Make a copy"; it reminds the owner to put weekly, certain-day and monthly things in Cleaning tasks, and `splitNightly()` keeps pasted "Monday: …" lines apart and takes them there. Other checklists keep their day choices. On `/closing` it has the same heading as the day's cleaning and comes before "Keep an eye on". General Closing and Dishes Closing stay on Checklists.
+**Drag and drop** (1.23.0, "not click one time to go up on each task"): every list that can be reordered uses `DragHandle` + `moveRow()` (`src/components/DragHandle.tsx`) and `saveOrder()` in Setup; no up/down arrows. While dragging, the list folds to its names (`[data-sorting]`), and arrow keys work on the handle.
+Lists are still shown by start time first, so a task dragged past another time goes back to its own and says why. The checklist editor shows tasks in that same order.
+**What each rating means** (1.23.0): `app_settings.rating_notes` (name → description), under each name on the rating card; edited in Setup → Shift Handoff & ratings. The first four descriptions are Claude's draft.
 **In-app camera** (1.21.0): a phone's own camera hands back one picture per visit, so anything taking several opens `Camera.tsx` (stays open, "From photos", fallback one after another when the camera is blocked, e.g. inside another app's frame). `PhotoPicker` with `multiple` uses it.
 **Condensed** (1.21.0, "make sure we're not just taking up random real estate"): all the closing lead's work is one row on Home's PM card; no second "pick your name" card; expectations and announcements only take space on Home when there's something to read; sections off for the team sit together under "Off for the team"; More doesn't repeat what the
 Kitchen tab has. Before adding a card or button, check it isn't already one tap away.
@@ -202,8 +206,8 @@ in the app context hides account-only things (passkeys, password, sign out, noti
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
 times, HOH Kitchen Tablet (iPad link), Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
-Daily work (Checklists, Position checklists, Cleaning tasks, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead
-page, Closing position checklists), Scores & points (Shift Handoff & ratings, Points). Each
+Daily work (Checklists, Position checklists, Cleaning tasks, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead checklist, Closing position checklists, Closing Lead
+page), Scores & points (Shift Handoff & ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
 where the owner would look for it, not on a catch-all page.
@@ -224,7 +228,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0049). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0050). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

@@ -301,7 +301,10 @@ export function RateCard({
               <div className="cat-rows">
                 {cats.map((c) => (
                   <div key={c} className="cat-row" role="group" aria-label={c}>
-                    <span className="cat-name">{c}</span>
+                    <span className="cat-what">
+                      <span className="cat-name">{c}</span>
+                      {settings.rating_notes[c] && <small>{settings.rating_notes[c]}</small>}
+                    </span>
                     <Stars value={scores[c] ?? 0} onChange={(v) => setScores((s) => ({ ...s, [c]: v }))} />
                   </div>
                 ))}

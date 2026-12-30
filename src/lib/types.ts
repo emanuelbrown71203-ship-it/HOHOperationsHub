@@ -102,7 +102,7 @@ export interface ChecklistItem {
   active: boolean;
   /** The task can only be checked off with a photo. */
   requires_photo: boolean;
-  /** Optional "do by" time, HH:MM(:SS) in the store's time. */
+  /** Optional "start by" time (it was a do-by time until 1.23.0, hence the name), HH:MM(:SS) in the store's time. */
   due_time?: string | null;
   /** Days of the week the task shows (0 = Sunday); empty = every day its checklist shows. */
   days?: number[];
@@ -474,6 +474,8 @@ export interface AppSettings {
   scores_visibility: ScoresVisibility;
   /** What the incoming shift rates, each 1 to 5 stars. Empty = one overall rating. */
   rating_categories: string[];
+  /** What each of them means, shown under its name on the rating card (Setup → Shift Handoff & ratings). */
+  rating_notes: Record<string, string>;
   fryer_filter_hours: number;
   fryer_oil_days: number;
   notifications_enabled: boolean;
@@ -558,6 +560,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   waste_units: ['each', 'lbs', 'orders', 'pans', 'bags', 'trays', 'cases'],
   scores_visibility: 'directors',
   rating_categories: ['Stocked', 'Clean', 'Prepped', 'Organized'],
+  rating_notes: {
+    Stocked: 'Is everything the next shift needs filled up, at every station?',
+    Clean: 'Are the floors, counters and equipment clean, and is the trash out?',
+    Prepped: 'Is the food for the next rush ready, wrapped, labeled and dated?',
+    Organized: 'Is everything back in its place, with nothing left out or in the way?',
+  },
   fryer_filter_hours: 24,
   fryer_oil_days: 7,
   notifications_enabled: false,

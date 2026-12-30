@@ -83,7 +83,7 @@ export default function Closing() {
   const times = taskTimes(main?.items ?? [], starts);
   const tasks = (main?.items ?? []).filter((i) => !(hideLine && i === line));
   // "By 8:00 PM" has to be finished when the second part starts, so it's part of the first.
-  const early = tasks.filter((i) => { const t = times.get(i.id); return !!t && clockKey(t) <= clockKey(focus); });
+  const early = tasks.filter((i) => { const t = times.get(i.id); return !!t && clockKey(t) < clockKey(focus); });
   const later = tasks.filter((i) => !early.includes(i));
   const checked = (list: typeof tasks) => list.filter((i) => main!.checks.has(i.id)).length;
 
@@ -189,7 +189,7 @@ export default function Closing() {
             )}
             {main && early.length > 0 && (
               <div className="stack-sm sec-checklists">
-                <ListHeading name={`${main.template.name}: done by ${formatClock(focus)}`} done={checked(early)} total={early.length}>{listDays}</ListHeading>
+                <ListHeading name={`${main.template.name}: start before ${formatClock(focus)}`} done={checked(early)} total={early.length}>{listDays}</ListHeading>
                 <ChecklistTasks p={{ ...main, items: early }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
               </div>
             )}
@@ -204,7 +204,7 @@ export default function Closing() {
                 <ChecklistTasks p={{ ...main, items: later }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
               </div>
             ) : (
-              <div className="empty">No closing checklist for today. {isAdmin ? <Link to="/setup?tab=closing">Pick one in Setup → Closing Lead page.</Link> : 'An admin can add one in Setup.'}</div>
+              <div className="empty">No closing checklist for today. {isAdmin ? <Link to="/setup?tab=closinglist">Pick one in Setup → Closing Lead checklist.</Link> : 'An admin can add one in Setup.'}</div>
             )}
             {(watch.length > 0 || stations.length > 0) && (
               <div className="watch">
