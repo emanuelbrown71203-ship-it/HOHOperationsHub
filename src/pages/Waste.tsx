@@ -6,6 +6,7 @@ import { formatDateTime, formatTime } from '../lib/dates';
 import { downloadCsv } from '../lib/csv';
 import type { WasteEntry, WasteItem } from '../lib/types';
 import RangePicker, { rangeTitle, useRange } from '../components/RangePicker';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
@@ -210,7 +211,7 @@ export default function Waste() {
       {settings.waste_note.trim() && (
         <div className="banner banner-info waste-note">
           <Icon name="alert" />
-          <span>{settings.waste_note}</span>
+          <NoteText text={settings.waste_note} />
         </div>
       )}
 

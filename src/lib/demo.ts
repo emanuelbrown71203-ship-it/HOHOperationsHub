@@ -14,7 +14,7 @@ type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v13';
+const DB_KEY = 'hoh.demo.db.v14';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -268,7 +268,8 @@ function seed(): Db {
     ['Scrub the floor drains', 'Floors & drains', 7, [2, 5], 'PM'], ['Wipe walk-in cooler shelves', 'Walk-in', 7, [], 'AM'],
     ['Wash the walls behind the line', 'Kitchen', 30, [], 'PM'], ['Clean behind the fryers', 'Fryers', 30, [], 'PM'], ['Delime the dish machine', 'Dish', 30, [], 'PM'],
   ] as [string, string, number, number[], string][]).map(([name, area, every_days, days, shift], i) => ({
-    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, instructions: null, sort_order: i + 1, active: true, created_at: minutesAgo(60 * 24 * 60), monthly: i >= 4, month_slot: null,
+    id: `clean-${i + 1}`, name, area, every_days, days, checklist_ids: i < 3 ? ['tpl-3'] : [], shift, requires_photo: false, sort_order: i + 1, active: true, created_at: minutesAgo(60 * 24 * 60),
+    instructions: i === 0 ? '1. Move the racks and bins out of the way\n2. Sweep under every table, all the way to the wall\n3. Mop with hot water and floor cleaner:\n- Wring the mop out well\n- Change the water when it looks dirty\n4. Put everything back' : null, monthly: i >= 4, month_slot: null,
   }));
   // The monthly ones each have their day: yesterday's (done), today's and one later on.
   const slotToday = Math.max(1, openMonth(today, [0]).filter((d) => d <= today).length);
@@ -772,8 +773,12 @@ class Query implements PromiseLike<Result> {
 /* ------------------------------------------------------------------ */
 export function createDemoClient() {
   init();
-  return {
-    from: (table: string) => new Query(table),
+  const client = {
+    // The live database saves who has which cleaning with a timer; here that happens when the record is opened.
+    from: (table: string): Query => {
+      if (table === 'cleaning_plan') void client.rpc('cleaning_people', { p_date: localDate() });
+      return new Query(table);
+    },
 
     rpc: async (fn: string, args: Row): Promise<Result> => {
       await new Promise((r) => setTimeout(r, 60));
@@ -841,7 +846,7 @@ export function createDemoClient() {
           const c = owner(t) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
           if (c) out.push({ task_id: t.id, crew_id: c.id, crew_name: c.name });
         }
-        // The live database saves tonight's plan with a timer; here it is saved whenever someone looks.
+        // Tonight's plan, for the record.
         if (args.p_date === localDate()) {
           const plan = out.map((r) => ({ ...r, work_date: args.p_date }) as Row);
           const key = (rows: Row[]) => rows.map((r) => `${r.task_id}:${r.crew_id}`).sort().join();
@@ -1038,4 +1043,5 @@ export function createDemoClient() {
       },
     },
   };
+  return client;
 }

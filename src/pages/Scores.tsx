@@ -18,7 +18,7 @@ export function exportRatings(records: RatingRecord[], name: string) {
   downloadCsv(
     `${name}.csv`,
     ['Date', 'Shift', 'HOH Lead', 'Score', 'By category', 'Comment', 'Rated by', 'Rated at', 'Handoff submitted', 'Photos'],
-    records.map((r) => [r.shift_date, r.shift, r.lead_name ?? '', r.score.toFixed(2), Object.entries(r.category_scores ?? {}).map(([c, v]) => `${c} ${v}`).join('; '), r.comment ?? '', r.rated_by_name, new Date(r.rated_at).toLocaleString(), r.handoff_submitted ? 'Yes' : 'No', r.photo_count]),
+    records.map((r) => [r.shift_date, r.shift, r.lead_name ?? '', r.score.toFixed(2), Object.entries(r.category_scores ?? {}).map(([c, v]) => `${c} ${v}`).join('; '), r.comment ?? '', r.rated_by_name, new Date(r.rated_at).toLocaleString('en-US', { hour12: true }), r.handoff_submitted ? 'Yes' : 'No', r.photo_count]),
   );
 }
 

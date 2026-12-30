@@ -7,6 +7,7 @@ import { formatDateTime, timeAgo } from '../lib/dates';
 import { removeFiles, uploadFile } from '../lib/files';
 import type { KitchenRequest } from '../lib/types';
 import Modal from '../components/Modal';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
 import { useConfirm } from '../components/Confirm';
@@ -140,7 +141,7 @@ export function RequestCard({ request: r, onResolve, onChanged, compact }: { req
         <span className="muted small">{timeAgo(r.created_at)}</span>
       </div>
       <strong className="request-title">{r.title}</strong>
-      {r.details && <p className="request-details">{r.details}</p>}
+      {r.details && <p className="request-details"><NoteText text={r.details} /></p>}
       {r.photo_path && !compact && <div className="photo-grid one"><PhotoThumb path={r.photo_path} label={r.title} /></div>}
       <div className="request-foot">
         <span className="muted small">{r.performed_by_name}{r.shift ? ` · ${r.shift} shift` : ''}</span>
@@ -230,7 +231,7 @@ function ResolveModal({ request: r, onClose, onSaved }: { request: KitchenReques
   }
   return (
     <Modal title={`${KIND[r.kind].done}: ${r.title}`} onClose={onClose}>
-      <div className="issue"><span>{r.details ?? r.title}</span><span className="meta">Posted {formatDateTime(r.created_at)} by {r.performed_by_name}</span></div>
+      <div className="issue"><NoteText text={r.details ?? r.title} /><span className="meta">Posted {formatDateTime(r.created_at)} by {r.performed_by_name}</span></div>
       <label className="field" style={{ marginTop: 16 }}>
         <span>{r.kind === 'broken' ? 'How was it fixed?' : 'Where is it?'} (optional)</span>
         <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={r.kind === 'broken' ? 'e.g. Tech replaced the thermostat' : 'e.g. New mitts are on the shelf by the fryers'} />

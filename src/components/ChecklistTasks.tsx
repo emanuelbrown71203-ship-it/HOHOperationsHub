@@ -4,13 +4,14 @@ import { useApp } from '../lib/app';
 import type { ChecklistProgress } from '../lib/useChecklists';
 import { daysLabel } from '../lib/days';
 import { supabase, errorMessage } from '../lib/supabase';
-import { formatClock, formatTime } from '../lib/dates';
-import type { ChecklistCheck, ChecklistItem, CleaningCrewMember } from '../lib/types';
+import { formatClock } from '../lib/dates';
+import type { ChecklistCheck, ChecklistItem } from '../lib/types';
 import { tonight } from '../lib/useCleaning';
 import { removeFiles, uploadFile } from '../lib/files';
 import { CleaningOnChecklist } from './CleanJobs';
 import { useConfirm } from './Confirm';
 import Icon from './Icon';
+import NoteText, { DoneBy } from './NoteText';
 import { PhotoPicker, PhotoThumb } from './Photo';
 import SubTasks from './SubTasks';
 
@@ -18,7 +19,7 @@ import SubTasks from './SubTasks';
 export const showCleaning = () => document.getElementById('checklist-cleaning')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 /** A checklist's tasks, checked off in place. The same on the checklist's own page and on the Closing Lead page. */
-export default function ChecklistTasks({ p, crew, date, here, reload, cleaningApart = false }: { p: ChecklistProgress; crew: CleaningCrewMember[]; date: string; here: { path: string; name: string }; reload: () => void; cleaningApart?: boolean }) {
+export default function ChecklistTasks({ p, date, here, reload, cleaningApart = false }: { p: ChecklistProgress; date: string; here: { path: string; name: string }; reload: () => void; cleaningApart?: boolean }) {
   const { today, ensureActor, actorName, actorLeadId, toast, session, isManager, sectionOn, shiftNames } = useApp();
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const confirm = useConfirm();
@@ -114,7 +115,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
   const clean = tonight(p.cleaning);
   const cleaningUnder = p.cleaningLine?.id;
   // On the Closing Lead page the cleaning has its own place, so it isn't repeated here.
-  const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} crew={crew} date={date} underLine={!!cleaningUnder} reload={reload} from={here} />;
+  const cleaningCard = !cleaningApart && (clean.total > 0 || !!cleaningUnder) && <CleaningOnChecklist items={p.cleaning} date={date} underLine={!!cleaningUnder} reload={reload} from={here} />;
   const pageButton = (it: ChecklistItem) => {
     const page = it.opens ?? it.opens_photos;
     if (!page || page === 'cleaning' || !sectionOn(page === 'closing' ? 'handoff' : page) || date !== today) return null; // the cleaning itself is on the page
@@ -151,7 +152,7 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
                     <span className="checkbox"><Icon name="camera" size={16} /></span>
                     <span className="check-text">
                       <span className="check-label">{item.label} {dayTag(item)}</span>
-                      {item.details && <span className="check-details">{item.details}</span>}
+                      {item.details && <NoteText className="check-details" text={item.details} />}
                       <span className="check-meta photo-note">Photo required</span>
                     </span>
                     <PhotoPicker multiple={false} busy={busyItem === item.id} onFiles={(f) => checkWithPhoto(item, f[0])} className="btn btn-primary btn-sm">Take photo</PhotoPicker>
@@ -166,13 +167,9 @@ export default function ChecklistTasks({ p, crew, date, here, reload, cleaningAp
                   <span className="checkbox">{check && <Icon name="done" size={18} />}</span>
                   <span className="check-text">
                     <span className="check-label">{item.label} {dayTag(item)}</span>
-                    {item.details && <span className="check-details">{item.details}</span>}
+                    {item.details && <NoteText className="check-details" text={item.details} />}
                     {waits && <span className="check-details">{cleaningApart ? 'Checks itself off when tonight’s cleaning is done. Tap to see it.' : 'Checks itself off when the cleaning below is done.'}</span>}
-                    {check && (
-                      <span className="check-meta">
-                        Checked at {formatTime(check.checked_at)} by {check.performed_by_name}
-                      </span>
-                    )}
+                    {check && <DoneBy name={check.performed_by_name} at={check.checked_at} />}
                   </span>
                 </button>
                 )}

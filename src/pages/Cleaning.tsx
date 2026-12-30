@@ -8,7 +8,7 @@ import BackLink from '../components/BackLink';
 import Icon from '../components/Icon';
 import Fold from '../components/Fold';
 import Ring from '../components/Ring';
-import { CrewExpectations, CrewRecord, useCleaningPeople } from '../components/CleaningCrew';
+import { CrewExpectations, CrewRecord } from '../components/CleaningCrew';
 import { CleanRow, CleanSheet, MonthlyPlan, useCleanActions } from '../components/CleanJobs';
 import { celebrate } from '../components/Celebrate';
 
@@ -23,7 +23,6 @@ export default function Cleaning() {
   const closingOnly = settings.cleaning_owner === 'closing';
   const scope = closingOnly ? ALL : params.get('shift') ?? shift;
   const label = scope === ALL ? undefined : scope;
-  const personFor = useCleaningPeople(today, crew);
   const [open, setOpen] = useState<CleanItem | null>(null);
   const inScope = (list: CleanItem[]) => list.filter((i) => scope === ALL || onShift(i.task, scope));
   const actions = useCleanActions(today, items, reload, (after) => {
@@ -44,7 +43,7 @@ export default function Cleaning() {
     setParams(next, { replace: true });
   };
   const row = (i: CleanItem) => (
-    <CleanRow key={i.task.id} item={i} picked={params.get('job') === i.task.id} person={i.status === 'missed' || i.status === 'later' ? undefined : personFor(i.task)} busy={actions.busy === i.task.id} onCheck={() => (i.status === 'done' ? actions.undoDone(i) : actions.markDone(i))} onOpen={() => setOpen(i)} />
+    <CleanRow key={i.task.id} item={i} picked={params.get('job') === i.task.id} busy={actions.busy === i.task.id} onCheck={() => (i.status === 'done' ? actions.undoDone(i) : actions.markDone(i))} onOpen={() => setOpen(i)} />
   );
   const overdue = n.daily.filter((i) => i.status === 'overdue').sort((a, b) => b.overdueDays - a.overdueDays);
   const due = n.daily.filter((i) => i.status === 'due');

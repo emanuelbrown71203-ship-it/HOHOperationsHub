@@ -8,6 +8,7 @@ import BackLink from '../components/BackLink';
 import { ClosedToday } from '../components/ClosedToday';
 import DateNav from '../components/DateNav';
 import GrowArea from '../components/GrowArea';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import { ClosingSpots, NightList, takenBy, usePhotoActions } from '../components/NightPhotos';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
@@ -29,7 +30,7 @@ export function SharedTable() {
   const { today, date, back, photos, loading, reload, shown, setDate } = useNight('shared');
   const { busy, add, removable, ensureActor } = usePhotoActions('shared', date, reload);
   const [note, setNote] = useState('');
-  const notes = [...new Set(shown.map((p) => p.note).filter(Boolean))];
+  const notes = [...new Set(shown.map((p) => p.note).filter((n): n is string => !!n))];
 
   return (
     <div className="page narrow sec-shared">
@@ -51,7 +52,7 @@ export function SharedTable() {
           {loading ? <div className="spinner" /> : shown.length > 0 && (
             <div className="photo-grid">{shown.map((p) => <PhotoThumb key={p.id} path={p.path} label={takenBy(p)} onDelete={removable(p)} />)}</div>
           )}
-          {notes.map((n) => <p key={n} className="shared-note"><Icon name="note" size={16} /> {n}</p>)}
+          {notes.map((n) => <p key={n} className="shared-note"><Icon name="note" size={16} /> <NoteText text={n} /></p>)}
           <label className="field">
             <span>Note to go with the pictures (optional)</span>
             <GrowArea rows={1} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 2 pans of nuggets, 1 pan of filets" />

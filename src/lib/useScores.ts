@@ -169,7 +169,7 @@ export function prevMonth(date: string) {
   const [y, m] = date.split('-').map(Number);
   return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`;
 }
-export const monthName = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' });
+export const monthName = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
 
 /** Last month's Lead of the Month and who is ahead this month (names for everyone; numbers only for score viewers). */
 export function useLeadOfMonth(today: string) {

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../lib/app';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useRealtime } from '../lib/useRealtime';
-import { formatClock, formatTime } from '../lib/dates';
+import { formatClock } from '../lib/dates';
 import { WEEKDAYS, dayOf } from '../lib/days';
 import type { Position, PositionCheck, PositionTask } from '../lib/types';
 import { byPart } from '../lib/usePositions';
 import { ClosedToday } from './ClosedToday';
 import Icon from './Icon';
 import { inStartOrder, taskStart } from './PositionStarts';
+import { DoneBy } from './NoteText';
 import PartTimes from './PartTimes';
 import SubTasks from './SubTasks';
 import { useConfirm } from './Confirm';
@@ -117,7 +118,7 @@ export default function PositionTodo({ tasks, subtasks, position }: { tasks: Pos
                       <span className="check-text">
                         {closing && <span className="todo-start"><Icon name="clock" size={14} /> Start at {formatClock(taskStart(task, position, settings))}</span>}
                         <span className="check-label">{task.label}</span>
-                        {check && <span className="check-meta">Checked at {formatTime(check.checked_at)} by {check.performed_by_name}</span>}
+                        {check && <DoneBy name={check.performed_by_name} at={check.checked_at} />}
                       </span>
                     </button>
                     {subs.length > 0 && <SubTasks label={task.label} subs={subs} isDone={(id) => checks.has(id)} busy={busy} onToggle={(sub) => toggleSub(task, sub)} />}

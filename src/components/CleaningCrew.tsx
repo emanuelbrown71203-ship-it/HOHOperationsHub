@@ -7,29 +7,10 @@ import { WEEK, WEEKDAYS, daysLabel } from '../lib/days';
 import type { CleaningCrewMember, CleaningLog, CleaningTask, NightPhoto } from '../lib/types';
 import { blockLabel } from '../lib/useCleaning';
 import { logPhotos } from '../lib/useNightPhotos';
-import Icon from './Icon';
 import Fold from './Fold';
+import NoteText from './NoteText';
 import { Meter } from './ScoreCharts';
 import { PhotoThumb } from './Photo';
-
-/** Who is on which cleaning task that day (task id → name). Worked out by the database so every screen agrees. */
-export function useCleaningPeople(date: string, crew: CleaningCrewMember[]) {
-  const [people, setPeople] = useState<Map<string, string>>(new Map());
-  const any = crew.length > 0;
-  const byArea = useApp().settings.cleaning_split === 'area';
-  const load = useCallback(async () => {
-    if (!any) return setPeople(new Map());
-    const { data } = await supabase.rpc('cleaning_people', { p_date: date });
-    setPeople(new Map(((data as { task_id: string; crew_name: string }[]) ?? []).map((r) => [r.task_id, r.crew_name])));
-    // byArea: the answer changes with that setting.
-  }, [date, any, byArea]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  useRealtime(['cleaning_crew', 'cleaning_tasks', 'cleaning_logs'], load);
-  /** A late task may belong to someone who isn't on tonight. */
-  return (t: CleaningTask) => people.get(t.id) ?? (byArea ? crew.find((c) => c.id === t.crew_id)?.name : undefined);
-}
 
 /** The two parts of the night, what's expected, and what happens otherwise. */
 export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
@@ -42,8 +23,8 @@ export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
           <ul className="crew-week">{week.map(({ d, names }) => <li key={d}><strong>{WEEKDAYS[d]}</strong> <span>{names.join(', ')}</span></li>)}</ul>
         )}
         <p><strong>When:</strong> cleaning from {blockLabel(s, 1)}, then closing from {blockLabel(s, 2)}.</p>
-        {s.cleaning_expectations.trim() && <p className="clean-instructions"><strong>What’s expected with the cleaning.</strong> {s.cleaning_expectations}</p>}
-        {s.cleaning_consequences.trim() && <p className="clean-instructions"><strong>If it doesn’t get done.</strong> {s.cleaning_consequences}</p>}
+        {s.cleaning_expectations.trim() && <div className="clean-instructions"><strong>What’s expected with the cleaning</strong><NoteText text={s.cleaning_expectations} /></div>}
+        {s.cleaning_consequences.trim() && <div className="clean-instructions"><strong>If it doesn’t get done</strong><NoteText text={s.cleaning_consequences} /></div>}
       </div>
     </Fold>
   );
@@ -111,8 +92,4 @@ export function CrewRecord({ crew, logs, photos: extra, tasks, today }: { crew: 
       </ul>
     </section>
   );
-}
-
-export function PersonTag({ name }: { name: string }) {
-  return <span className="person-tag"><Icon name="user" size={12} /> {name}</span>;
 }

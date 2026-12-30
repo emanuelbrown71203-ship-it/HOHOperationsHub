@@ -29,6 +29,8 @@ import { closingLeadLists, closingLists } from '../lib/closing';
 import { KINDS, boilShift, countFrom, dayCount, everyWeeks, fryDates, fryDays, hennyName, nextSetDay, useBoilOuts } from '../lib/useBoilOuts';
 import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, openDay, orOpenDay, slotIn, taskDay } from '../lib/handoff';
 import DragHandle, { moveRow } from '../components/DragHandle';
+import TimePick from '../components/TimePick';
+import { NotePreview } from '../components/NoteText';
 import Icon, { type IconName } from '../components/Icon';
 import BackLink from '../components/BackLink';
 import { inStartOrder, positionStart, taskStart } from '../components/PositionStarts';
@@ -833,30 +835,28 @@ function ShiftsEditor() {
           <li key={`${s.name}-${i}`}>
             <span className={`shift-chip tone-${i === 0 ? 'sunrise' : 'dusk'}`} aria-hidden="true" />
             <InlineText label="Shift name" value={s.name} onSave={(v) => rename(i, v)} />
-            <label className="time-field">
+            <div className="time-field">
               <span>Starts</span>
-              <input
-                type="time"
+              <TimePick
+                label={`${s.name} shift starts at`}
                 value={s.start}
-                onChange={(e) =>
-                  e.target.value &&
+                onChange={(start) =>
                   save(
-                    { shifts: settings.shifts.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)).sort((x, y) => x.start.localeCompare(y.start)) },
-                    `${s.name} now starts at ${formatClock(e.target.value)}`,
+                    { shifts: settings.shifts.map((x, j) => (j === i ? { ...x, start } : x)).sort((x, y) => x.start.localeCompare(y.start)) },
+                    `${s.name} now starts at ${formatClock(start)}`,
                   )
                 }
               />
-            </label>
+            </div>
             {s.name === shift && <span className="pill pill-accent">Now</span>}
           </li>
         ))}
         <li>
           <span className="shift-chip tone-night" aria-hidden="true" />
           <span className="inline-label">Close-out done by</span>
-          <label className="time-field">
-            <span className="sr-only">Close-out done by</span>
-            <input type="time" value={settings.close_time} onChange={(e) => e.target.value && save({ close_time: e.target.value }, `Close-out done by ${formatClock(e.target.value)}`)} />
-          </label>
+          <div className="time-field">
+            <TimePick label="Close-out done by" value={settings.close_time} evening onChange={(close_time) => save({ close_time }, `Close-out done by ${formatClock(close_time)}`)} />
+          </div>
         </li>
       </ul>
       <p className="muted small">The last shift ends at close-out. Used for the handoff reminder and to show each shift’s hours on Home.</p>
@@ -1162,14 +1162,14 @@ function DayPartsEditor({ templates }: { templates: ChecklistTemplate[] }) {
               <InlineText label="Part of the day" value={p.name} onSave={(name) => patch(p.key, { name }, `Renamed to ${name}`)} />
               <small className="muted">{inPart(p.key).map((t) => t.name).join(', ') || 'No checklists here yet'}</small>
             </span>
-            <label className="time-field">
+            <div className="time-field">
               <span>Start prepping</span>
-              <input type="time" value={p.prep ?? ''} aria-label={`Start prepping for ${p.name} at`} onChange={(e) => patch(p.key, { prep: e.target.value || null }, e.target.value ? `Start prepping for ${p.name} at ${formatClock(e.target.value)}` : `No prep time for ${p.name}`)} />
-            </label>
-            <label className="time-field">
+              <TimePick optional value={p.prep ?? ''} label={`Start prepping for ${p.name} at`} onChange={(v) => patch(p.key, { prep: v || null }, v ? `Start prepping for ${p.name} at ${formatClock(v)}` : `No prep time for ${p.name}`)} />
+            </div>
+            <div className="time-field">
               <span>Starts</span>
-              <input type="time" value={p.start ?? ''} aria-label={`${p.name} starts at`} onChange={(e) => patch(p.key, { start: e.target.value || null }, e.target.value ? `${p.name} starts at ${formatClock(e.target.value)}` : `${p.name} has no start time`)} />
-            </label>
+              <TimePick optional value={p.start ?? ''} label={`${p.name} starts at`} onChange={(v) => patch(p.key, { start: v || null }, v ? `${p.name} starts at ${formatClock(v)}` : `${p.name} has no start time`)} />
+            </div>
             <button type="button" className="icon-btn" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}><Icon name="x" size={18} /></button>
           </li>
         ))}
@@ -1330,11 +1330,11 @@ function TemplateEditor({ template, nightly = false, onChanged, onCreated }: { t
             <option value="">Other checklists</option>
           </select>
         </label>
-        <label className="field">
+        <div className="field">
           <span>Starts at</span>
-          <input type="time" value={template.start_time?.slice(0, 5) ?? ''} onChange={(e) => updateTemplate({ start_time: e.target.value || null })} />
+          <TimePick optional evening={template.shift === 'PM'} label="Starts at" value={template.start_time ?? ''} onChange={(v) => updateTemplate({ start_time: v || null })} />
           <small className="muted">{template.start_time ? 'Its own start time.' : startOf(template, settings) ? `Empty, so it uses its place’s time: ${startOf(template, settings)}.` : 'Shows on the front of the checklist.'}</small>
-        </label>
+        </div>
       </div>
       <div className="field-row">
         <Segmented label="Shift" value={template.shift} options={shiftOptions} onChange={(shift) => updateTemplate({ shift })} />
@@ -1722,7 +1722,7 @@ function SubtaskSheet({ table, owner, parent, subs, others, order, run, load, on
   return (
     <Modal title={`Subtasks of “${parent.label}”`} onClose={onClose}>
       <div className="stack">
-        <p className="muted small">The team sees only “{parent.label}”, with a small line under it to open these. They can tick them off as they go, but checking off the big task is all that counts.</p>
+        <p className="muted small">These show under “{parent.label}”, open from the start; the arrow closes them. Your team can tick them off as they go, but checking off the big task is all that counts.</p>
         {subs.length > 0 && (
           <ul className="edit-list task-list">
             {subs.map((s, i) => (
@@ -1791,7 +1791,7 @@ function TaskSheet({ item, template, nightly, onClose, onSaved }: { item: Checkl
         <div className="field">
           <span>Start by (optional)</span>
           <div className="time-row">
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Start by time" />
+            <TimePick now optional evening={nightly || template.shift === 'PM'} value={time} onChange={setTime} label="Start by time" />
             {time && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTime('')}>No set time</button>}
           </div>
           <small className="muted">When to start it. Tasks with the same time are grouped under it, earliest first. The app saves who checked it off and at what time.</small>
@@ -1799,6 +1799,7 @@ function TaskSheet({ item, template, nightly, onClose, onSaved }: { item: Checkl
         <label className="field">
           <span>How-to note (optional)</span>
           <GrowArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Pick up all the trash in the vicinity." />
+          <NotePreview text={note} />
         </label>
         <label className="field">
           <span>Button on this task (optional)</span>
@@ -1916,8 +1917,8 @@ function CrewEditor() {
       <section className="card">
         <SectionIntro title="The night’s two parts">Each task can go in the first part or the second part (Setup → Cleaning tasks, then the pencil).</SectionIntro>
         <div className="field-row">
-          <label className="field"><span>Cleaning starts</span><input type="time" value={settings.cleaning_start} onChange={(e) => e.target.value && save({ cleaning_start: e.target.value })} /></label>
-          <label className="field"><span>Closing starts</span><input type="time" value={settings.cleaning_focus_start} onChange={(e) => e.target.value && save({ cleaning_focus_start: e.target.value })} /></label>
+          <div className="field"><span>Cleaning starts</span><TimePick evening label="Cleaning starts" value={settings.cleaning_start} onChange={(cleaning_start) => save({ cleaning_start })} /></div>
+          <div className="field"><span>Closing starts</span><TimePick evening label="Closing starts" value={settings.cleaning_focus_start} onChange={(cleaning_focus_start) => save({ cleaning_focus_start })} /></div>
         </div>
         <p className="muted small">{blockLabel(settings, 1)}, then {blockLabel(settings, 2)}.</p>
       </section>
@@ -2448,7 +2449,7 @@ function MonthlyEditor({ tasks, row, reload }: { tasks: CleaningTask[]; row: (t:
   const every = view === 'every';
   const at = view === 'this' ? today : next;
   const key = at.slice(0, 7);
-  const monthName = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' });
+  const monthName = (d: string) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, 1).toLocaleDateString('en-US', { month: 'long' });
   const slotOf = (t: CleaningTask) => (every ? usual(t) : slotIn(t, at));
   const list = [...tasks].sort((a, b) => slotOf(a) - slotOf(b) || a.sort_order - b.sort_order);
   const wanted = new Map([...tasks].sort((a, b) => usual(a) - usual(b) || a.sort_order - b.sort_order).map((t, i) => [t.id, 1 + (i % slots.length)]));
@@ -2580,7 +2581,8 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
         </label>
         <label className="field">
           <span>How to do it (optional)</span>
-          <GrowArea rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g. Soak filters in degreaser for 20 minutes, rinse, let dry before putting back." />
+          <GrowArea rows={4} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder={"1. Take out the racks and wash them\n2. Wipe down the inside\n3. Take a photo"} />
+          <NotePreview text={instructions} />
         </label>
         <button className="btn btn-primary btn-block" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
@@ -2706,7 +2708,7 @@ function BoilOutsEditor() {
           <span>Which shift does it</span>
           <select value={boilShift(settings, shiftNames)} onChange={(e) => put({ shift: e.target.value }, 'Saved')}>{shiftNames.map((s) => <option key={s}>{s}</option>)}</select>
         </label>
-        <label className="field"><span>Start by (optional)</span><TimeBox value={b.start_by ?? ''} label="Start the boil out by" onSave={(v) => put({ start_by: v || null }, 'Saved')} /></label>
+        <div className="field"><span>Start by (optional)</span><TimePick optional value={b.start_by ?? ''} label="Start the boil out by" onChange={(v) => put({ start_by: v || null }, v ? `Start the boil out by ${formatClock(v)}` : 'No start time')} /></div>
         <Segmented label="Right after a boil out it’s on" value={String(b.start_at) as '0' | '1'} options={[['0', 'Day 0'], ['1', 'Day 1']]} onChange={(v) => put({ start_at: Number(v) as 0 | 1 }, 'Saved')} />
         {settings.closed_days.length > 0 && <Switch on={b.count_closed} onChange={(v) => put({ count_closed: v }, 'Saved')}>The days you’re closed count too</Switch>}
         <div className="field">
@@ -2716,6 +2718,7 @@ function BoilOutsEditor() {
         <SettingText rows={1} label="Oil in the chicken Hennies" value={b.chicken_oil} onSave={(chicken_oil) => put({ chicken_oil }, 'Saved')} />
         <SettingText rows={1} label="Oil in the fry Hennies" value={b.fry_oil} onSave={(fry_oil) => put({ fry_oil }, 'Saved')} />
         <SettingText label="How to do it (optional, shows on the page)" value={b.how} onSave={(how) => put({ how }, 'Saved')} />
+        <NotePreview text={b.how} />
       </section>
     </div>
   );
@@ -2782,13 +2785,6 @@ function partLine(line: string, parts: DayPart[]): DayPart | undefined {
     const name = p.name.toLowerCase();
     return name === words || name.startsWith(`${words} `) || (line.trim().endsWith(':') && name.split(' ').pop() === words.replace(/s$/, ''));
   });
-}
-
-/** A time that saves once it's picked, not on every key, so the row doesn't jump while someone is still typing. */
-function TimeBox({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  return <input type="time" value={v} aria-label={label} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== value) onSave(v); if (!v) setV(value); }} />;
 }
 
 function PositionTasksEditor({ position, tasks, subtasks, reload }: { position: Position; tasks: PositionTask[]; subtasks: PositionTask[]; reload: () => Promise<void> }) {
@@ -2871,11 +2867,11 @@ function PositionTasksEditor({ position, tasks, subtasks, reload }: { position: 
                 <InlineText label="To-do" value={t.label} onSave={(label) => run(supabase.from('position_tasks').update({ label }).eq('id', t.id))} />
                 <span className="task-chips">
                   {closing && (
-                    <label className="start-pick">
+                    <div className="start-pick">
                       <span>Start at</span>
-                      <TimeBox label={`Start time for ${t.label}`} value={taskStart(t, position, settings)} onSave={(v) => run(supabase.from('position_tasks').update({ start_time: v || null }).eq('id', t.id), v ? `Starts at ${formatClock(v)}` : 'Starts with the list again')} />
+                      <TimePick optional evening label={`Start time for ${t.label}`} value={taskStart(t, position, settings)} onChange={(v) => run(supabase.from('position_tasks').update({ start_time: v || null }).eq('id', t.id), v ? `Starts at ${formatClock(v)}` : 'Starts with the list again')} />
                       {!t.start_time && <small className="muted">with the list</small>}
-                    </label>
+                    </div>
                   )}
                   <button type="button" className={`photo-chip ${subsOf(t.id).length ? 'on' : ''}`} title="Smaller tasks tucked inside this one" onClick={() => setSubFor(t.id)}>
                     <Icon name="down" size={16} /> {subsOf(t.id).length ? `${subsOf(t.id).length} subtask${subsOf(t.id).length === 1 ? '' : 's'}` : 'Add subtasks'}
@@ -2966,15 +2962,15 @@ export function PositionEditor({ position, files, tasks, subtasks, reload }: { p
         <span>Position name</span>
         <InlineText className="big-input" label="Position name" value={position.name} onSave={(name) => run(supabase.from('positions').update({ name }).eq('id', position.id), 'Saved')} />
       </label>
-      <label className="field">
+      <div className="field">
         <span>Starts at</span>
-        <input type="time" value={position.start_time?.slice(0, 5) ?? ''} onChange={(e) => run(supabase.from('positions').update({ start_time: e.target.value || null }).eq('id', position.id))} />
+        <TimePick optional evening={position.closing} label="Starts at" value={position.start_time ?? ''} onChange={(v) => run(supabase.from('positions').update({ start_time: v || null }).eq('id', position.id))} />
         <small className="muted">
           {position.start_time ? 'Its own start time. Clear it to go by the day again.'
             : position.closing ? `Empty, so it uses the Closing times: ${positionStart(position, settings)}. Each to-do below can have its own.`
             : 'Empty, so it shows the time of each part of the day it has to-dos in. Those are set in Setup → Checklists.'}
         </small>
-      </label>
+      </div>
       <label className="field">
         <span>Notes for this position (optional)</span>
         <GrowArea
@@ -3327,7 +3323,7 @@ function TeamEditor() {
               <div className="grow">
                 <InlineText label="Name" value={p.full_name || ''} onSave={(full_name) => update(p, { full_name }, 'Name updated')} />
                 <div className="muted small person-meta">
-                  Joined {new Date(p.created_at).toLocaleDateString()}
+                  Joined {new Date(p.created_at).toLocaleDateString('en-US')}
                   {p.id === me?.id && <span className="pill">You</span>}
                   {p.is_admin && p.role !== 'pending' && <span className="pill pill-admin"><Icon name="gear" size={12} /> Admin</span>}
                   {methods[p.id] && (
@@ -3415,7 +3411,7 @@ function SignInCodeModal({ person, onClose }: { person: Profile; onClose: () => 
             <li>Tap <strong>I have a sign-in code</strong> and enter this code.</li>
             <li>Tap <strong>Save passkey</strong> when the app asks.</li>
           </ol>
-          <p className="muted small">Works once, until {new Date(result.expires_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. Making a new code cancels this one. Give it to them in person.</p>
+          <p className="muted small">Works once, until {new Date(result.expires_at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}. Making a new code cancels this one. Give it to them in person.</p>
           <button className="btn btn-primary btn-block" onClick={onClose}>Done</button>
         </>
       ) : (

@@ -1,5 +1,8 @@
 import type { ShiftDef } from './types';
 
+/** Always AM and PM, even on a phone set to military time (the owner's rule). Every time on screen goes through this file. */
+const CLOCK = { hour: 'numeric', minute: '2-digit', hour12: true } as const;
+
 /** YYYY-MM-DD in the device's local time zone. */
 export function localDate(d: Date = new Date()): string {
   const y = d.getFullYear();
@@ -37,7 +40,7 @@ export function weekStart(date: string): string {
 
 export function formatClock(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
-  return new Date(2000, 0, 1, h || 0, m || 0).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return new Date(2000, 0, 1, h || 0, m || 0).toLocaleTimeString('en-US', CLOCK);
 }
 
 export function hoursUntil(iso: string, hours: number): number {
@@ -52,21 +55,16 @@ export function formatHours(h: number): string {
 }
 
 export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('en-US', CLOCK);
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', ...CLOCK });
 }
 
 export function formatDay(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 export function timeAgo(iso: string): string {

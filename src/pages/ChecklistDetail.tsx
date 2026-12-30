@@ -22,7 +22,7 @@ export default function ChecklistDetail() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const date = params.get('date') || today;
-  const { progress, crew, otherDays, loading, reload } = useChecklists(date);
+  const { progress, otherDays, loading, reload } = useChecklists(date);
 
   const p = progress.find((x) => x.template.id === id);
 
@@ -120,7 +120,7 @@ export default function ChecklistDetail() {
       </div>
 
       {editButton}
-      <ChecklistTasks p={p} crew={crew} date={date} here={here} reload={reload} />
+      <ChecklistTasks p={p} date={date} here={here} reload={reload} />
     </div>
   );
 }

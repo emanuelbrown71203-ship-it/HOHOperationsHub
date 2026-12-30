@@ -90,7 +90,7 @@ function say(field: string, v: unknown, settings: AppSettings): string {
   if (field === 'home_next_before' || field === 'home_prev_after') return Number(v) >= 1440 ? 'all day' : `${v} min`;
   if (field === 'cleaning_goal') return `${v}%`;
   if (field === 'time_block') return blockLabel(settings, v as 1 | 2);
-  if (field === 'month_slots') return Object.entries(v as Record<string, number>).map(([m, s]) => `${new Date(`${m}-01T12:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}: open day ${s}`).join(', ') || 'none';
+  if (field === 'month_slots') return Object.entries(v as Record<string, number>).map(([m, s]) => `${new Date(`${m}-01T12:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}: open day ${s}`).join(', ') || 'none';
   if (Array.isArray(v)) return v.map((x) => (isObj(x) ? String(x.name ?? x.title ?? '') : WORDS[field]?.[String(x)] ?? String(x) ?? '')).filter(Boolean).join(', ') || `${v.length}`;
   if (typeof v === 'string' && /^\d\d:\d\d(:\d\d)?$/.test(v)) return formatClock(v.slice(0, 5));
   return WORDS[field]?.[String(v)] ?? String(v);

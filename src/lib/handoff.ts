@@ -71,7 +71,7 @@ export function nextShift(date: string, shift: string, shiftNames: string[], clo
 /** "Monday PM" (or "Mon PM"): always the day AND the shift, so nobody has to guess which one is meant. */
 export function shiftName({ date, shift }: ShiftRef, style: 'long' | 'short' = 'long'): string {
   const [y, m, d] = date.split('-').map(Number);
-  return `${new Date(y, m - 1, d).toLocaleDateString([], { weekday: style })} ${shift}`;
+  return `${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: style })} ${shift}`;
 }
 
 /** "last night", "this morning", "tonight"… in the words people use for it. */
@@ -83,5 +83,5 @@ export function shiftWhen({ date, shift }: ShiftRef, today: string, shiftNames: 
   if (date === addDays(today, -1)) return first ? 'yesterday morning' : last ? 'last night' : 'yesterday';
   if (date === addDays(today, 1)) return first ? 'tomorrow morning' : last ? 'tomorrow night' : 'tomorrow';
   const [y, m, d] = date.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }

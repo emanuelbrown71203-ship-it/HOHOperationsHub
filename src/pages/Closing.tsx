@@ -6,7 +6,7 @@ import { WEEKDAYS, dayOf, daysLabel } from '../lib/days';
 import { closingLists } from '../lib/closing';
 import { nextShift, openDay, shiftName } from '../lib/handoff';
 import type { ClosingPart } from '../lib/types';
-import { clockKey, taskTimes, useChecklists, startOf } from '../lib/useChecklists';
+import { clockKey, useChecklists, startOf } from '../lib/useChecklists';
 import { cleaningFor, tonight, useCleaning, type CleanItem } from '../lib/useCleaning';
 import { useExpectations } from '../lib/useExpectations';
 import { pictures, useSharedCount } from '../lib/useNightPhotos';
@@ -80,11 +80,10 @@ export default function Closing() {
   const line = main?.cleaningLine;
   const lineDone = !!line && main!.checks.has(line.id);
   const hideLine = !!line && n.total > 0 && (n.left > 0 || lineDone) && !line.requires_photo && !line.details && !main!.subtasks.get(line.id)?.length;
-  const times = taskTimes(main?.items ?? [], starts);
   const tasks = (main?.items ?? []).filter((i) => !(hideLine && i === line));
-  // "By 8:00 PM" has to be finished when the second part starts, so it's part of the first.
-  const early = tasks.filter((i) => { const t = times.get(i.id); return !!t && clockKey(t) < clockKey(focus); });
-  const later = tasks.filter((i) => !early.includes(i));
+  // Everything on the closing list is under Closing, a task with a head start (7:00 PM) too, earliest first. Only its own line about the cleaning stays with the cleaning.
+  const early = tasks.filter((i) => i === line);
+  const later = tasks.filter((i) => i !== line);
   const checked = (list: typeof tasks) => list.filter((i) => main!.checks.has(i.id)).length;
 
   // Closing lists someone else works through; the closing lead keeps an eye on them.
@@ -116,7 +115,7 @@ export default function Closing() {
   const finished = (s: Step) => s.total > 0 && s.done === s.total;
   const nowKey = clockKey(`${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`);
   const second = nowKey >= clockKey(focus);
-  const current = shift !== closing ? '' : !second ? 'clean' : finished(close) || close.total === 0 ? 'leave' : 'close';
+  const current = shift !== closing ? '' : !second && !finished(clean) ? 'clean' : finished(close) || close.total === 0 ? 'leave' : 'close';
   const late = second && clean.done < clean.total;
   const done = clean.done + close.done;
   const total = clean.total + close.total;
@@ -185,23 +184,23 @@ export default function Closing() {
                 {isAdmin && <Link to="/setup?tab=cleaning" className="btn btn-primary"><Icon name="plus" size={18} /> Add cleaning tasks</Link>}
               </div>
             ) : (
-              <NightCleaning items={cleanEarly} crew={crew} date={today} actions={actions} onOpen={setOpen} />
+              <NightCleaning items={cleanEarly} date={today} actions={actions} onOpen={setOpen} />
             )}
             {main && early.length > 0 && (
               <div className="stack-sm sec-checklists">
-                <ListHeading name={`${main.template.name}: start before ${formatClock(focus)}`} done={checked(early)} total={early.length}>{listDays}</ListHeading>
-                <ChecklistTasks p={{ ...main, items: early }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
+                <ListHeading name={main.template.name} done={checked(early)} total={early.length}>{listDays}</ListHeading>
+                <ChecklistTasks p={{ ...main, items: early }} date={today} here={from} reload={reload} cleaningApart />
               </div>
             )}
           </NightBlock>
 
           <NightBlock id="closing-close" time={`${formatClock(focus)} to close`} step={close} icon="moon" now={current === 'close'} className="sec-checklists"
             action={isAdmin && main && <Link to={`/checklists/${main.template.id}?edit=1`} state={{ from }} className="btn btn-ghost btn-sm"><Icon name="edit" size={16} /> Edit closing tasks</Link>}>
-            {cleanLate.length > 0 && <NightCleaning items={cleanLate} crew={crew} date={today} actions={actions} onOpen={setOpen} />}
+            {cleanLate.length > 0 && <NightCleaning items={cleanLate} date={today} actions={actions} onOpen={setOpen} />}
             {main ? later.length > 0 && (
               <div className="stack-sm">
                 <ListHeading name={main.template.name} done={checked(later)} total={later.length}>{listDays}</ListHeading>
-                <ChecklistTasks p={{ ...main, items: later }} crew={crew} date={today} here={from} reload={reload} cleaningApart />
+                <ChecklistTasks p={{ ...main, items: later }} date={today} here={from} reload={reload} cleaningApart />
               </div>
             ) : (
               <div className="empty">No closing checklist for today. {isAdmin ? <Link to="/setup?tab=closinglist">Pick one in Setup → Closing Lead checklist.</Link> : 'An admin can add one in Setup.'}</div>

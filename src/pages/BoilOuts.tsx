@@ -8,6 +8,7 @@ import { KINDS, boilLine, boilShift, comingUp, dayCount, everyWeeks, fryDates, f
 import type { Fryer, HennyKind } from '../lib/types';
 import Fold from '../components/Fold';
 import GrowArea from '../components/GrowArea';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 
@@ -85,7 +86,7 @@ export default function BoilOuts() {
                 <span className="boil-day"><strong>{pick.days}</strong><small>{pick.days === 1 ? 'day' : 'days'}</small></span>
               </div>
               <p>{whyThis(pick, today, settings)}</p>
-              {rules.how && <Fold title="How to do it"><p className="pre-line">{rules.how}</p></Fold>}
+              {rules.how && <Fold title="How to do it"><NoteText text={rules.how} /></Fold>}
               <button type="button" className="btn btn-primary btn-block" disabled={saving} onClick={() => save(pick.fryer, pick)}><Icon name="done" size={18} /> We boiled out {hennyName(pick.fryer)}</button>
               <button type="button" className="btn btn-ghost btn-block" onClick={() => setOther(pick)}>We can’t do this one</button>
               <p className="muted small center">{actorName ? `Saved under ${actorName}` : 'Choose the HOH Lead first'}</p>

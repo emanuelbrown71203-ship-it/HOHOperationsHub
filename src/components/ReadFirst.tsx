@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useApp } from '../lib/app';
 import type { ToRead, useToRead } from '../lib/useAnnouncements';
+import NoteText from './NoteText';
+import { noteLines } from '../lib/noteLines';
 import Icon from './Icon';
 import Modal from './Modal';
 
@@ -10,13 +12,15 @@ export const READ_EVENT = 'hoh:read-first';
 
 /** One line per point. "7:00 PM: Clean 1st Grill" shows the part before the colon in bold. */
 export function Lines({ text }: { text: string }) {
-  const lines = text.split('\n').map((l) => l.trim().replace(/^[-•]\s+/, '')).filter(Boolean);
+  const lines = noteLines(text);
   const show = (l: string) => {
     const m = l.match(/^(.{1,70}?):\s+(.+)$/);
     return m ? <><strong>{m[1]}:</strong> {m[2]}</> : l;
   };
-  if (lines.length === 1) return <p className="expect-one">{show(lines[0])}</p>;
-  return <ul className="expect-lines">{lines.map((l, i) => <li key={i}>{show(l)}</li>)}</ul>;
+  if (lines.length === 1) return <p className="expect-one">{show(lines[0].text)}</p>;
+  // Numbered steps keep their numbers; anything else reads as bullets.
+  if (lines.some((l) => /\d/.test(l.mark))) return <NoteText className="expect-steps" text={text} format={show} />;
+  return <ul className="expect-lines">{lines.map((l, i) => <li key={i}>{show(l.text)}</li>)}</ul>;
 }
 
 /**

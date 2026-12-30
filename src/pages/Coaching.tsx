@@ -6,6 +6,7 @@ import { useRealtime } from '../lib/useRealtime';
 import { addDays, formatDay } from '../lib/dates';
 import type { CoachingNote } from '../lib/types';
 import { orOpenDay } from '../lib/handoff';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import Modal from '../components/Modal';
 import { useConfirm } from '../components/Confirm';
@@ -217,7 +218,7 @@ export function NoteCard({ note: n, onEdit, onChanged, compact }: { note: Coachi
         {n.shared_with_lead && <span className="pill">Shared with them</span>}
         <span className="muted small coach-date">{formatDay(n.created_at.slice(0, 10))} · {n.created_by_name}</span>
       </div>
-      <p className="coach-text">{n.note}</p>
+      <p className="coach-text"><NoteText text={n.note} /></p>
       {canSchedule && (n.follow_up_on || !compact) && (
         <div className="coach-foot">
           {n.follow_up_on && (

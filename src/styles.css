@@ -538,6 +538,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--s
 .check-meta { font-family: var(--font-mono); font-size: 0.76rem; color: var(--c-check); font-weight: 500; }
 .check-details { color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
 .check-row.checked .check-details { display: none; }
+/* Notes: each step or bullet on its own line, the words lined up beside the number. */
+.note-lines { display: flex; flex-direction: column; gap: 5px; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+.note-line { display: block; }
+.note-line.marked { display: grid; grid-template-columns: 1.35em minmax(0, 1fr); column-gap: 4px; }
+.note-lines.wide .note-line.marked { grid-template-columns: 1.9em minmax(0, 1fr); }
+.note-line.marked > b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.note-line.under { margin-left: calc(1.35em + 4px); }
+.note-line.gap { margin-top: 6px; }
+.note-lines.check-details { margin-top: 2px; }
+.expect-steps { gap: 8px; line-height: 1.4; }
+.note-preview { display: grid; gap: 6px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-weight: 400; }
+.note-preview > small { color: var(--muted); font-weight: 700; }
+.done-by { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--c-check) 13%, transparent); color: var(--c-check); font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
+.done-by b { font-weight: 800; }
+.done-by .icon { flex: none; }
 .check-group { display: flex; align-items: center; gap: 8px; margin: 10px 4px -2px; font-size: 0.82rem; font-weight: 850; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-check); }
 .check-group:first-child { margin-top: 0; }
 .check-group small { margin-left: auto; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--muted); }
@@ -602,18 +617,17 @@ textarea.inline-input { line-height: 1.35; }
 .add-row input:first-child { flex: 1; min-width: 180px; width: auto; }
 .add-row select { width: auto; }
 .time-input { width: 140px; flex: none; }
-.time-field { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
-.time-field input { width: 130px; min-height: 44px; }
+.time-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
 /* A part of the day: its name on one line, its two times under it. */
 .part-edit li { flex-wrap: wrap; }
 .part-edit .grow { flex: 1 1 calc(100% - 120px); }
 .part-edit li > .icon-btn { order: 1; }
 .part-edit .time-field { order: 2; }
-.part-edit .grow + .time-field { margin-left: 40px; }
+.part-edit .time-field { margin-left: 40px; }
+.part-edit .time-field > span:first-child { min-width: 92px; }
 .shift-list li { flex-wrap: wrap; }
 .shift-list .inline-input { min-width: 70px; }
-.shift-list .time-field input { width: 140px; }
-@media (max-width: 520px) { .shift-list .time-field > span { display: none; } }
+@media (max-width: 520px) { .shift-list .time-field > span:not(.time-pick) { display: none; } }
 .shift-chip { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--tone-a), var(--tone-b)); flex: none; }
 
 .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--muted); min-height: 44px; padding: 0 4px; cursor: pointer; }
@@ -1232,8 +1246,13 @@ textarea.inline-input { line-height: 1.35; }
 .photo-chip.on { border: 1px solid transparent; background: color-mix(in srgb, var(--c-check) 15%, transparent); color: var(--c-check); }
 .task-chips { order: 5; display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 calc(100% - 40px); margin-left: 40px; }
 .builder .segmented { max-width: 100%; overflow-x: auto; }
-.time-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.time-row input { flex: 1; min-width: 0; width: auto; }
+.time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.time-pick { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--ink); }
+.time-pick.time-pick select { width: auto; min-width: 0; min-height: 44px; padding: 6px 24px 6px 10px; background-position: right 6px center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ampm { display: inline-flex; margin-left: 4px; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.ampm button { min-width: 42px; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 0.92rem; font-weight: 750; }
+.ampm button.on { background: var(--sec, var(--brand)); color: var(--on-color); }
+.ampm button:disabled { opacity: 0.5; }
 .time-row .btn { flex: none; white-space: nowrap; }
 @media (max-width: 600px) {
   .photo-chip { margin-left: 40px; }
@@ -1745,13 +1764,12 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 .expect-edit .row-gap { margin-bottom: 8px; }
 .text-ok { color: var(--ok, #1d7a3a); font-weight: 700; }
 @media (max-width: 520px) {
-  .part-edit li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; }
+  .part-edit li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; }
   .part-edit .grow { grid-column: 2; min-width: 0; }
   .part-edit .grow .inline-input { width: 100%; }
-  .part-edit .time-field, .part-edit .grow + .time-field { grid-column: 2; grid-row: 2; margin-left: 0; }
+  .part-edit .time-field { grid-column: 2 / 4; grid-row: 2; margin-left: 0; }
   .part-edit .time-field ~ .time-field { grid-row: 3; }
-  .part-edit .time-field input { margin-left: auto; }
-  .part-edit .time-field > span { display: inline; }
+  .part-edit .time-field > span:first-child { display: block; flex: 1 0 100%; }
   .part-edit li > .icon-btn { grid-column: 3; grid-row: 1; }
   .expect-edit .inline-input { padding-left: 6px; padding-right: 0; }
 }
@@ -1896,8 +1914,7 @@ button.ack-card { width: 100%; text-align: left; font: inherit; color: inherit; 
 /* When to start each to-do of a closing position */
 .todo-start { display: inline-flex; align-items: center; gap: 5px; font-size: 0.88rem; font-weight: 800; color: var(--c-check); }
 .check-row.checked .todo-start { color: var(--muted); }
-.start-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 750; }
-.start-pick input { width: auto; min-height: 40px; padding: 6px 10px; }
+.start-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 750; }
 
 /* The app's own camera: stays open, so several pictures can be taken in a row. Always dark, like any camera. */
 .camera { position: fixed; inset: 0; z-index: 68; display: flex; flex-direction: column; background: #0b0f1a; color: #fff; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); overscroll-behavior: contain; }

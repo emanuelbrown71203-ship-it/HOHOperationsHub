@@ -120,9 +120,10 @@ called **Closing leads** on screen (Setup → Closing leads, table still `cleani
 (`actor_lead_id()` refuses it, `actor_name()` accepts it while they're on the list). On a shared device `ClosingScope` (`src/lib/app.tsx`) credits
 `/closing`, `/expectations` and pages opened from there to the closing lead picked for that day (`CloserPicker`); the handoff stays the HOH Lead's. With
 anyone on the list, the closing expectations are asked of them instead of the HOH Leads.
-**Order of the closing page** (1.18.0, "I hate when early tasks are put at the end of the screen"): `/closing` runs in the order of the night: 1 Cleaning (6-8, plus any
-task that starts before 8:00), 2 Closing (8-close), 3 Before you leave, with a bar that sticks to the top. Tasks sort by time everywhere (`inTimeOrder()` in `useChecklists.ts`). Never
-put an early task under a later one.
+**Order of the closing page** (1.18.0, "I hate when early tasks are put at the end of the screen"): `/closing` runs in the order of the night: 1 Cleaning (6-8; cleaning only,
+not the closing list), 2 Closing (8-close), 3 Before you leave, with a bar that sticks to the top. Tasks sort by time everywhere (`inTimeOrder()` in `useChecklists.ts`). Never
+put an early task under a later one. The whole closing list is under Closing, also a task that starts at 7:00 for a
+head start (1.27.0; until then those sat in the Cleaning part).
 **Closing position checklists** (1.18.0): `positions.closing`, their own area on Checklists and their own Setup page; done once a night, no parts of the day, shown on the closing page
 under "Keep an eye on". Migration 0041 typed in the store's paper lists for every position (closing parts there, the rest by part of the day).
 **iPad link** (1.18.0): `/tablet` (admins; menu "iPad link", Setup → HOH Kitchen Tablet) shows the team link as a QR code made on the device, never through an outside service.
@@ -175,8 +176,14 @@ Account actions that go through the edge functions are noted with `note_account_
 **Fry Hennies** (1.26.0): two kinds of Henny, `fryers.kind`: chicken (refined peanut oil, spicy ones included) and fry (canola oil). The fry ones have their own rotation, only on `boil_outs.fry_days` (Saturday), whichever has gone the longest; a missed one waits for the next
 fry day, it never moves to a weekday. A Saturday can ask for a chicken and a fry one: `boil_outs.planned` is the chicken answer, `for_fry` the fry answer, neither = an extra. One can't stand in for the other. Go through `todays` from `useBoilOuts()`; the oil names are in Setup → Boil outs.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
-deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
-Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
+deep. They are optional and never count (ring, points, report); ticking the last one finishes the big task. **They start open** with the arrow down, and the arrow closes them
+(1.27.0, "make sure it's down at first so that they see it and they can't say that they didn't see it"; they used to start folded). In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
+**No name on a task until it's done** (1.27.0, "keep their name off of the task until they've hit complete, and then show them that their name is attached to it and the time"): `DoneBy` ("Done by Riley at 8:42 PM") on every
+finished task, no name before that, not even on "Last done". The nightly split between the closing leads still exists (`private.cleaning_people`, `cleaning_plan`) but only feeds the record directors and admins see.
+**Notes keep their lines** (1.27.0): every how-to, notice and note is shown with `NoteText` (steps "1." and bullets "-" on their own lines, words lined up; steps typed as one long line are split), and `NotePreview` under a how-to box in Setup shows
+what the team will see. Never print a note as plain text in a span.
+**AM/PM only, never military time** (1.27.0): the owner's phone is on military time and the app must not follow it. Show times with `formatTime` / `formatClock` / `formatDateTime` (fixed to `en-US`, `hour12`), and ask for one with `TimePick`
+(hour, minutes, AM/PM buttons); never `<input type="time">`, which follows the phone. Values are still stored as "19:00".
 **Position to-dos by part of the day** (1.17.0): `position_tasks.part` = a `day_parts` key. One with a part is done once that day whichever shift did it; one
 without ("Any time") starts fresh every shift. Pasting a line that is just a part's name puts what follows there (`partLine`).
 **Waste Log back end** (1.12.0): `waste_entries.in_back_end` (null = never asked), switch `waste_ask_back_end`. The owner enters waste

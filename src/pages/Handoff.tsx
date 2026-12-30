@@ -10,6 +10,7 @@ import { shiftTone } from '../lib/tone';
 import { useSchedule } from '../lib/useSchedule';
 import type { HandoffPhoto, NightPhoto, ShiftHandoff, ShiftRating } from '../lib/types';
 import { ClosedToday } from '../components/ClosedToday';
+import NoteText from '../components/NoteText';
 import Icon from '../components/Icon';
 import Stars, { RATING_WORDS } from '../components/Stars';
 import { PhotoPicker, PhotoThumb } from '../components/Photo';
@@ -246,7 +247,7 @@ export function RateCard({
     <>
       {handoff?.notes && (
         <blockquote className="handoff-note">
-          {handoff.notes}
+          <NoteText text={handoff.notes} />
           <cite>{handoff.notes_by_name}{handoff.notes_at ? ` · ${formatTime(handoff.notes_at)}` : ''}</cite>
         </blockquote>
       )}
@@ -303,7 +304,7 @@ export function RateCard({
                   <div key={c} className="cat-row" role="group" aria-label={c}>
                     <span className="cat-what">
                       <span className="cat-name">{c}</span>
-                      {settings.rating_notes[c] && <small>{settings.rating_notes[c]}</small>}
+                      {settings.rating_notes[c] && <small><NoteText text={settings.rating_notes[c]} /></small>}
                     </span>
                     <Stars value={scores[c] ?? 0} onChange={(v) => setScores((s) => ({ ...s, [c]: v }))} />
                   </div>
@@ -507,7 +508,7 @@ function HistoryRow({ handoff, rating, photos, closing, tone }: { handoff: Shift
         <div className="history-body">
           {handoff.notes && (
             <blockquote className="handoff-note">
-              {handoff.notes}
+              <NoteText text={handoff.notes} />
               <cite>{handoff.notes_by_name}</cite>
             </blockquote>
           )}

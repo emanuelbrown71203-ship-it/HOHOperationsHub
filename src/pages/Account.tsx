@@ -261,8 +261,8 @@ function PasskeysCard() {
               <div className="grow">
                 <strong>{row.friendly_name ?? 'Passkey'}</strong>
                 <div className="muted small">
-                  Added {new Date(row.created_at).toLocaleDateString()}
-                  {row.last_used_at ? ` · last used ${new Date(row.last_used_at).toLocaleDateString()}` : ''}
+                  Added {new Date(row.created_at).toLocaleDateString('en-US')}
+                  {row.last_used_at ? ` · last used ${new Date(row.last_used_at).toLocaleDateString('en-US')}` : ''}
                 </div>
               </div>
               <button className="icon-btn" onClick={() => remove(row)} aria-label={`Remove ${row.friendly_name ?? 'passkey'}`}>
