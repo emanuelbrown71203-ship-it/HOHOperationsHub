@@ -19,12 +19,15 @@ import {
   type DayPart,
   type LeadExpectations,
   type HohLead,
+  type BoilOutSettings,
+  type Fryer,
   type Profile,
   type Role,
   type WasteItem,
 } from '../lib/types';
 import { closingLeadLists, closingLists } from '../lib/closing';
-import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, orOpenDay, slotIn, taskDay } from '../lib/handoff';
+import { boilShift, countFrom, dayCount, everyWeeks, hennyName, nextSetDay, useBoilOuts } from '../lib/useBoilOuts';
+import { firstOfNextMonth, monthSlots, monthlyDay, openMonth, openDay, orOpenDay, slotIn, taskDay } from '../lib/handoff';
 import DragHandle, { moveRow } from '../components/DragHandle';
 import Icon, { type IconName } from '../components/Icon';
 import BackLink from '../components/BackLink';
@@ -45,9 +48,10 @@ import { blockLabel, everyLabel, whenLabel } from '../lib/useCleaning';
 import { POINT_LABELS, withDefaults } from '../lib/usePoints';
 import { SECTIONS, sectionLabel, type SectionKey } from '../lib/sections';
 import Fold from '../components/Fold';
+import ChangeLog, { useNewChanges } from '../components/ChangeLog';
 import { usePendingCount } from '../lib/usePendingCount';
 
-type Tab = 'tablet' | 'closingpositions' | 'closinglist' | 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'expectations' | 'positions' | 'cleaning' | 'crew' | 'closing' | 'waste' | 'scores' | 'points';
+type Tab = 'log' | 'boilouts' | 'tablet' | 'closingpositions' | 'closinglist' | 'store' | 'notifications' | 'sections' | 'testdata' | 'open' | 'team' | 'leads' | 'checklists' | 'expectations' | 'positions' | 'cleaning' | 'crew' | 'closing' | 'waste' | 'scores' | 'points';
 
 /** Older links and bookmarks still open the right page. */
 const OLD_TABS: Record<string, Tab> = { equipment: 'waste', alerts: 'notifications', people: 'team', sample: 'testdata' };
@@ -72,6 +76,7 @@ export default function Setup() {
   const [params] = useSearchParams();
   const raw = params.get('tab') ?? '';
   const pending = usePendingCount(true);
+  const changes = useNewChanges();
   const off = SECTIONS.filter((x) => (settings.hidden_sections ?? []).includes(x.key)).length;
   const testShown = settings.show_test_data !== false;
   const guest = settings.guest_access ?? 'off';
@@ -85,6 +90,10 @@ export default function Setup() {
         {
           key: 'notifications', label: 'Phone notifications', hint: 'Which alerts go to phones: handoff reminder, broken or needed, shift rated', icon: 'bell',
           status: settings.notifications_enabled ? { text: 'On', tone: 'ok' } : { text: 'Off', tone: 'plain' },
+        },
+        {
+          key: 'log', label: 'Change log', hint: 'Who changed what in the app, and when: lists added or deleted, start times, tasks, people and settings', icon: 'history',
+          status: changes ? { text: `${changes >= 100 ? '99+' : changes} new`, tone: 'warn' } : undefined,
         },
       ],
     },
@@ -124,6 +133,7 @@ export default function Setup() {
         { key: 'checklists', label: 'Checklists', hint: 'The HOH Lead’s AM and PM lists: tasks, subtasks, start times, how-to notes, photo tasks', icon: 'check' },
         { key: 'positions', label: 'Position checklists', hint: 'A to-do list for each position, by part of the day, when it starts, and its photo', icon: 'file' },
         { key: 'cleaning', label: 'Cleaning tasks', hint: 'Each day’s cleaning, which day of the month each monthly task is on, and how many photos each one needs', icon: 'broom' },
+        { key: 'boilouts', label: 'Boil outs', hint: 'Your Hennies, the day each one is on, which ones go on set days like every other Saturday, and the reasons to pick from', icon: 'flame' },
         { key: 'waste', label: 'Waste Log', hint: 'Items, reasons and units to pick from, and the night waste photo', icon: 'trash' },
       ],
     },
@@ -200,6 +210,8 @@ export default function Setup() {
         <span className="page-icon"><Icon name={page.icon} size={22} /></span>
         <h1>{page.label}</h1>
       </div>
+      {page.key === 'log' && <ChangeLog />}
+      {page.key === 'boilouts' && <BoilOutsEditor />}
       {page.key === 'tablet' && <TabletLink />}
       {page.key === 'store' && <StoreEditor />}
       {page.key === 'notifications' && <NotificationsEditor />}
@@ -541,7 +553,7 @@ function TestDataEditor() {
   );
 }
 
-function PointInput({ value, onSave, label, unit = 'pts' }: { value: number; onSave: (n: number) => void; label: string; unit?: string }) {
+function PointInput({ value, onSave, label, unit = 'pts', max = 100 }: { value: number; onSave: (n: number) => void; label: string; unit?: string; max?: number }) {
   const [v, setV] = useState(String(value));
   useEffect(() => setV(String(value)), [value]);
   return (
@@ -550,13 +562,13 @@ function PointInput({ value, onSave, label, unit = 'pts' }: { value: number; onS
         type="number"
         inputMode="numeric"
         min={0}
-        max={100}
+        max={max}
         value={v}
         aria-label={label}
         onChange={(e) => setV(e.target.value)}
         onBlur={() => {
           const n = Math.round(Number(v));
-          if (!Number.isFinite(n) || n < 0 || n > 100) setV(String(value));
+          if (!Number.isFinite(n) || n < 0 || n > max) setV(String(value));
           else if (n !== value) onSave(n);
         }}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
@@ -2577,6 +2589,128 @@ function CleaningJobSheet({ task, areas, onClose, onSaved }: { task: CleaningTas
 }
 
 /* ------------------------------------------------------------------ */
+/* Boil outs                                                           */
+/* ------------------------------------------------------------------ */
+function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className={`toggle ${on ? 'toggle-on' : ''}`}>
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span className="toggle-track" aria-hidden="true"><span /></span>
+      <span>{children}</span>
+    </label>
+  );
+}
+
+/** The Hennies: the day each one is on, set days, and what the AM shift picks from when it did another one. */
+function BoilOutsEditor() {
+  const { today, settings, shiftNames, toast } = useApp();
+  const { rows: all, run, load } = useTable<Fryer>('fryers');
+  const { logs } = useBoilOuts();
+  const save = useSaveSettings();
+  const b = settings.boil_outs;
+  const put = (change: Partial<BoilOutSettings>, message?: string) => save({ boil_outs: { ...b, ...change } }, message);
+  const rows = all.filter((f) => f.active);
+  const [name, setName] = useState('');
+  const [day, setDay] = useState('');
+  const [spicy, setSpicy] = useState(false);
+  const patch = (f: Fryer, change: Partial<Fryer>, message?: string) => run(supabase.from('fryers').update(change).eq('id', f.id), message);
+
+  /** Every other Saturday, on the Saturday the other ones don't have. */
+  function openSaturday(skip?: string): string {
+    const taken = rows.filter((f) => f.id !== skip && f.every_weeks).map((f) => nextSetDay(f, today));
+    let d = addDays(today, (6 - dayOf(today) + 7) % 7);
+    if (settings.closed_days.includes(6)) d = openDay(today, 1, settings.closed_days);
+    return taken.includes(d) && !taken.includes(addDays(d, 7)) ? addDays(d, 7) : d;
+  }
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const n = Math.round(Number(day || 0));
+    if (!name.trim()) return;
+    if (!Number.isFinite(n) || n < 0 || n > 999) return toast('The day has to be a number, like 6', 'error');
+    if (rows.some((f) => f.name.trim().toLowerCase() === name.trim().toLowerCase() && f.spicy === spicy)) return toast(`${hennyName({ name, spicy })} is already on the list`, 'error');
+    const row = { name: name.trim(), spicy, count_from: countFrom(n, today, settings), sort_order: nextOrder(all), ...(spicy ? { every_weeks: 2, next_on: openSaturday() } : {}) };
+    if (await run(supabase.from('fryers').insert(row), `Added ${hennyName(row)} on day ${n}`)) { setName(''); setDay(''); }
+  }
+  async function remove(f: Fryer) {
+    if (!(await run(supabase.from('fryers').update({ active: false }).eq('id', f.id)))) return;
+    toast(`Removed ${hennyName(f)}`, 'ok', { undo: async () => { await supabase.from('fryers').update({ active: true }).eq('id', f.id); load(); } });
+  }
+
+  return (
+    <div className="stack">
+      <section className="card stack-sm">
+        <SectionIntro title="Your Hennies">Type each one’s number and the day it’s on right now. From then on the day goes up by itself, and a boil out starts it over. If the app and the Henny ever disagree, change the day here.</SectionIntro>
+        <form className="boil-add" onSubmit={add}>
+          <label className="field"><span>Number or name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="4" /></label>
+          <label className="field"><span>Day it’s on</span><input type="number" inputMode="numeric" min={0} max={999} value={day} onChange={(e) => setDay(e.target.value)} placeholder="0" /></label>
+          <Switch on={spicy} onChange={setSpicy}>Spicy</Switch>
+          <button className="btn btn-primary" disabled={!name.trim()}><Icon name="plus" size={18} /> Add</button>
+        </form>
+        <ul className="edit-list boil-edit">
+          {rows.map((f, i) => {
+            const set = nextSetDay(f, today);
+            return (
+              <li key={f.id}>
+                <DragHandle index={i} count={rows.length} label={hennyName(f)} onMove={(from, to) => run(saveOrder('fryers', moveRow(rows, from, to)))} />
+                <InlineText label="Number or name" value={f.name} onSave={(v) => patch(f, { name: v }, 'Saved')} />
+                <button type="button" className="icon-btn" aria-label={`Remove ${hennyName(f)}`} onClick={() => remove(f)}><Icon name="x" size={18} /></button>
+                <div className="boil-opts">
+                  <div className="boil-line"><strong>{hennyName(f)}</strong> is on day <PointInput label={`Day ${hennyName(f)} is on`} unit="" max={999} value={dayCount(f, logs, today, settings)} onSave={(n) => patch(f, { count_from: countFrom(n, today, settings), count_set_at: new Date().toISOString() }, `${hennyName(f)} is on day ${n}`)} /></div>
+                  <div className="boil-line">
+                    <Switch on={f.spicy} onChange={(v) => patch(f, v && !f.every_weeks ? { spicy: v, every_weeks: 2, next_on: openSaturday(f.id) } : { spicy: v }, 'Saved')}>Spicy</Switch>
+                    <Switch on={f.out_of_service} onChange={(v) => patch(f, { out_of_service: v }, v ? `${hennyName(f)} is skipped until you turn this off` : `${hennyName(f)} is back in the rotation`)}>Out of service</Switch>
+                  </div>
+                  <label className="field">
+                    <span>When it’s boiled out</span>
+                    <select value={f.every_weeks ?? ''} onChange={(e) => { const w = Number(e.target.value) || null; patch(f, { every_weeks: w, next_on: w ? f.next_on ?? openSaturday(f.id) : null }, 'Saved'); }}>
+                      <option value="">When it’s gone the longest</option>
+                      {[1, 2, 3, 4, 6, 8].map((w) => <option key={w} value={w}>{w === 1 ? 'Every week, on a set day' : w === 2 ? 'Every other week, on a set day' : `Every ${w} weeks, on a set day`}</option>)}
+                    </select>
+                  </label>
+                  {f.every_weeks && set && (
+                    <label className="field">
+                      <span>Next one on</span>
+                      <DateBox value={set} label={`Next boil out of ${hennyName(f)}`} onSave={(v) => (settings.closed_days.includes(dayOf(v)) ? toast(`You’re closed on ${WEEKDAYS[dayOf(v)]}s. Pick another day`, 'error') : patch(f, { next_on: v }, `Next one ${formatDay(v)}`))} />
+                      <small className="muted">{hennyName(f)} is the boil out {everyWeeks({ ...f, next_on: set })}. It goes ahead of the one that’s gone the longest.</small>
+                    </label>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {!rows.length && <p className="muted">Nothing here yet. Once you add one, the shift sees which one to boil out.</p>}
+        {rows.length > 0 && <div><Link to="/boil-outs" className="btn btn-ghost btn-sm"><Icon name="flame" size={16} /> See the page</Link></div>}
+      </section>
+
+      <section className="card stack-sm">
+        <SectionIntro title="Reasons to pick from">When a shift boils out a different one, or none, it has to say why. They can also write their own.</SectionIntro>
+        <ListEditor items={b.reasons} noun="reason" onChange={(reasons) => put({ reasons }, 'Saved')} />
+      </section>
+
+      <section className="card stack-sm">
+        <SectionIntro title="How it works">Who does it and how the days are counted.</SectionIntro>
+        <label className="field">
+          <span>Which shift does it</span>
+          <select value={boilShift(settings, shiftNames)} onChange={(e) => put({ shift: e.target.value }, 'Saved')}>{shiftNames.map((s) => <option key={s}>{s}</option>)}</select>
+        </label>
+        <label className="field"><span>Start by (optional)</span><TimeBox value={b.start_by ?? ''} label="Start the boil out by" onSave={(v) => put({ start_by: v || null }, 'Saved')} /></label>
+        <Segmented label="Right after a boil out it’s on" value={String(b.start_at) as '0' | '1'} options={[['0', 'Day 0'], ['1', 'Day 1']]} onChange={(v) => put({ start_at: Number(v) as 0 | 1 }, 'Saved')} />
+        {settings.closed_days.length > 0 && <Switch on={b.count_closed} onChange={(v) => put({ count_closed: v }, 'Saved')}>The days you’re closed count too</Switch>}
+        <SettingText label="How to do it (optional, shows on the page)" value={b.how} onSave={(how) => put({ how }, 'Saved')} />
+      </section>
+    </div>
+  );
+}
+
+/** A date that saves once it's picked. */
+function DateBox({ value, label, onSave }: { value: string; label: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return <input type="date" value={v} aria-label={label} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v && v !== value) onSave(v); setV(v || value); }} />;
+}
+
+/* ------------------------------------------------------------------ */
 /* Waste items                                                         */
 /* ------------------------------------------------------------------ */
 function WasteItemsEditor() {
@@ -2991,6 +3125,7 @@ function OpenAccessEditor() {
     const { data, error } = await accountAction<{ key: string }>({ action: 'guest-new-link' });
     setBusy(false);
     if (error || !data?.key) return toast(error ?? 'Could not make a new link.', 'error');
+    noteAccount('team_link');
     setKey(data.key);
     toast('New link made. The old one no longer works.');
   }
@@ -3142,6 +3277,7 @@ function TeamEditor() {
     if (!ok) return;
     const { error } = await accountAction({ action: 'delete-user', userId: p.id });
     if (error) return toast(error, 'error');
+    noteAccount('deleted', p.id);
     toast(`Deleted ${name}`);
     load();
     loadMethods();
@@ -3151,6 +3287,7 @@ function TeamEditor() {
     if (!(await confirm({ title: `Remove ${p.full_name || 'their'}'s passkeys?`, body: 'Use this if a phone or tablet is lost or replaced. They will need a sign-in code to set up a new passkey.', confirmLabel: 'Remove passkeys', danger: true }))) return;
     const { data, error } = await accountAction<{ removed: number }>({ action: 'remove-passkeys', userId: p.id });
     if (error) return toast(error, 'error');
+    noteAccount('passkeys', p.id);
     toast(`Removed ${data?.removed ?? 0} passkey${data?.removed === 1 ? '' : 's'}`);
     loadMethods();
   }
@@ -3244,6 +3381,7 @@ function SignInCodeModal({ person, onClose }: { person: Profile; onClose: () => 
     const { data, error } = await accountAction<{ code: string; expires_at: string }>({ action: 'code-create', userId: person.id });
     setBusy(false);
     if (error || !data) return toast(error ?? 'Could not make a code', 'error');
+    noteAccount('signin_code', person.id);
     setResult(data);
   }
 
@@ -3284,6 +3422,11 @@ function suggestPassword() {
   return `${words[n[0] % words.length]}-${2000 + (n[1] % 7999)}`;
 }
 
+/** Account changes made by a server function: tell the change log which one (the database fills in who). */
+const noteAccount = (action: 'password' | 'passkeys' | 'signin_code' | 'team_link' | 'deleted', person?: string) => {
+  supabase.rpc('note_account_change', { p_action: action, p_person: person ?? null }).then(({ error }) => { if (error) console.warn('change log', error.message); });
+};
+
 function SetPasswordModal({ person, onClose }: { person: Profile; onClose: () => void }) {
   const { toast } = useApp();
   const [password, setPassword] = useState(suggestPassword);
@@ -3305,6 +3448,7 @@ function SetPasswordModal({ person, onClose }: { person: Profile; onClose: () =>
       }
       return toast(message, 'error');
     }
+    noteAccount('password', person.id);
     setDone(true);
   }
 

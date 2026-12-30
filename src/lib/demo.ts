@@ -7,13 +7,14 @@
 import { addDays, localDate, weekStart } from './dates';
 import { dayOf } from './days';
 import { isClosed, monthSlots, taskDay, openDay, openMonth } from './handoff';
+import { hennyName } from './hennyName';
 import { DEFAULT_SETTINGS } from './types';
 
 type Row = Record<string, any>;
 type Db = Record<string, Row[]>;
 type Result = { data: any; error: { message: string; code?: string } | null };
 
-const DB_KEY = 'hoh.demo.db.v10';
+const DB_KEY = 'hoh.demo.db.v12';
 const SESSION_KEY = 'hoh.demo.session.v1';
 
 export const DEMO_ACCOUNTS = [
@@ -313,6 +314,22 @@ function seed(): Db {
     ],
     shift_handoffs: handoffs, handoff_photos: photos, shift_ratings: ratings, positions, position_files: positionFiles, position_tasks: positionTasks, position_checks: [], night_photos: nightPhotos, announcements: [{ id: 'ann-1', title: 'New glove rule', body: 'Change gloves every time you switch from raw to cooked\nBreading: new gloves after every bag', audience: 'team', version: 1, active: true, created_by_name: 'Alex Rivera', created_at: minutesAgo(60 * 26) }], lead_acknowledgments: [{ id: uid(), announcement_id: 'ann-1', version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }, { id: uid(), version: 1, work_date: yesterday, acknowledged_at: minutesAgo(60 * 20), user_id: 'u-kitchen', lead_id: 'lead-4', performed_by_name: 'Avery', is_test: true }],
     cleaning_tasks: cleaningTasks, cleaning_logs: cleaningLogs, cleaning_crew: cleaningCrew, cleaning_plan: cleaningPlan,
+    fryers: ([['1', 6, false], ['2', 11, false], ['3', 2, false], ['4', 9, false], ['5', 4, false], ['1', 12, true], ['2', 14, true]] as [string, number, boolean][]).map(([name, days, spicy], i) => {
+      const saturday = addDays(today, (6 - new Date(`${today}T12:00`).getDay() + 7) % 7);
+      return { id: `henny-${i + 1}`, name, spicy, count_from: addDays(today, -days), count_set_at: minutesAgo(60 * 24 * 20), every_weeks: spicy ? 2 : null, next_on: spicy ? addDays(saturday, name === '1' ? -14 : -7) : null, out_of_service: false, active: true, sort_order: i + 1, created_at: minutesAgo(60 * 24 * 20) };
+    }),
+    boil_outs: ([['henny-7', 'Spicy Henny 2', 2, 14, null, null], ['henny-5', 'Henny 5', 4, 12, 'henny-2', 'Another Henny’s oil was burnt']] as [string, string, number, number, string | null, string | null][]).map(([id, fryer_name, ago, days_at, other, reason], i) => ({
+      id: `boil-${i}`, work_date: addDays(today, -ago), shift: 'AM', planned: true, assigned_id: other ?? id, assigned_name: other ? 'Henny 2' : fryer_name, fryer_id: id, fryer_name, days_at, reason, note: null,
+      done_at: minutesAgo(60 * 24 * ago), user_id: 'u-kitchen', lead_id: null, performed_by_name: 'Jordan', is_test: true,
+    })),
+    change_log: ([
+      [60 * 75, 'app_settings', 'changed', null, null, { close_time: { from: '22:30', to: '23:00' } }, null],
+      [60 * 74, 'checklist_templates', 'deleted', 'Old night list', null, {}, ['8:30 PM Break down the line', '> Wipe the shelves', '> Empty the pans', 'Take out the trash']],
+      [60 * 49, 'checklist_items', 'changed', 'Count opening waste', 'AM Opening', { due_time: { from: '06:00:00', to: '05:30:00' } }, null],
+      [60 * 48, 'cleaning_tasks', 'added', 'Descale the steamer', null, { monthly: { from: null, to: true }, month_slot: { from: null, to: 12 } }, null],
+    ] as [number, string, string, string | null, string | null, Row, string[] | null][]).map(([ago, area, action, item, place, changes, contents], i) => ({
+      id: i + 1, changed_at: minutesAgo(ago), actor_id: 'u-morgan', actor_name: 'Morgan Diaz', area, row_id: `old-${i}`, action, item, place, changes, contents,
+    })),
   };
 }
 
@@ -405,7 +422,7 @@ const actorLeadId = (leadId: string | null): string | null => {
 };
 
 /** Tables whose made-up rows (is_test) are hidden from everyone while Setup → Test data is off. */
-const TEST_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries', 'night_photos'];
+const TEST_TABLES = ['boil_outs', 'checklist_checks', 'position_checks', 'cleaning_logs', 'coaching_notes', 'kitchen_requests', 'shift_handoffs', 'shift_ratings', 'waste_entries', 'night_photos'];
 const testDataShown = () => db.app_settings?.[0]?.show_test_data !== false;
 const shown = (table: string): Row[] => {
   const rows = db[table] ?? [];
@@ -457,6 +474,53 @@ function actorName(leadId: string | null): string | Result {
   return p.full_name || 'Unknown';
 }
 
+/** The change log, like the trigger private.log_change(): who changed which setup row, from what to what. */
+const LOGGED = ['fryers', 'app_settings', 'checklist_templates', 'checklist_items', 'positions', 'position_tasks', 'position_files', 'cleaning_tasks', 'cleaning_crew', 'hoh_leads', 'waste_items', 'announcements', 'shift_schedule', 'profiles'];
+const NOT_LOGGED = ['id', 'created_at', 'updated_at', 'created_by', 'created_by_name', 'sort_order', 'is_guest', 'path', 'content_type', 'closing_only', 'template_id', 'position_id', 'shift_date', 'email'];
+function logChange(t: string, before: Row | null, after: Row | null, actor: Row | null | undefined = me()) {
+  if (!LOGGED.includes(t) || (t === 'profiles' && !before)) return;
+  const r = (after ?? before)!;
+  if (r.is_guest) return;
+  const nameIn = (table: string, id: unknown) => { const x = (db[table] ?? []).find((y) => y.id === id); return x ? x.name ?? x.label ?? x.full_name : null; };
+  const value = (k: string, v: any) => {
+    if (v === null || v === undefined) return null;
+    const from: Record<string, string> = { lead_id: 'hoh_leads', crew_id: 'cleaning_crew', profile_id: 'profiles', parent_id: t };
+    if (from[k]) return nameIn(from[k], v);
+    if (k === 'checklist_ids') return v.map((id: string) => nameIn('checklist_templates', id)).filter(Boolean);
+    if (k === 'closing_page' && v.list_id) return { ...v, list_id: nameIn('checklist_templates', v.list_id) };
+    return JSON.parse(JSON.stringify(v));
+  };
+  const changes: Row = {};
+  for (const k of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {
+    if (NOT_LOGGED.includes(k) || JSON.stringify(before?.[k] ?? null) === JSON.stringify(after?.[k] ?? null)) continue;
+    changes[k] = { from: value(k, before?.[k]), to: value(k, after?.[k]) };
+  }
+  let action = !before ? 'added' : !after ? 'deleted' : 'changed';
+  const keys = Object.keys(changes).sort().join();
+  if (before && after) {
+    if (!keys) { if (before.sort_order === after.sort_order) return; action = 'reordered'; }
+    else if (keys === 'active') action = after.active ? 'shown' : 'hidden';
+  }
+  const n = before ?? r;
+  const item = t === 'app_settings' || action === 'reordered' ? null
+    : t === 'shift_schedule' ? `${new Date(`${r.shift_date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} ${r.shift}`
+      : n.label ?? n.name ?? n.title ?? n.full_name ?? n.file_name;
+  const place = t === 'checklist_items' ? nameIn('checklist_templates', r.template_id) : t.startsWith('position_') ? nameIn('positions', r.position_id) : null;
+  const inside = !after && (t === 'checklist_templates' ? db.checklist_items.filter((i) => i.template_id === r.id) : t === 'positions' ? db.position_tasks.filter((i) => i.position_id === r.id) : null);
+  const contents = inside ? inside.filter((i) => i.active && !i.parent_id).sort((a, b) => a.sort_order - b.sort_order).flatMap((i) => [i.label, ...inside.filter((x) => x.active && x.parent_id === i.id).map((x) => `> ${x.label}`)]) : null;
+  const log = (db.change_log ??= []);
+  const now = new Date().toISOString();
+  const last = [...log].reverse().find((e) => e.area === t && e.actor_id === (actor?.id ?? null) && Date.now() - new Date(e.changed_at).getTime() < 3e5 && (action === 'reordered' ? e.action === action && e.place === place : e.row_id === r.id));
+  if (last && action === 'reordered') { last.changed_at = now; return; }
+  if (last?.action === 'changed' && action === 'changed' && Object.keys(last.changes).sort().join() === keys && Object.keys(changes).some((k) => JSON.stringify(last.changes[k].from) !== JSON.stringify(changes[k].to))) {
+    for (const k of Object.keys(changes)) last.changes[k] = { from: last.changes[k].from, to: changes[k].to };
+    last.changed_at = now;
+    return;
+  }
+  log.push({ id: (log[log.length - 1]?.id ?? 0) + 1, changed_at: now, actor_id: actor?.id ?? null, actor_name: actor?.full_name ?? 'App update', area: t, row_id: action === 'reordered' ? null : r.id, action, item, place, changes, contents: contents?.length ? contents : null });
+  emit('change_log');
+}
+
 /** Same as private.set_month_slot: a monthly task without a day (or whose day was taken while it was gone) gets the emptiest one. */
 function giveMonthSlot(row: Row, all: Row[], back = false) {
   if (!row.monthly || !row.active) return;
@@ -466,15 +530,17 @@ function giveMonthSlot(row: Row, all: Row[], back = false) {
   row.month_slot = slots.reduce((best, x) => (on(x) < on(best) ? x : best));
 }
 
-const CONFIG_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew'];
+const CONFIG_TABLES = ['fryers', 'hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'weekly_focus', 'shoutouts', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew'];
 /** Setup lists only admins change; the focus of the week and shoutouts are for leads, directors and admins. */
-const ADMIN_TABLES = ['hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
+const ADMIN_TABLES = ['fryers', 'hoh_leads', 'checklist_templates', 'checklist_items', 'waste_items', 'equipment', 'positions', 'position_files', 'position_tasks', 'cleaning_tasks', 'cleaning_crew', 'app_settings'];
 const canChange = (t: string) => (DIRECTOR_TABLES.includes(t) ? me()?.role === 'director' || isAdmin() : ADMIN_TABLES.includes(t) ? isAdmin() : CONFIG_TABLES.includes(t) ? isManager() : true);
 const CREATED_BY_TABLES = ['weekly_focus', 'shoutouts'];
 /** Only directors and admins write these (`can_schedule()`), and nobody deletes them. */
 const DIRECTOR_TABLES = ['announcements'];
-const LOG_TABLES = ['checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'kitchen_requests', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
+const LOG_TABLES = ['boil_outs', 'checklist_checks', 'position_checks', 'cleaning_logs', 'waste_entries', 'kitchen_requests', 'equipment_logs', 'lead_acknowledgments', 'night_photos'];
 const DEFAULTS: Record<string, Row> = {
+  fryers: { spicy: false, every_weeks: null, next_on: null, out_of_service: false, active: true, sort_order: 0 },
+  boil_outs: { planned: true, assigned_id: null, fryer_id: null, days_at: null, reason: null, note: null },
   kitchen_requests: { status: 'open', details: null, photo_path: null, resolved_at: null, resolved_by_name: null, resolution_note: null },
   announcements: { body: '', audience: 'leads', version: 1, active: true },
   lead_acknowledgments: { announcement_id: null },
@@ -538,6 +604,7 @@ class Query implements PromiseLike<Result> {
     let rows = VIEWS[this.table] ? VIEWS[this.table]() : shown(this.table);
     if (!isActive()) rows = this.table === 'profiles' ? rows.filter((r) => r.id === session!.user.id) : [];
     if (SCORE_TABLES.includes(this.table) && !canViewScores()) rows = [];
+    if (this.table === 'change_log' && !isAdmin()) rows = [];
     if (this.table === 'attention_cleared') rows = rows.filter((r) => r.user_id === session!.user.id);
     return rows.filter((r) => this.filters.every((f) => f(r)));
   }
@@ -555,6 +622,7 @@ class Query implements PromiseLike<Result> {
         return this.shape(rows);
       }
 
+      if (t === 'change_log') return fail('permission denied for table change_log');
       if (this.op === 'insert') {
         if (!canChange(t)) return rls(t);
         if (!isActive()) return rls(t);
@@ -575,6 +643,13 @@ class Query implements PromiseLike<Result> {
             if (db.checklist_checks.some((c) => c.item_id === row.item_id && c.check_date === row.check_date)) {
               return fail('duplicate key value violates unique constraint "checklist_checks_item_id_check_date_key"', '23505');
             }
+          }
+          if (t === 'fryers') row.count_set_at = new Date().toISOString();
+          if (t === 'boil_outs') {
+            if (row.planned && db.boil_outs.some((l) => l.planned && l.work_date === row.work_date)) return fail('duplicate key value', '23505');
+            const nameOf = (id: string | null) => { const f = db.fryers.find((x) => x.id === id); return f ? hennyName(f as { name: string; spicy: boolean }) : null; };
+            Object.assign(row, { done_at: new Date().toISOString(), assigned_name: nameOf(row.assigned_id), fryer_name: nameOf(row.fryer_id) });
+            if (row.planned && row.assigned_id && row.fryer_id !== row.assigned_id && !row.reason) return fail(`Say why it wasn’t ${row.assigned_name}`);
           }
           if (t === 'lead_acknowledgments') row.acknowledged_at = new Date().toISOString();
           if (t === 'position_checks') {
@@ -599,6 +674,7 @@ class Query implements PromiseLike<Result> {
           created.push(row);
         }
         db[t] = [...(db[t] ?? []), ...created];
+        created.forEach((r) => logChange(t, null, r));
         persist();
         emit(t);
         return this.returning ? this.shape(created) : { data: null, error: null };
@@ -633,12 +709,14 @@ class Query implements PromiseLike<Result> {
         if (LOG_TABLES.includes(t)) { delete patch.user_id; delete patch.lead_id; delete patch.performed_by_name; }
         if (CREATED_BY_TABLES.includes(t)) patch.created_by_name = me()?.full_name || 'Unknown';
         const changed = targets.filter((r) => (t !== 'profiles' || r.id === session!.user.id || isAdmin()) && (!LOG_TABLES.includes(t) || r.user_id === session!.user.id || isManager()));
+        const was = changed.map((r) => ({ ...r }));
         changed.forEach((r) => {
           const back = t === 'cleaning_tasks' && !r.active && patch.active;
           Object.assign(r, patch);
           if (t === 'cleaning_tasks') giveMonthSlot(r, db[t], back);
         });
         if (t === 'cleaning_crew' && 'name' in patch) changed.forEach(linkCloser);
+        changed.forEach((r, i) => logChange(t, was[i], r));
         persist();
         emit(t);
         return this.returning ? this.shape(changed) : { data: null, error: null };
@@ -653,6 +731,7 @@ class Query implements PromiseLike<Result> {
       else if (t === 'shift_ratings') removable = me()?.role === 'director' || isAdmin() ? targets : [];
       else if (t === 'profiles') removable = [];
       const ids = new Set(removable.map(keyOf));
+      removable.forEach((r) => logChange(t, r, null));
       db[t] = (db[t] ?? []).filter((r) => !ids.has(keyOf(r)));
       if (t === 'shift_ratings') {
         db.shift_handoffs.forEach((h) => ids.has(h.id) && Object.assign(h, { rated_by_name: null, rated_at: null }));
@@ -711,6 +790,16 @@ export function createDemoClient() {
       };
       const isRated = (h: Row) => db.shift_ratings.some((r) => r.handoff_id === h.id);
 
+      if (fn === 'note_account_change') {
+        if (!isAdmin()) return fail('Only admins can do this');
+        if (args.p_action !== 'deleted') { // the demo already put the name on a deletion
+          const log = (db.change_log ??= []);
+          log.push({ id: (log[log.length - 1]?.id ?? 0) + 1, changed_at: new Date().toISOString(), actor_id: me()!.id, actor_name: me()!.full_name, area: 'accounts', row_id: args.p_person, action: args.p_action, item: db.profiles.find((p) => p.id === args.p_person)?.full_name ?? null, place: null, changes: {}, contents: null });
+          persist();
+          emit('change_log');
+        }
+        return { data: null, error: null };
+      }
       if (fn === 'set_shift_lead') {
         if (!isAdmin() && (!role || !['kitchen', 'lead', 'director'].includes(role))) return fail('Only the shared kitchen device or a lead can set the HOH Lead');
         const lead = db.hoh_leads.find((l) => l.id === args.p_lead_id && l.active);
@@ -860,6 +949,7 @@ export function createDemoClient() {
               return { data: null, error: { message: 'There must be at least one admin.' } };
             }
             // Like the real foreign keys: the profile goes, history keeps the names.
+            logChange('profiles', target, null);
             db.profiles = db.profiles.filter((p) => p.id !== body.userId);
             db.hoh_leads.forEach((l) => l.profile_id === body.userId && (l.profile_id = null));
             persist();

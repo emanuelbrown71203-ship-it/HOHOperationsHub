@@ -47,7 +47,7 @@ every save, upload and server-function call during a preview; a new database fun
 added to `READ_ONLY_FUNCTIONS` there, or it fails in previews. **Home opens "shift ready" for everyone**: the AM and
 PM requirements side by side (rate the last shift, that shift's checklists, that shift's cleaning, handoff photos). Directors and
 admins can switch to the **Overview** (scores, needs attention); the choice is remembered per device.
-The owner does **not** want to track equipment: no equipment list, no fryer logs. "Equipment & Supplies" is
+The owner does **not** want to track equipment: no equipment list, no fryer logs, except the boil out rotation they asked for in 1.25.0 (below). "Equipment & Supplies" is
 only a message board (something broken / something needed, like oven mitts). The **Cleaning Hub** is
 cleaning jobs for the whole HOH: each repeats every N days, belongs to an area and a shift (or any shift),
 can require a photo; due/overdue is worked out in `src/lib/useCleaning.ts`; admins edit jobs in Setup → Cleaning tasks.
@@ -165,6 +165,13 @@ Kitchen tab has. Before adding a card or button, check it isn't already one tap 
 **Made by tag** (1.19.0): `app_settings.made_by`, bottom of every page, Setup → Store name & shift times. The name is only in the database, not in the code.
 **Lists are edited where they are** (1.19.0, "give that option to admins so I'm not having to scavenge from the backend"): "Edit this checklist" on a checklist or position page (`?edit=1`, `EditInPlace`) opens the Setup editor
 (`ChecklistEdit`, `PositionEditor`, exported from `Setup.tsx`) in the page's place; the Closing Lead page has "Edit closing tasks" and "Edit cleaning tasks". Admins only.
+**Change log** (1.24.0, "so I know what has been changed in the app by others"): Setup → Change log, admins only. Database triggers (`private.log_change()`, `zz_change_log` / `zz_change_log_deleted`) write `change_log`; the app can't write, edit or erase it.
+**A new setup table needs both triggers**, its labels in `src/lib/changeLog.ts` and a place in `LOGGED` in `demo.ts`; a new setting needs a label there too. Repeated edits and drags within 5 minutes become one line; a deleted list keeps its tasks in `contents`.
+Account actions that go through the edge functions are noted with `note_account_change()`.
+**Boil Outs** (1.25.0, "how long each Henny has lasted … every AM shift has to start a boil out … if they don't do that number, give them the option to tell me why"): `/boil-outs`, section `boilout`, a row on the AM card on Home. Hennies are `fryers`, answers are `boil_outs`
+(one planned answer a day, extras allowed; the database refuses another Henny without a reason). Nothing stores the day count: `dayCount()` in `src/lib/useBoilOuts.ts` counts from the last boil out, or from `count_from` when it was set by hand later, so Undo needs nothing else.
+`pickFor()`: a Henny with set days (`every_weeks` from `next_on`; spicy ones start as every other Saturday, two of them on opposite Saturdays) goes first on its day and for a week after if missed; otherwise the one that has gone the longest. Always say why. Setup → Boil outs
+(`app_settings.boil_outs`: shift, start by, day 0 or 1 after a boil out, closed days count, reasons, how-to). The owner enters the real Hennies; never make any up on the live app.
 **Subtasks** (1.17.0, "it looks like I'm walking a baby instead of making them feel trusted"): `checklist_items.parent_id` and `position_tasks.parent_id`, one level
 deep. The team sees the big tasks; subtasks stay folded, are optional, and never count (ring, points, report). Ticking the last one finishes the big task.
 Don't unfold them by default. In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
@@ -204,9 +211,9 @@ keep it out of people lists (`is_guest` filter in Team accounts, HOH Leads, the 
 it. Leaders sign in from More → Sign in (`/sign-in`, the normal `Login` with a "Back to the app" button); `isGuest`
 in the app context hides account-only things (passkeys, password, sign out, notifications, the passkey nudge).
 **Setup is an index of pages** (`Setup()` in `src/pages/Setup.tsx`, the `groups` list): Your store (Store name & shift
-times, HOH Kitchen Tablet (iPad link), Phone notifications), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
+times, HOH Kitchen Tablet (iPad link), Phone notifications, Change log), What the team sees (Sections on or off, Test data), People (Open without signing in, Team accounts,
 HOH Leads),
-Daily work (Checklists, Position checklists, Cleaning tasks, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead checklist, Closing position checklists, Closing Lead
+Daily work (Checklists, Position checklists, Cleaning tasks, Boil outs, Waste Log), Closing (Closing leads, Closing expectations, Closing Lead checklist, Closing position checklists, Closing Lead
 page), Scores & points (Shift Handoff & ratings, Points). Each
 tile opens its own page (`/setup?tab=key`, Back link to the index; `OLD_TABS` keeps old links working). Other screens
 point to a page as "Setup → {tile label}": change a label and those texts together. A new setting goes on the page
@@ -228,7 +235,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0050). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0052). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

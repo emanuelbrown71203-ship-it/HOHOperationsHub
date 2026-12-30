@@ -6,6 +6,7 @@ import { useRealtime } from '../lib/useRealtime';
 import { timeAgo } from '../lib/dates';
 import { useSharedCount } from '../lib/useNightPhotos';
 import Icon from '../components/Icon';
+import { boilLine, hennyName, useBoilOuts } from '../lib/useBoilOuts';
 import { useKitchenRequests } from './Notes';
 
 function useWasteToday(today: string) {
@@ -23,10 +24,12 @@ function useWasteToday(today: string) {
 
 /** The kitchen tools in one place, each showing what needs doing. */
 export default function Kitchen() {
-  const { today, sectionOn } = useApp();
+  const { today, closedToday, sectionOn } = useApp();
   const showIssues = sectionOn('issues');
   const showWaste = sectionOn('waste');
   const showShared = sectionOn('shared');
+  const showBoil = sectionOn('boilout');
+  const boil = useBoilOuts(showBoil);
   const shared = useSharedCount(today, showShared);
   const { open } = useKitchenRequests();
   const waste = useWasteToday(today);
@@ -52,6 +55,16 @@ export default function Kitchen() {
         </div>
       )}
       <div className="hub-list">
+        {showBoil && (
+          <Link to="/boil-outs" className="hub-tile sec-boil">
+            <span className="kpi-icon"><Icon name="flame" size={22} /></span>
+            <span className="grow">
+              <strong>Boil Outs</strong>
+              <small>{boil.answer ? boilLine(boil.answer) : boil.pick && !closedToday ? `Today: ${hennyName(boil.pick.fryer)}, on day ${boil.pick.days}` : 'Which Henny is next, and the day each one is on'}</small>
+            </span>
+            {!closedToday && (boil.answer || boil.pick) && <span className={`hub-status ${boil.answer ? 'ok' : ''}`}>{boil.answer ? 'Answered' : 'Not yet'}</span>}
+          </Link>
+        )}
         {showIssues && (
           <Link to="/notes" className={`hub-tile sec-notes ${open.length ? 'is-alert' : ''}`}>
             <span className="kpi-icon"><Icon name="wrench" size={22} /></span>

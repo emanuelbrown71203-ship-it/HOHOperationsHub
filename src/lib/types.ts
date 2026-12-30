@@ -448,6 +448,53 @@ export interface PositionFile {
   created_at: string;
 }
 
+/** A Henny (pressure fryer) in the boil out rotation. */
+export interface Fryer {
+  id: string;
+  name: string;
+  spicy: boolean;
+  count_from: string;
+  count_set_at: string;
+  /** Set days: every so many weeks from next_on. Empty = whichever has gone the longest. */
+  every_weeks: number | null;
+  next_on: string | null;
+  out_of_service: boolean;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface BoilOut {
+  id: string;
+  work_date: string;
+  shift: string;
+  /** The answer to that day's boil out; false = an extra one. */
+  planned: boolean;
+  assigned_id: string | null;
+  assigned_name: string | null;
+  /** Empty = none was boiled out that day. */
+  fryer_id: string | null;
+  fryer_name: string | null;
+  days_at: number | null;
+  reason: string | null;
+  note: string | null;
+  done_at: string;
+  user_id: string | null;
+  lead_id: string | null;
+  performed_by_name: string;
+}
+
+export interface BoilOutSettings {
+  /** The shift that does it; empty = the first shift of the day. */
+  shift: string | null;
+  start_by: string | null;
+  /** The day a Henny is on right after its boil out. */
+  start_at: 0 | 1;
+  /** Whether the count goes up on days the store is closed too. */
+  count_closed: boolean;
+  how: string;
+  reasons: string[];
+}
+
 export interface ShiftDef {
   name: string;
   /** Start time, 24-hour "HH:MM". */
@@ -474,6 +521,7 @@ export interface AppSettings {
   scores_visibility: ScoresVisibility;
   /** What the incoming shift rates, each 1 to 5 stars. Empty = one overall rating. */
   rating_categories: string[];
+  boil_outs: BoilOutSettings;
   /** What each of them means, shown under its name on the rating card (Setup → Shift Handoff & ratings). */
   rating_notes: Record<string, string>;
   fryer_filter_hours: number;
@@ -566,6 +614,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     Prepped: 'Is the food for the next rush ready, wrapped, labeled and dated?',
     Organized: 'Is everything back in its place, with nothing left out or in the way?',
   },
+  boil_outs: { shift: null, start_by: null, start_at: 0, count_closed: true, how: '', reasons: ['Another Henny’s oil was burnt', 'That Henny is down', 'Not enough time', 'Not enough people'] },
   fryer_filter_hours: 24,
   fryer_oil_days: 7,
   notifications_enabled: false,

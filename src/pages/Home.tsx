@@ -25,6 +25,7 @@ import { useExpectations } from '../lib/useExpectations';
 import { closingLists } from '../lib/closing';
 import { pictures, spotsDone, useNightPhotos, useSharedCount } from '../lib/useNightPhotos';
 import { useNightWastePhotos } from '../lib/useNightWastePhotos';
+import { boilLine, boilShift, hennyName, useBoilOuts, whyThis } from '../lib/useBoilOuts';
 import { tonight, useCleaning } from '../lib/useCleaning';
 import { addUp, useLeadPoints, withDefaults } from '../lib/usePoints';
 import { RequestCard, useKitchenRequests } from './Notes';
@@ -143,7 +144,8 @@ function ShiftView() {
   const { byKey, photosFor, loading: loadingHandoffs } = useHandoffs(today);
   const { entries, entryFor } = useSchedule(addDays(today, -4), addDays(today, 13));
   const { items: cleaning, loading: loadingCleaning } = useCleaning(today);
-  const ready = !loadingLists && !loadingHandoffs && !loadingCleaning;
+  const boil = useBoilOuts(sectionOn('boilout'));
+  const ready = !loadingLists && !loadingHandoffs && !loadingCleaning && !boil.loading;
   const pv = withDefaults(settings.point_values);
   // Sections turned off for the team (Setup → Sections on or off) drop out of the shift cards.
   const on = { checklists: sectionOn('checklists'), closing: sectionOn('closing'), cleaning: sectionOn('cleaning'), handoff: sectionOn('handoff'), waste: sectionOn('waste'), shared: sectionOn('shared'), points: sectionOn('leaderboard') };
@@ -236,6 +238,17 @@ function ShiftView() {
         sub: p.done === p.total ? 'All tasks done' : `${startOf(p.template, settings) ? `${startOf(p.template, settings)} · ` : ''}${p.done} of ${p.total} tasks${p.template.frequency === 'weekly' ? ' · this week' : p.template.days?.length ? ` · ${daysLabel(p.template.days)}` : ''}`,
         to: `/checklists/${p.template.id}`,
         pts: p.template.frequency === 'daily' ? pts(pv.checklist) : undefined,
+      });
+    }
+    if (s === boilShift(settings, shiftNames) && (boil.answer || boil.pick)) {
+      reqs.push({
+        at: settings.boil_outs.start_by ?? 'w',
+        key: 'boil',
+        done: !!boil.answer,
+        icon: 'flame',
+        title: boil.pick && !boil.answer ? `Boil out ${hennyName(boil.pick.fryer)}` : 'Boil out',
+        sub: boil.answer ? boilLine(boil.answer) : `${settings.boil_outs.start_by ? `Start by ${formatClock(settings.boil_outs.start_by)} · ` : ''}${whyThis(boil.pick!, today)}`,
+        to: '/boil-outs',
       });
     }
     if (jobs.total && !onClosing) {
@@ -508,6 +521,7 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   const { notes: coaching } = useCoachingNotes();
   const { items: cleaning } = useCleaning(today);
   const { byKey, ratingFor } = useHandoffs(today);
+  const boil = useBoilOuts();
   const { progress } = useChecklists(today);
   const waiting = usePendingPeople(isAdmin);
   const { cleared, clear, restore } = useAttentionCleared();
@@ -553,6 +567,15 @@ function Overview({ onShiftView }: { onShiftView: () => void }) {
   }
   if (needed.length) {
     items.push({ ids: neededIds, key: 'needed', level: 'warn', icon: 'box', title: `${needed.length} supply request${needed.length === 1 ? '' : 's'}`, sub: needed.slice(0, 3).map((r) => r.title).join(' · '), to: '/notes' });
+  }
+  // Boil outs: another one than planned (or none), and days nobody answered, over the last week.
+  if (boil.fryers.length && !offForTeam('boilout')) {
+    const week = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter((d) => !isClosed(d, settings.closed_days));
+    const swaps = fresh('boil', boil.logs.filter((l) => l.planned && week.includes(l.work_date) && l.assigned_name && l.assigned_name !== l.fryer_name), (l) => l.id);
+    if (swaps.list.length) items.push({ ids: swaps.ids, key: 'boil', level: 'warn', icon: 'flame', title: `${swaps.list.length} boil out${swaps.list.length === 1 ? '' : 's'} not done as planned`, sub: swaps.list.slice(0, 2).map((l) => `${formatDay(l.work_date).split(',')[0]}: ${boilLine(l)}`).join(' · '), to: '/boil-outs' });
+    const since = boil.logs.length ? boil.logs[boil.logs.length - 1].work_date : today; // only once the team has started using it
+    const none = fresh('boilmiss', week.filter((d) => d < today && d > since && !boil.logs.some((l) => l.work_date === d)), (d) => d);
+    if (none.list.length) items.push({ ids: none.ids, key: 'boilmiss', level: 'warn', icon: 'flame', title: `${none.list.length} day${none.list.length === 1 ? '' : 's'} with no boil out this week`, sub: none.list.map((d) => formatDay(d).split(',')[0]).join(', '), to: '/boil-outs' });
   }
   const { list: overdueJobs, ids: overdueIds } = fresh('cleaning', offForTeam('cleaning') && offForTeam('closing') ? [] : cleaning.filter((i) => i.status === 'overdue'), (i) => `${i.task.id}|${i.dueOn}`);
   if (overdueJobs.length) {
