@@ -846,12 +846,13 @@ export function createDemoClient() {
           const nights: number[] = owner(t)?.days ?? [];
           return (!last || addDays(last, t.every_days) <= args.p_date) && (!nights.length || nights.includes(dow));
         });
-        let n = 0;
-        const out: Row[] = [];
-        for (const t of jobs) {
-          const c = owner(t) ?? (onDuty.length ? onDuty[n++ % onDuty.length] : null);
-          if (c) out.push({ task_id: t.id, crew_id: c.id, crew_name: c.name });
-        }
+        // private.night_closer: one person closes. Whose name is on the night's cleaning, or the only one who has that day.
+        const cleaned = (c: Row) => shown('cleaning_logs').filter((l) => c.lead_id && l.lead_id === c.lead_id && l.done_on === args.p_date).length;
+        const page = db.app_settings[0].closing_page?.list_id;
+        const lists = db.checklist_templates.filter((t) => (page ? t.id === page : t.shift === 'PM' && t.part === 'closing')).map((t) => t.id);
+        const closed = (c: Row) => shown('checklist_checks').filter((k) => c.lead_id && k.lead_id === c.lead_id && k.check_date === args.p_date && lists.includes(k.template_id)).length;
+        const closer = active.filter((c) => cleaned(c) + closed(c) > 0).sort((a, b) => cleaned(b) - cleaned(a) || closed(b) - closed(a))[0] ?? (onDuty.length === 1 ? onDuty[0] : null);
+        const out: Row[] = active.length ? jobs.map((t) => { const c = owner(t) ?? closer; return { task_id: t.id, crew_id: c?.id ?? null, crew_name: c?.name ?? 'No name picked' }; }) : [];
         // Tonight's plan, for the record.
         if (args.p_date === localDate()) {
           const plan = out.map((r) => ({ ...r, work_date: args.p_date }) as Row);

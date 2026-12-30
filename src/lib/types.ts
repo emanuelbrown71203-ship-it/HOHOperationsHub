@@ -289,7 +289,7 @@ export interface CleaningTask {
   /** How many pictures it needs, when it needs any. */
   photo_count?: number;
   created_at?: string;
-  /** By area only: whose task it is; empty = shared by whoever is on that night. */
+  /** By area only: whose task it is; empty = whoever closes that night. */
   crew_id?: string | null;
   /** 1 = the first part of the night, 2 = the second part, until close. */
   time_block?: 1 | 2 | null;
@@ -320,6 +320,7 @@ export interface CleaningLog {
   shift: string | null;
   photo_path: string | null;
   user_id: string | null;
+  lead_id?: string | null;
   performed_by_name: string;
 }
 
@@ -581,7 +582,7 @@ export interface AppSettings {
   cleaning_goal: number;
   cleaning_expectations: string;
   cleaning_consequences: string;
-  /** day: each person has their own day and that day's tasks. area: each area has its person. */
+  /** day: whoever closes that night does all of that day's tasks. area: each area has its person. */
   cleaning_split: 'day' | 'area';
   /** While there is a cleaning crew, every finished job needs a picture. */
   cleaning_crew_photo: boolean;

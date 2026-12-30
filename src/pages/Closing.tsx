@@ -131,7 +131,9 @@ export default function Closing() {
 
   const expected = exp.sections.filter((s) => s.body.trim());
   const onTonight = closers.filter((c) => c.days.includes(dayOf(today)));
-  const who = closer?.name ?? (closingMode ? null : onTonight.map((c) => c.name).join(' and ') || null);
+  // One person closes. With several who could, a name only shows once it's picked (or once that person has checked cleaning off).
+  const logged = closers.find((c) => c.lead_id && cleaning.logs.some((l) => l.done_on === today && l.lead_id === c.lead_id));
+  const who = closer?.name ?? (closingMode ? null : logged?.name ?? (onTonight.length === 1 ? onTonight[0].name : null));
   const comingUp = items.filter((i) => i.status === 'later' && !i.task.monthly).sort((x, y) => x.dueOn.localeCompare(y.dueOn));
   const plainRow = (i: CleanItem) => <CleanRow key={i.task.id} item={i} busy={false} onCheck={() => {}} onOpen={() => setOpen(i)} />;
   const listDays = main?.template.days?.length ? <span className="day-tag"><Icon name="calendar" size={13} /> {daysLabel(main.template.days)}</span> : null;

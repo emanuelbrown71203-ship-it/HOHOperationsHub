@@ -86,9 +86,11 @@ checklist" points). `app_settings.cleaning_owner` = `closing` (default, the owne
 makes every job the closing shift's and names it in the band; each job's own `shift` is kept.
 The **cleaning crew** (`cleaning_crew`, Setup → Closing leads): 4-5 people, each with their own nights, 6-8 and 8-close (`time_block`), a
 picture of every finished job (`cleaning_crew_photo`, enforced by `require_cleaning_photo()`), expectations and consequences. A job with a
-`crew_id` is that person's, on their nights; the others rotate over whoever is on (`private.cleaning_people(date)`, mirrored in
+`crew_id` is that person's, on their nights; the others belong to whoever closes that night (`private.cleaning_people(date)`, mirrored in
 `demo.ts`). A cron job saves each night to `cleaning_plan`, so later changes never rewrite who missed what. The record is for
-directors and admins only (RLS on `cleaning_plan`): keep it off team screens. A job counts for the person it was given to, whoever tapped it.
+directors and admins only (RLS on `cleaning_plan`): keep it off team screens.
+**One closing lead a night** (1.29.1, the owner: "each day we only have one closing lead … multiple labeled for each day … means we have those people that are available to do it"): the names on a day are who COULD close, never a team. The whole night's cleaning is one person's
+(`private.night_closer()`: whose name is on that night's cleaning, or the only one who has that day; unknown = `crew_id` null, shown as "Nobody's name was picked", counted for no one). Never split a night's tasks between the names, write "A or B", and plan each night's cleaning for ONE person with two hours (6 to 8).
 **1.14.0**: say "cleaning task", never "job", on screen (the store has a position called Jobs). `cleaning_split` = `day` (default: each person
 has their own day, each day its own tasks; `crew_id` is ignored) or `area` (`crew_id` applies). `every_days` > 7 together with `days` means
 "every month, on a Tuesday". `cleaning_hub_name` is the page's name, its own setting (it used to follow `cleaning_owner`, and the owner lost
@@ -181,7 +183,7 @@ fry day, it never moves to a weekday. A Saturday can ask for a chicken and a fry
 deep. They are optional and never count (ring, points, report); ticking the last one finishes the big task. **They start open** with the arrow down, and the arrow closes them
 (1.27.0, "make sure it's down at first so that they see it and they can't say that they didn't see it"; they used to start folded). In Setup an indented line or one starting with `>` becomes a subtask when pasting (`parseTasks`).
 **No name on a task until it's done** (1.27.0, "keep their name off of the task until they've hit complete, and then show them that their name is attached to it and the time"): `DoneBy` ("Done by Riley at 8:42 PM") on every
-finished task, no name before that, not even on "Last done". The nightly split between the closing leads still exists (`private.cleaning_people`, `cleaning_plan`) but only feeds the record directors and admins see.
+finished task, no name before that, not even on "Last done". `private.cleaning_people` and `cleaning_plan` only feed the record directors and admins see.
 **Notes keep their lines** (1.27.0): every how-to, notice and note is shown with `NoteText` (steps "1." and bullets "-" on their own lines, words lined up; steps typed as one long line are split), and `NotePreview` under a how-to box in Setup shows
 what the team will see. Never print a note as plain text in a span.
 **AM/PM only, never military time** (1.27.0): the owner's phone is on military time and the app must not follow it. Show times with `formatTime` / `formatClock` / `formatDateTime` (fixed to `en-US`, `hour12`), and ask for one with `TimePick`
@@ -251,7 +253,7 @@ from `src/lib/nav.ts`; change navigation there, not in Layout.
 
 ## Database (Supabase project `khtuqripoqqlzqdkrwym`)
 
-- Schema in `supabase/migrations/` (0001-0055). Apply new ones with the Supabase `apply_migration` tool and
+- Schema in `supabase/migrations/` (0001-0056). Apply new ones with the Supabase `apply_migration` tool and
   also commit the file. **0008 has not been applied**; the owner was asked to run it in the SQL editor.
 - Row-level security on every table. Names on entries are filled in by the database (attribution triggers,
   `actor_name()`), never sent by the app. Write rules for who can do what in SQL policies/functions, then

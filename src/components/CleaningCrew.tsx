@@ -20,8 +20,9 @@ export function CrewExpectations({ crew }: { crew: CleaningCrewMember[] }) {
     <Fold title="Closing leads" summary="Who, when and what’s expected">
       <div className="stack-sm">
         {week.length > 0 && (
-          <ul className="crew-week">{week.map(({ d, names }) => <li key={d}><strong>{WEEKDAYS[d]}</strong> <span>{names.join(', ')}</span></li>)}</ul>
+          <ul className="crew-week">{week.map(({ d, names }) => <li key={d}><strong>{WEEKDAYS[d]}</strong> <span>{names.join(' or ')}</span></li>)}</ul>
         )}
+        {week.some((x) => x.names.length > 1) && <p className="muted small">One person closes each night. A day with more than one name shows who can.</p>}
         <p><strong>When:</strong> cleaning from {blockLabel(s, 1)}, then closing from {blockLabel(s, 2)}.</p>
         {s.cleaning_expectations.trim() && <div className="clean-instructions"><strong>What’s expected with the cleaning</strong><NoteText text={s.cleaning_expectations} /></div>}
         {s.cleaning_consequences.trim() && <div className="clean-instructions"><strong>If it doesn’t get done</strong><NoteText text={s.cleaning_consequences} /></div>}
@@ -49,6 +50,11 @@ export function CrewRecord({ crew, logs, photos: extra, tasks, today }: { crew: 
   const logFor = (r: PlanRow) => logs.find((l) => l.task_id === r.task_id && l.done_on === r.work_date);
   const wasDone = (r: PlanRow) => !!logFor(r);
   const jobName = (r: PlanRow) => { const t = tasks.find((x) => x.id === r.task_id); return t ? t.name : 'A removed task'; };
+  // Nights nobody's name was picked: shown on their own, never put on someone who may not have been there.
+  const noName = [...new Set(plan.filter((r) => !r.crew_id && r.work_date < today).map((r) => r.work_date))].map((date) => {
+    const rows = plan.filter((r) => r.work_date === date && !r.crew_id);
+    return `${formatDay(date)} (${rows.filter(wasDone).length} of ${rows.length} done)`;
+  });
   return (
     <section className="card">
       <div className="row-between wrap">
@@ -59,7 +65,7 @@ export function CrewRecord({ crew, logs, photos: extra, tasks, today }: { crew: 
           ))}
         </div>
       </div>
-      <p className="muted small">Only directors and admins see this. Tonight’s tasks count once they’re done or the night is over. A task counts for the person it was given to that night, whoever tapped it done.</p>
+      <p className="muted small">Only directors and admins see this. Tonight’s tasks count once they’re done or the night is over. One person closes each night, so the whole night’s cleaning counts for the closing lead whose name was picked that night, never for the others who could have closed.</p>
       <ul className="crew-record">
         {crew.map((c) => {
           const mine = plan.filter((r) => r.crew_id === c.id && (r.work_date < today || wasDone(r)));
@@ -90,6 +96,7 @@ export function CrewRecord({ crew, logs, photos: extra, tasks, today }: { crew: 
           );
         })}
       </ul>
+      {noName.length > 0 && <p className="note-box small"><strong>Nobody’s name was picked:</strong> {noName.slice(0, 6).join(' · ')}{noName.length > 6 ? ` · and ${noName.length - 6} more` : ''}. These count for no one.</p>}
     </section>
   );
 }

@@ -1888,7 +1888,7 @@ function CrewEditor() {
   return (
     <div className="stack">
       <section className="card">
-        <SectionIntro title="Who closes, and which nights">Add the people you picked and tap their nights. They don’t have to be HOH Leads. On the kitchen iPad, the Closing Lead page then asks who’s closing from this list (or already knows, when only one person has that night), and everything they check off shows their name.</SectionIntro>
+        <SectionIntro title="Who can close, and which nights">Add the people you picked and tap every night they can close. One person closes each night, so a night can have several names: that’s everyone who could. They don’t have to be HOH Leads. On the kitchen iPad, the Closing Lead page asks who’s closing tonight (or already knows, when only one person has that night). The whole night’s cleaning is theirs.</SectionIntro>
         <AddRow placeholder="Name" onAdd={(name) => run(supabase.from('cleaning_crew').insert({ name, sort_order: nextOrder(rows) }), `Added ${name}. Now tap their nights.`)} />
         <ul className="crew-edit">
           {crew.map((c) => (
@@ -1898,22 +1898,22 @@ function CrewEditor() {
                 <button type="button" className="icon-btn" aria-label={`Take ${c.name} off the closing leads list`} onClick={() => remove(c)}><Icon name="x" size={18} /></button>
               </div>
               <small className="muted">{leads.some((l) => l.id === c.lead_id) ? 'Also an HOH Lead' : 'Closing lead only: not on the HOH Leads list, the schedule or the scores'}</small>
-              <DayPicker label={`Nights ${c.name} closes`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
+              <DayPicker label={`Nights ${c.name} can close`} value={c.days} onChange={(days) => run(supabase.from('cleaning_crew').update({ days }).eq('id', c.id))} />
               <small className={c.days.length ? 'muted' : 'text-warn'}>
-                {c.days.length ? `Closes ${daysLabel(c.days)}. ` : 'Tap their nights. '}
+                {c.days.length ? `Can close ${daysLabel(c.days)}. ` : 'Tap their nights. '}
                 {settings.cleaning_split === 'area' && own(c).length > 0 && `Areas: ${[...new Set(own(c).map((t) => t.area))].join(', ')}.`}
               </small>
             </li>
           ))}
         </ul>
-        {crew.length > 0 && empty.length > 0 && <p className="text-warn small">Nobody closes on: {empty.map((d) => WEEKDAYS[d]).join(', ')}.</p>}
+        {crew.length > 0 && empty.length > 0 && <p className="text-warn small">Nobody can close on: {empty.map((d) => WEEKDAYS[d]).join(', ')}.</p>}
       </section>
 
       <section className="card">
         <SectionIntro title="How the cleaning is given out">
           {settings.cleaning_split === 'day'
-            ? 'Each person has their own day, and does that day’s cleaning tasks.'
-            : 'Each area has its own person, and they do that area’s tasks on their days. Every-day tasks go to whoever is on when that person is off.'}
+            ? 'Whoever closes that night does all of that day’s cleaning tasks.'
+            : 'Each area has its own person, and they do that area’s tasks on their days. Every-day tasks go to whoever closes when that person is off.'}
         </SectionIntro>
         <Segmented
           label="Give it out"
@@ -1961,7 +1961,7 @@ function CrewEditor() {
 
 /** Each day's person and cleaning tasks. */
 function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: CleaningTask[]; monthly: number; crew: CleaningCrewMember[]; openDays: number[]; reload: () => void }) {
-  const { toast } = useApp();
+  const { toast, settings } = useApp();
   const [picking, setPicking] = useState<number | null>(null);
   const everyDay = tasks.filter((t) => !t.days?.length && t.every_days <= 1);
   const noDay = tasks.filter((t) => !t.days?.length && t.every_days > 1);
@@ -1983,18 +1983,14 @@ function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: Clea
     const all = t.every_days <= 1 && openDays.every((x) => next.includes(x));
     return { id: t.id, days: all ? [] : next, every_days: next.length || t.every_days > 1 ? t.every_days : 7 };
   }
-  /** Tasks with no day go to the person with the least to do, on their lightest day. */
+  /** Tasks with no day go to the lightest day: one person does the whole night, however many could close it. */
   function spread() {
     const share = (t: { every_days: number }) => (t.every_days > 7 ? 7 / t.every_days : 1);
     const covered = openDays.filter((d) => who(d).length);
     const days = covered.length ? covered : openDays;
     const load = new Map(days.map((d) => [d, on(d).reduce((sum, t) => sum + share(t), 0)]));
-    const personLoad = (d: number) => {
-      const people = who(d);
-      return people.length ? Math.min(...people.map((c) => c.days.reduce((sum, x) => sum + (load.get(x) ?? 0) / Math.max(1, who(x).length), 0))) : load.get(d)!;
-    };
     const changes = [...noDay].sort((a, b) => a.every_days - b.every_days).map((t) => {
-      const best = days.reduce((m, d) => (personLoad(d) - personLoad(m) || load.get(d)! - load.get(m)!) < -1e-9 ? d : m);
+      const best = days.reduce((m, d) => load.get(d)! - load.get(m)! < -1e-9 ? d : m);
       load.set(best, load.get(best)! + share(t));
       return { id: t.id, days: [best], every_days: Math.max(7, t.every_days) };
     });
@@ -2003,9 +1999,9 @@ function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: Clea
 
   return (
     <section className="card">
-      <SectionIntro title="Each day’s cleaning">Tap a day’s button to pick what gets cleaned that day. Whoever has that day gets those tasks.</SectionIntro>
-      {everyDay.length > 0 && <p className="small"><strong>Every day, for whoever is on:</strong> {everyDay.map((t) => t.name).join(' · ')}</p>}
-      {monthly > 0 && <p className="small"><strong>Plus the monthly cleaning:</strong> {monthly} {monthly === 1 ? 'task' : 'tasks'}, each on its own day of the month (<Link to="/setup?tab=cleaning">Setup → Cleaning tasks</Link>). Whoever is on that day does it.</p>}
+      <SectionIntro title="Each day’s cleaning">Tap a day’s button to pick what gets cleaned that day. One person closes each night and does all of it, so keep a day to what one person can finish between {formatClock(settings.cleaning_start)} and {formatClock(settings.cleaning_focus_start)}.</SectionIntro>
+      {everyDay.length > 0 && <p className="small"><strong>Every day, for whoever closes:</strong> {everyDay.map((t) => t.name).join(' · ')}</p>}
+      {monthly > 0 && <p className="small"><strong>Plus the monthly cleaning:</strong> {monthly} {monthly === 1 ? 'task' : 'tasks'}, each on its own day of the month (<Link to="/setup?tab=cleaning">Setup → Cleaning tasks</Link>). Whoever closes that night does it.</p>}
       {noDay.length > 0 && (
         <div className="note-box stack-sm">
           <span className="small"><strong>No day yet:</strong> {noDay.map((t) => t.name).join(' · ')}. Until they have a day, they show as soon as they’re due.</span>
@@ -2016,7 +2012,7 @@ function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: Clea
         {openDays.map((d) => (
           <li key={d}>
             <div className="row-between wrap">
-              <strong>{WEEKDAYS[d]} <span className={who(d).length ? 'person-tag' : 'text-warn small'}>{who(d).length ? who(d).map((c) => c.name).join(', ') : 'Nobody yet'}</span></strong>
+              <strong>{WEEKDAYS[d]} <span className={who(d).length ? 'person-tag' : 'text-warn small'}>{who(d).length ? who(d).map((c) => c.name).join(' or ') : 'Nobody yet'}</span></strong>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicking(d)}>Pick {WEEKDAYS[d]}’s tasks</button>
             </div>
             {on(d).length === 0 ? <span className="muted small">{everyDay.length ? 'Only the every-day tasks.' : 'Nothing picked.'}</span> : (
@@ -2035,7 +2031,7 @@ function CleaningByDay({ tasks, monthly, crew, openDays, reload }: { tasks: Clea
       {picking !== null && (
         <Modal title={`${WEEKDAYS[picking]}’s cleaning`} onClose={() => setPicking(null)}>
           <div className="stack">
-            <p className="muted small">{who(picking).length ? `For ${who(picking).map((c) => c.name).join(' and ')}. ` : ''}Turn on what gets cleaned on {WEEKDAYS[picking]}s.</p>
+            <p className="muted small">{who(picking).length ? `For whoever closes: ${who(picking).map((c) => c.name).join(' or ')}. ` : ''}Turn on what gets cleaned on {WEEKDAYS[picking]}s.</p>
             {tasks.length === 0 && <p className="empty">No cleaning tasks yet. Add them in Setup → Cleaning tasks.</p>}
             {tasks.map((t) => {
               const checked = t.days?.length ? t.days.includes(picking) : t.every_days <= 1;
@@ -2063,7 +2059,7 @@ function CleaningByArea({ tasks, crew, reload }: { tasks: CleaningTask[]; crew: 
   async function give(a: string, crew_id: string) {
     const { error } = await supabase.from('cleaning_tasks').update({ crew_id: crew_id || null }).eq('area', a);
     reload();
-    toast(error ? errorMessage(error) : `${a}: ${crew.find((c) => c.id === crew_id)?.name ?? 'whoever is on'}`, error ? 'error' : 'ok');
+    toast(error ? errorMessage(error) : `${a}: ${crew.find((c) => c.id === crew_id)?.name ?? 'whoever closes'}`, error ? 'error' : 'ok');
   }
   return (
     <section className="card">
